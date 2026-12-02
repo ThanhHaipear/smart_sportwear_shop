@@ -6,16 +6,46 @@ import { useRouter } from "next/navigation";
 import { SearchIcon } from "@/components/shared/icons";
 import { VisualSearchDialog } from "@/modules/visual-search/VisualSearchDialog";
 import { API_BASE } from "@/lib/api";
+import { endpoints } from "@/lib/endpoints";
+import { catalogImageUrl, shouldBypassImageOptimization } from "@/lib/image";
 
 type Suggestion = {
   type: "CATEGORY" | "BRAND" | "PRODUCT";
   label: string;
-  value: string;
   slug: string;
   thumbnail?: string;
   minPrice?: number;
   subtitle?: string;
 };
+
+function readSuggestions(data: unknown): Suggestion[] {
+  if (!Array.isArray(data)) return [];
+  const suggestions = new Map<string, Suggestion>();
+  for (const raw of data) {
+    if (!raw || typeof raw !== "object" || typeof raw.slug !== "string" || !raw.slug.trim()) continue;
+    const catalogProduct = raw.type === undefined && typeof raw.id === "string";
+    const type = catalogProduct ? "PRODUCT" : raw.type;
+    const label = catalogProduct ? raw.name : raw.label;
+    if ((type !== "PRODUCT" && type !== "CATEGORY" && type !== "BRAND") ||
+        typeof label !== "string" || !label.trim()) continue;
+
+    const slug = raw.slug.trim();
+    const key = `${type}:${slug}`;
+    if (suggestions.has(key)) continue;
+    suggestions.set(key, {
+      type,
+      slug,
+      label: label.trim(),
+      thumbnail: typeof raw.thumbnail === "string" && raw.thumbnail.trim()
+        ? catalogImageUrl(raw.thumbnail.trim())
+        : undefined,
+      minPrice: typeof raw.minPrice === "number" ? raw.minPrice : undefined,
+      subtitle: typeof raw.subtitle === "string" ? raw.subtitle : undefined,
+    });
+    if (suggestions.size === 10) break;
+  }
+  return [...suggestions.values()];
+}
 
 export function HeaderSearch() {
   const router = useRouter();
@@ -27,22 +57,18 @@ export function HeaderSearch() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (query.trim().length < 2) {
-      setItems([]);
-      return;
-    }
+    const term = query.trim();
+    if (term.length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      setLoading(true);
       try {
         const response = await fetch(
-          `${API_BASE}/api/v1/products/search-suggestions?q=${encodeURIComponent(query.trim())}`,
+          `${API_BASE}${endpoints.productSuggestions}?q=${encodeURIComponent(term)}`,
           { signal: controller.signal },
         );
         const payload = await response.json();
-        setItems(response.ok ? (payload.data ?? []).slice(0, 10) : []);
-        setOpen(response.ok);
-        setActive(-1);
+        if (controller.signal.aborted) return;
+        setItems(response.ok ? readSuggestions(payload?.data) : []);
       } catch {
         if (!controller.signal.aborted) setItems([]);
       } finally {
@@ -63,9 +89,9 @@ export function HeaderSearch() {
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
-  function submit() {
+  function submit(useActiveSuggestion = true) {
     const value = query.trim();
-    if (active >= 0 && items[active]) {
+    if (useActiveSuggestion && open && active >= 0 && items[active]) {
       navigateSuggestion(items[active]);
     } else if (value) {
       router.push(`/tim-kiem?q=${encodeURIComponent(value)}`);
@@ -74,8 +100,8 @@ export function HeaderSearch() {
   }
 
   function navigateSuggestion(item: Suggestion) {
-    if (item.type === "PRODUCT") router.push(`/sanpham/${item.slug}`);
-    else if (item.type === "CATEGORY") router.push(`/danh-muc/${item.slug}`);
+    if (item.type === "PRODUCT") router.push(`/sanpham/${encodeURIComponent(item.slug)}`);
+    else if (item.type === "CATEGORY") router.push(`/danh-muc/${encodeURIComponent(item.slug)}`);
     else router.push(`/tim-kiem?q=${encodeURIComponent(item.label)}&brandSlug=${encodeURIComponent(item.slug)}`);
     setOpen(false);
   }
@@ -94,8 +120,18 @@ export function HeaderSearch() {
         <input
           name="q"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onFocus={() => items.length && setOpen(true)}
+          onChange={(event) => {
+            const value = event.target.value;
+            const canSuggest = value.trim().length >= 2;
+            setQuery(value);
+            setItems([]);
+            setActive(-1);
+            setLoading(canSuggest);
+            setOpen(canSuggest);
+          }}
+          onFocus={() => {
+            if (loading || items.length > 0) setOpen(true);
+          }}
           onKeyDown={(event) => {
             if (event.key === "ArrowDown") {
               event.preventDefault();
@@ -134,7 +170,7 @@ export function HeaderSearch() {
           ) : null}
           {items.map((item, index) => (
             <button
-              key={`${item.type}:${item.value}`}
+              key={`${item.type}:${item.slug}`}
               type="button"
               role="option"
               aria-selected={index === active}
@@ -145,7 +181,7 @@ export function HeaderSearch() {
               }`}
             >
               {item.thumbnail ? (
-                <Image src={item.thumbnail} alt="" width={40} height={40} className="size-10 object-cover" />
+                <Image src={item.thumbnail} alt="" width={40} height={40} unoptimized={shouldBypassImageOptimization(item.thumbnail)} className="size-10 object-cover" />
               ) : (
                 <span className="size-10 bg-gray-100" />
               )}
@@ -159,7 +195,7 @@ export function HeaderSearch() {
             </button>
           ))}
           {query.trim() ? (
-            <button type="button" onClick={submit} className="w-full border-t px-4 py-3 text-left text-sm font-semibold">
+            <button type="button" onClick={() => submit(false)} className="w-full border-t px-4 py-3 text-left text-sm font-semibold">
               Xem tất cả kết quả cho “{query.trim()}”
             </button>
           ) : null}
