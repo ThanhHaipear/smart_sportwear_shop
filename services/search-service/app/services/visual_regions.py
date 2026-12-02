@@ -31,6 +31,63 @@ class RankedRegion:
     object_aligned: bool = False
 
 
+@dataclass(frozen=True)
+class RegionOption:
+    kind: str
+    region: RankedRegion
+
+
+def additional_region_boxes(image: Image.Image) -> list[tuple[PixelBox, bool]]:
+    """Sample the torso and legs separately when the image has a complex background."""
+    width, height = image.size
+    if min(width, height) < 96 or foreground_box(image):
+        return []
+    return [
+        ((round(left * width), round(top * height), round(right * width), round(bottom * height)), kit)
+        for half_left, half_right in ((0.0, 0.5), (0.5, 1.0))
+        for left, top, right, bottom, kit in (
+            (half_left + 0.11, 0.41, half_right - 0.04, 0.68, False),
+            (half_left + 0.15, 0.72, half_right - 0.06, 0.91, False),
+            (half_left + 0.03, 0.14, half_right - 0.01, 0.68, True),
+            (half_left + 0.07, 0.42, half_right - 0.04, 0.74, False),
+        )
+    ]
+
+
+def select_region_options(regions: list[tuple[RankedRegion, bool]]) -> list[RegionOption]:
+    choices: dict[str, RankedRegion] = {}
+    for region, _ in regions:
+        if not region.candidates:
+            continue
+        minimum = max(0.72, region.candidates[0]["similarity"] - 0.09)
+        grouped: dict[str, list[dict]] = {}
+        for row in region.candidates:
+            if row["similarity"] < minimum:
+                continue
+            group = row["category_group"]
+            kind = ACCESSORY_TYPES.get(str(row["product_id"])) if group == "accessories" else group
+            if kind in {"tops", "bottoms", "uniforms", "shoes", "accessory-socks", "accessory-guards"}:
+                grouped.setdefault(kind, []).append(row)
+        for kind, candidates in grouped.items():
+            previous = choices.get(kind)
+            if not previous or candidates[0]["similarity"] > previous.candidates[0]["similarity"]:
+                choices[kind] = RankedRegion(region.box, candidates, region.object_aligned)
+
+    # A kit can be worth searching when the shirt and shorts are on the same side,
+    # even if no catalog product cleared the match threshold for that kit crop.
+    if "uniforms" not in choices and "tops" in choices and "bottoms" in choices:
+        top_box, bottom_box = choices["tops"].box, choices["bottoms"].box
+        top_x, bottom_x = ((box[0] + box[2]) / 2 for box in (top_box, bottom_box))
+        top_y, bottom_y = ((box[1] + box[3]) / 2 for box in (top_box, bottom_box))
+        for region, kit in regions:
+            left, _, right, _ = region.box
+            if kit and left <= top_x <= right and left <= bottom_x <= right and top_y < bottom_y:
+                choices["uniforms"] = RankedRegion(region.box, [])
+                break
+    order = ("tops", "bottoms", "uniforms", "accessory-socks", "accessory-guards", "shoes")
+    return [RegionOption(kind, choices[kind]) for kind in order if kind in choices]
+
+
 def dark_object_boxes(image: Image.Image) -> list[PixelBox]:
     """Find separate dark objects against a light background, even when worn."""
     if min(image.size) < 96:

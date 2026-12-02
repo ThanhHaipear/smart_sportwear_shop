@@ -1,7 +1,8 @@
 from PIL import Image, ImageDraw
 
 from app.services.visual_regions import (
-    ACCESSORY_TYPES, RankedRegion, dark_object_boxes, image_region_boxes, narrow_accessory_ranking, select_query_region,
+    ACCESSORY_TYPES, RankedRegion, dark_object_boxes, image_region_boxes, narrow_accessory_ranking,
+    select_query_region, select_region_options,
 )
 
 
@@ -72,6 +73,27 @@ def test_tight_region_can_replace_coarse_crop_with_similar_match_score():
     coarse_box, tight_box = (0.4, 0, 1, 0.56), (0.57, 0.27, 0.82, 0.67)
     regions = [RankedRegion(coarse_box, coarse), RankedRegion(tight_box, tight, object_aligned=True)]
     assert select_query_region([], regions) == (tight, tight_box)
+
+
+def test_options_keep_separate_results_for_items_in_one_image():
+    ids = {kind: product_id for product_id, kind in ACCESSORY_TYPES.items()}
+    shirt = {"category_group": "tops", "similarity": 0.85}
+    shorts = {"category_group": "bottoms", "similarity": 0.81}
+    socks = {"category_group": "accessories", "product_id": ids["accessory-socks"], "similarity": 0.80}
+    guard = {"category_group": "accessories", "product_id": ids["accessory-guards"], "similarity": 0.76}
+    legs = RankedRegion((0.55, 0.4, 0.94, 0.86), [socks, guard])
+    kit_box = (0.03, 0.14, 0.49, 0.68)
+    regions = [
+        (RankedRegion((0, 0, 0.56, 0.56), [shirt]), False),
+        (RankedRegion((0.11, 0.41, 0.46, 0.68), [shorts]), False),
+        (RankedRegion(kit_box, [shirt]), True),
+        (legs, False),
+    ]
+    options = {option.kind: option.region for option in select_region_options(regions)}
+    assert options["bottoms"].candidates == [shorts]
+    assert options["accessory-socks"] == RankedRegion(legs.box, [socks])
+    assert options["accessory-guards"] == RankedRegion(legs.box, [guard])
+    assert options["uniforms"] == RankedRegion(kit_box, [])
 
 
 def test_auto_search_filters_other_accessories_only_when_top_match_and_subtype_agree():

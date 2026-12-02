@@ -1,6 +1,7 @@
 package com.dunghaiquyen.catalog.api;
 
 import com.dunghaiquyen.catalog.persistence.PublicCatalogRepository;
+import com.dunghaiquyen.catalog.persistence.PublicCatalogRepository.VisualSearchImage;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.IOException;
@@ -11,6 +12,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -135,10 +137,20 @@ public class VisualSearchApi {
         if (response == null || response.candidates() == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Visual search is temporarily unavailable");
         }
-        var results = hydrate(response.candidates(), resultLimit);
-        return autoRegion && response.queryRegion() != null
-                ? ApiResponse.ok(results, Map.of("queryRegion", response.queryRegion()))
-                : ApiResponse.ok(results);
+        var regions = autoRegion && response.queryRegions() != null ? response.queryRegions() : List.<SearchRegion>of();
+        var allCandidates = new ArrayList<>(response.candidates());
+        regions.forEach(region -> allCandidates.addAll(region.candidates()));
+        var cards = repository.visualSearchProducts(allCandidates.stream().map(Candidate::productId).distinct().toList());
+        var images = repository.visualSearchImages(allCandidates.stream().map(Candidate::imageId).distinct().toList());
+        var results = hydrate(response.candidates(), resultLimit, cards, images);
+        var meta = new HashMap<String, Object>();
+        if (autoRegion && response.queryRegion() != null) meta.put("queryRegion", response.queryRegion());
+        if (!regions.isEmpty()) {
+            meta.put("queryRegions", regions.stream()
+                    .map(region -> new VisualRegion(region.kind(), region.box(), hydrate(region.candidates(), resultLimit, cards, images)))
+                    .toList());
+        }
+        return meta.isEmpty() ? ApiResponse.ok(results) : ApiResponse.ok(results, meta);
     }
 
     private void requireGateway(String supplied) {
@@ -148,9 +160,8 @@ public class VisualSearchApi {
         }
     }
 
-    private List<VisualResult> hydrate(List<Candidate> candidates, int limit) {
-        var cards = repository.visualSearchProducts(candidates.stream().map(Candidate::productId).distinct().toList());
-        var images = repository.visualSearchImages(candidates.stream().map(Candidate::imageId).distinct().toList());
+    private List<VisualResult> hydrate(List<Candidate> candidates, int limit,
+                                      Map<UUID, Map<String, Object>> cards, Map<UUID, VisualSearchImage> images) {
         var seen = new HashSet<UUID>();
         var results = new ArrayList<VisualResult>();
         for (Candidate candidate : candidates) {
@@ -170,7 +181,10 @@ public class VisualSearchApi {
                      double similarity) {}
 
     record SearchReadiness(boolean available, boolean autoRegion) {}
-    record SearchResponse(List<Candidate> candidates, @JsonProperty("query_region") List<Double> queryRegion) {}
+    record SearchResponse(List<Candidate> candidates, @JsonProperty("query_region") List<Double> queryRegion,
+                          @JsonProperty("query_regions") List<SearchRegion> queryRegions) {}
+    record SearchRegion(String kind, List<Double> box, List<Candidate> candidates) {}
+    public record VisualRegion(String kind, List<Double> box, List<VisualResult> products) {}
     public record VisualResult(Map<String, Object> product, UUID matchedImageId, String matchedImageUrl,
                                double similarity) {}
 }

@@ -162,6 +162,13 @@ async function verifySelectedRegionMatchesUpload() {
   let finishScan;
   const scanning = new Promise((resolve) => { finishScan = resolve; });
   const queryRegion = [0.55, 0.2, 0.92, 0.8];
+  const queryRegions = [
+    { kind: "tops", box: queryRegion, products: results },
+    { kind: "bottoms", box: [0.1, 0.2, 0.5, 0.8], products: [result("shorts", 0.82)] },
+    { kind: "uniforms", box: [0.1, 0.1, 0.8, 0.8], products: [] },
+    { kind: "accessory-socks", box: [0.6, 0.5, 0.9, 0.9], products: [result("socks", 0.78)] },
+    { kind: "accessory-guards", box: [0.6, 0.5, 0.9, 0.9], products: [result("guard", 0.76)] },
+  ];
   const { context, page } = await newPage({
     autoRegion: true,
     searchHandler: async (route) => {
@@ -178,7 +185,7 @@ async function verifySelectedRegionMatchesUpload() {
       await fulfillJson(route, 200, {
         success: true,
         data: automatic ? results : [],
-        ...(automatic ? { meta: { queryRegion } } : {}),
+        ...(automatic ? { meta: { queryRegion, queryRegions } } : {}),
       });
     },
   });
@@ -243,6 +250,15 @@ async function verifySelectedRegionMatchesUpload() {
     const focusedRegion = await frame.boundingBox();
     expect(focusedRegion.x - focusedPreview.x).toBeCloseTo(focusedPreview.width * queryRegion[0], 1);
     await expect(dialog.locator('a[href*="/sanpham/backend-first"]').first()).toBeVisible();
+    const options = dialog.getByRole("group", { name: "Tìm theo vùng" });
+    await options.getByRole("button", { name: "2. Quần", exact: true }).click();
+    await expect(dialog.locator('a[href*="/sanpham/shorts"]').first()).toBeVisible();
+    await options.getByRole("button", { name: "4. Vớ", exact: true }).click();
+    await expect(dialog.locator('a[href*="/sanpham/socks"]').first()).toBeVisible();
+    await dialog.getByRole("button", { name: "Chọn vùng Miếng bảo vệ ống đồng" }).click();
+    await expect(dialog.locator('a[href*="/sanpham/guard"]').first()).toBeVisible();
+    await options.getByRole("button", { name: "3. Cả bộ", exact: true }).click();
+    await expect(dialog.getByText("Chưa tìm thấy sản phẩm bán theo bộ phù hợp với vùng này.")).toBeVisible();
     expect(uploads.map((upload) => upload.autoRegion)).toEqual([null, "true"]);
 
     const [manual, auto] = await page.evaluate(async (images) => Promise.all(images.map(async ({ image }) => {
@@ -272,6 +288,7 @@ async function verifySelectedRegionMatchesUpload() {
     expect(uploads).toHaveLength(2);
     report.desktop.push("selection-before-search", "reopen-at-image-picker");
     report.desktop.push("visible-crop-matches-upload", "automatic-full-image");
+    report.desktop.push("switch-search-regions");
   } finally {
     finishScan();
     await context.close();

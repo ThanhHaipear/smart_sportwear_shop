@@ -2,7 +2,7 @@ import asyncio
 import hmac
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile, status
@@ -15,7 +15,9 @@ from app.services.errors import ImagePipelineError
 from app.services.image_pipeline import ImagePipeline
 from app.services.text_embeddings import TextEmbedder
 from app.services.visual_pilot import pilot_image_rows, rank_pilot
-from app.services.visual_regions import RankedRegion, RegionBox, narrow_accessory_ranking, select_query_region
+from app.services.visual_regions import (
+    RankedRegion, RegionBox, RegionOption, narrow_accessory_ranking, select_query_region, select_region_options,
+)
 
 router = APIRouter(prefix="/internal/v1", tags=["search"])
 _region_inference = asyncio.Lock()
@@ -50,6 +52,7 @@ class SearchFilters(BaseModel):
 class ImageMatches:
     candidates: list[dict]
     query_region: RegionBox | None = None
+    region_options: list[RegionOption] = field(default_factory=list)
 
 
 async def indexed_image_candidates(
@@ -74,11 +77,16 @@ async def indexed_image_candidates(
             async with _region_inference:
                 vectors = await provider.embed_query_regions(content)
                 regions = []
-                for box, object_aligned, vector in vectors:
-                    scores = await provider.category_scores(vector)
-                    ranked = narrow_accessory_ranking(rank_pilot(pilot_rows, vector, scores, limit), scores)
-                    regions.append(RankedRegion(box, ranked, object_aligned))
-            return ImageMatches(*select_query_region(full, regions))
+                options = []
+                for embedding in vectors:
+                    scores = await provider.category_scores(embedding.vector)
+                    ranked = rank_pilot(pilot_rows, embedding.vector, scores, 20)
+                    if embedding.primary:
+                        primary_ranked = narrow_accessory_ranking(ranked[:limit], scores)
+                        regions.append(RankedRegion(embedding.box, primary_ranked, embedding.object_aligned))
+                    options.append((RankedRegion(embedding.box, ranked, embedding.object_aligned), embedding.kit))
+            candidates, region = select_query_region(full, regions)
+            return ImageMatches(candidates, region, select_region_options(options))
         except (RuntimeError, ValueError):
             logging.getLogger(__name__).warning("Auto-region inference failed; using the full image")
             return ImageMatches(full)
@@ -178,10 +186,19 @@ async def search_image(
     except Exception as error:
         logging.getLogger(__name__).exception("Image search pipeline failed")
         raise HTTPException(status_code=503, detail="Image search is temporarily unavailable") from error
-    return {"candidates": [{
+    return {
+        "candidates": serialize_candidates(matches.candidates),
+        **({"query_region": matches.query_region} if matches.query_region else {}),
+        **({"query_regions": [{
+            "kind": option.kind, "box": option.region.box,
+            "candidates": serialize_candidates(option.region.candidates[:limit]),
+        } for option in matches.region_options]} if matches.region_options else {}),
+    }
+
+
+def serialize_candidates(rows: list[dict]) -> list[dict]:
+    return [{
         "product_id": str(row["product_id"]), "image_id": str(row["image_id"]),
         "matched_image_url": row["image_url"], "similarity": float(row["similarity"]),
         "category_group": row.get("category_group"),
-    } for row in matches.candidates],
-        **({"query_region": matches.query_region} if matches.query_region else {}),
-    }
+    } for row in rows]
