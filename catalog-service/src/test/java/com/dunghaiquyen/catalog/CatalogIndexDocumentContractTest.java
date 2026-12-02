@@ -3,6 +3,7 @@ package com.dunghaiquyen.catalog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.dunghaiquyen.catalog.persistence.PublicCatalogRepository;
@@ -85,5 +86,10 @@ class CatalogIndexDocumentContractTest {
                         .header("X-Internal-Service-Token", "test-token"))
                 .andExpect(status().isOk())
                 .andExpect(content().json(expected, true));
+
+        mvc.perform(get("/internal/v1/variants/{id}/sale-snapshot", VARIANT)
+                        .header("X-Internal-Service-Token", "test-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.thumbnail").value("https://res.cloudinary.com/demo/image/upload/v1/shoe.jpg"));
     }
 }

@@ -4,12 +4,29 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { getApiErrorMessage } from "@/lib/api-errors";
+import { catalogImageUrl, shouldBypassImageOptimization } from "@/lib/image";
 import { emitSessionChange, getAccessToken, onSessionChange } from "@/lib/session";
 import { getCart, removeCartItem, updateCartItem } from "@/modules/cart/api";
 import { NO_IMAGE } from "@/modules/ui/placeholder";
-import type { CartResponse } from "@/modules/cart/types";
+import type { CartItem, CartResponse } from "@/modules/cart/types";
 import { saveCheckoutSelection } from "@/modules/checkout/selection";
 import { CartRecommendations } from "@/modules/recommendation/CartRecommendations";
+
+function CartThumbnail({ productId, productName, thumbnail }: Pick<CartItem, "productId" | "productName" | "thumbnail">) {
+  const src = catalogImageUrl(thumbnail || NO_IMAGE);
+  return (
+    <Link href={`/sanpham/${productId}`} className="relative aspect-[0.78] w-[120px] overflow-hidden bg-[#f5f5f5]">
+      <Image
+        src={src}
+        alt={productName}
+        fill
+        sizes="120px"
+        unoptimized={shouldBypassImageOptimization(src)}
+        className="object-cover"
+      />
+    </Link>
+  );
+}
 
 export function CartPageClient() {
   const [cart, setCart] = useState<CartResponse | null>(null);
@@ -120,15 +137,7 @@ export function CartPageClient() {
                         : current.filter((id) => id !== item.id))}
                       className="size-4 accent-ivy-dark"
                     />
-                    <Link href={`/sanpham/${item.productId}`} className="relative aspect-[0.78] w-[120px] overflow-hidden bg-[#f5f5f5]">
-                      <Image
-                        src={item.thumbnail || NO_IMAGE}
-                        alt={item.productName}
-                        fill
-                        sizes="120px"
-                        className="object-cover"
-                      />
-                    </Link>
+                    <CartThumbnail productId={item.productId} productName={item.productName} thumbnail={item.thumbnail} />
                     <div>
                       <p className="mb-3 block text-[18px] font-medium text-ivy-dark">{item.productName}</p>
                       <p className="text-[14px] leading-7 text-ivy-text">Màu sắc: {item.color || "Đang cập nhật"}</p>

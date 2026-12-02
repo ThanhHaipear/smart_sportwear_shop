@@ -13,7 +13,7 @@ import org.junit.jupiter.api.*;
 class SalesDomainServiceTest {
  private SalesRepository repo;private CatalogClient catalog;private SalesDomainService service;private final UUID variant=UUID.randomUUID();
  @BeforeEach void setup(){repo=mock(SalesRepository.class);catalog=mock(CatalogClient.class);SalesProperties p=props();service=new SalesDomainService(repo,catalog,p);
-  when(catalog.snapshot(variant)).thenReturn(new VariantSnapshot(variant,UUID.randomUUID(),"SKU","Jersey","M","Blue",new BigDecimal("100000"),true,5));
+  when(catalog.snapshot(variant)).thenReturn(new VariantSnapshot(variant,UUID.randomUUID(),"SKU","Jersey","M","Blue",new BigDecimal("100000"),true,5,null));
   when(catalog.reserve(any(),any())).thenReturn(new Reservation(UUID.randomUUID(),Instant.now().plusSeconds(900)));
   when(repo.createOrder(any())).thenAnswer(i->{var o=(OrderAggregate)i.getArgument(0);return new OrderResponse(o.id(),o.orderCode(),"PENDING_CONFIRMATION","PENDING",o.paymentMethod(),o.total(),o.transactionRef(),o.paymentExpiresAt());});}
  @Test void vietQrCheckoutUsesCatalogReservationAndServerPrice(){var r=service.createOrder(new CreateOrderRequest(UUID.randomUUID(),List.of(new OrderLineRequest(variant,2)),PaymentMethod.VIETQR,Map.of("city","HCM"),new BigDecimal("30000"),null));assertThat(r.total()).isEqualByComparingTo("230000");verify(catalog).confirm(any());}

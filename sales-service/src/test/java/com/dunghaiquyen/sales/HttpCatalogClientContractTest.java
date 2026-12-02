@@ -18,6 +18,25 @@ import org.springframework.web.client.RestClient;
 
 class HttpCatalogClientContractTest {
     @Test
+    void snapshotPassesThroughTheProductThumbnail() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        var properties = new SalesProperties("sales-token", "http://catalog", "catalog-token", false, 1000,
+                new SalesProperties.VietQr("123", 900), new SalesProperties.SePay(false, "secret", 300));
+        var client = new HttpCatalogClient(builder, properties);
+        UUID variantId = UUID.randomUUID();
+        String thumbnail = "/api/v1/catalog-images/example.jpg";
+        server.expect(requestTo("http://catalog/internal/v1/variants/" + variantId + "/sale-snapshot"))
+                .andRespond(withSuccess("""
+                        {"productId":"%s","sku":"SHOE-42","unitPrice":1299000,"productStatus":"ACTIVE",
+                         "variantStatus":"ACTIVE","availableQuantity":7,"thumbnail":"%s"}
+                        """.formatted(UUID.randomUUID(), thumbnail), MediaType.APPLICATION_JSON));
+
+        assertThat(client.snapshot(variantId).thumbnail()).isEqualTo(thumbnail);
+        server.verify();
+    }
+
+    @Test
     void reservationUsesCatalogV1FieldNames() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

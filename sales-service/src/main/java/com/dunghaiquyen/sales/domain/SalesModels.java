@@ -17,7 +17,7 @@ public final class SalesModels {
                                      @PositiveOrZero BigDecimal shippingFee, String note) {}
     public record OrderLineRequest(@NotNull UUID variantId, @Positive int quantity) {}
     public record VariantSnapshot(UUID variantId, UUID productId, String sku, String productName, String size,
-                                  String color, BigDecimal price, boolean active, int availableQuantity) {}
+                                  String color, BigDecimal price, boolean active, int availableQuantity, String thumbnail) {}
     public record Reservation(UUID id, Instant expiresAt) {}
     public record OrderLine(UUID id, UUID productId, UUID variantId, String sku, String productName, String size,
                             String color, BigDecimal unitPrice, int quantity) {

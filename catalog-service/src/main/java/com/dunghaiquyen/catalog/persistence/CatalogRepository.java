@@ -22,19 +22,22 @@ public class CatalogRepository {
 
     public record SaleSnapshot(UUID variantId, UUID productId, String productName, String sku, String size,
                                String color, BigDecimal unitPrice, String productStatus, String variantStatus,
-                               int availableQuantity, long version) {}
+                               int availableQuantity, long version, String thumbnail) {}
 
     public Optional<SaleSnapshot> findSaleSnapshot(UUID id) {
         return jdbc.sql("""
                 select v.id variant_id,p.id product_id,p.name product_name,v.sku,v.size_label,v.color_label,
                        v.price,p.status product_status,v.status variant_status,
-                       v.stock_quantity-v.reserved_quantity available_quantity,v.version
+                       v.stock_quantity-v.reserved_quantity available_quantity,v.version,
+                       (select i.secure_url from product_images i where i.product_id=p.id
+                         order by i.is_primary desc,i.sort_order,i.id limit 1) thumbnail
                   from product_variants v join products p on p.id=v.product_id where v.id=:id
                 """).param("id", id).query((rs, n) -> new SaleSnapshot(
                 rs.getObject("variant_id", UUID.class), rs.getObject("product_id", UUID.class),
                 rs.getString("product_name"), rs.getString("sku"), rs.getString("size_label"),
                 rs.getString("color_label"), rs.getBigDecimal("price"), rs.getString("product_status"),
-                rs.getString("variant_status"), rs.getInt("available_quantity"), rs.getLong("version"))).optional();
+                rs.getString("variant_status"), rs.getInt("available_quantity"), rs.getLong("version"),
+                rs.getString("thumbnail"))).optional();
     }
 
     public Optional<Map<String, Object>> findIndexDocument(UUID id) {

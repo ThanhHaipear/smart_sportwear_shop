@@ -5,7 +5,9 @@ paths:
     get:
       security: [{serviceToken: []}]
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
-      responses: {'200': {description: Immutable sale-time snapshot}, '404': {description: Variant not found}}
+      responses:
+        '200': {description: Sale-time snapshot including the current product thumbnail when available}
+        '404': {description: Variant not found}
   /internal/v1/products/{id}/index-document:
     get:
       security: [{serviceToken: []}]

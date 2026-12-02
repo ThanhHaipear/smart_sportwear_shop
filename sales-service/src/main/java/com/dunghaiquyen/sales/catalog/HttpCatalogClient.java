@@ -20,7 +20,8 @@ public class HttpCatalogClient implements CatalogClient {
         Map<String,Object> d=data(r); return new VariantSnapshot(id,uuid(d,"productId"),str(d,"sku"),str(d,"productName"),
                 str(d,"size"),str(d,"color"),new BigDecimal(String.valueOf(d.get("unitPrice"))),
                 "ACTIVE".equalsIgnoreCase(str(d,"productStatus")) && "ACTIVE".equalsIgnoreCase(str(d,"variantStatus")),
-                Integer.parseInt(String.valueOf(d.getOrDefault("availableQuantity",0))));
+                Integer.parseInt(String.valueOf(d.getOrDefault("availableQuantity",0))),
+                d.get("thumbnail") instanceof String thumbnail && !thumbnail.isBlank() ? thumbnail : null);
     }
     @Override public Reservation reserve(UUID orderId,List<OrderLineRequest> items) {
         Map<String,Object> body=Map.of("orderId",orderId,"idempotencyKey","sales-order:"+orderId,

@@ -75,7 +75,7 @@ public class CartApplicationService {
             BigDecimal line=s.price().multiply(BigDecimal.valueOf(quantity));subtotal=subtotal.add(line);
             Map<String,Object> item=new LinkedHashMap<>();item.put("id",row.get("id"));item.put("variantId",variantId);item.put("productId",s.productId());
             item.put("productName",s.productName());item.put("sku",s.sku());item.put("size",s.size());item.put("color",s.color());
-            item.put("price",s.price());item.put("quantity",quantity);item.put("lineTotal",line);item.put("thumbnail",null);items.add(item);
+            item.put("price",s.price());item.put("quantity",quantity);item.put("lineTotal",line);item.put("thumbnail",s.thumbnail());items.add(item);
         }
         Map<String,Object> response=new LinkedHashMap<>();response.put("id",cartId);response.put("items",items);response.put("subtotal",subtotal);return response;
     }
