@@ -30,6 +30,7 @@ const browser = await chromium.launch({
 try {
   await verifyUnavailableState();
   await verifyUploadCropAndOrder();
+  await verifySelectedRegionMatchesUpload();
   await verifyLoadingCancellationAndClose();
   await verifyErrorRetryAndEmpty();
   await verifyCameraAndMobile();
@@ -38,7 +39,7 @@ try {
   await browser.close();
 }
 
-async function newPage({ mobile = false, available = true, searchHandler } = {}) {
+async function newPage({ mobile = false, available = true, autoRegion = false, searchHandler } = {}) {
   const context = await browser.newContext({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
     isMobile: mobile,
@@ -59,7 +60,7 @@ async function newPage({ mobile = false, available = true, searchHandler } = {})
   });
   await page.route("**/api/v1/visual-search/status", (route) => fulfillJson(route, 200, {
     success: true,
-    data: { enabled: available, available },
+    data: { enabled: available, available, autoRegion },
   }));
   await page.route("**/api/v1/products/search-by-image*", async (route) => {
     try {
@@ -153,6 +154,127 @@ async function verifyUploadCropAndOrder() {
     } finally {
       await context.close();
     }
+  }
+}
+
+async function verifySelectedRegionMatchesUpload() {
+  const uploads = [];
+  let finishScan;
+  const scanning = new Promise((resolve) => { finishScan = resolve; });
+  const queryRegion = [0.55, 0.2, 0.92, 0.8];
+  const { context, page } = await newPage({
+    autoRegion: true,
+    searchHandler: async (route) => {
+      const request = route.request();
+      const form = await new Response(request.postDataBuffer(), {
+        headers: { "content-type": request.headers()["content-type"] },
+      }).formData();
+      uploads.push({
+        autoRegion: new URL(request.url()).searchParams.get("autoRegion"),
+        image: Buffer.from(await form.get("image").arrayBuffer()).toString("base64"),
+      });
+      const automatic = uploads.at(-1).autoRegion === "true";
+      if (automatic) await scanning;
+      await fulfillJson(route, 200, {
+        success: true,
+        data: automatic ? results : [],
+        ...(automatic ? { meta: { queryRegion } } : {}),
+      });
+    },
+  });
+  try {
+    const dialog = await openDialog(page);
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 480;
+      canvas.height = 240;
+      const drawing = canvas.getContext("2d");
+      drawing.fillStyle = "#ff0000";
+      drawing.fillRect(0, 0, 240, 240);
+      drawing.fillStyle = "#0000ff";
+      drawing.fillRect(240, 0, 240, 240);
+      return canvas.toDataURL().split(",")[1];
+    });
+    await dialog.locator('input[accept="image/jpeg,image/png,image/webp"]').setInputFiles({
+      name: "regions.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(png, "base64"),
+    });
+    const automatic = dialog.getByRole("checkbox", { name: "Tự động chọn vùng sản phẩm" });
+    await expect(automatic).toBeChecked();
+    await automatic.uncheck();
+    await expect(dialog.getByText("Bước 2/3 · Khoanh vùng sản phẩm")).toBeVisible();
+    const preview = dialog.getByRole("img", { name: "Ảnh xem trước để tìm kiếm" });
+    const frame = preview.locator("..").locator('[aria-hidden="true"]');
+    await expect(frame).toBeVisible();
+    expect(await frame.evaluate((element) => getComputedStyle(element).animationName)).not.toBe("none");
+    const zoom = dialog.getByRole("slider", { name: "Thu nhỏ khung" });
+    await zoom.fill("2");
+    const imageBox = await preview.boundingBox();
+    await expect.poll(async () => (await frame.boundingBox()).width).toBeCloseTo(imageBox.width * 0.25);
+    await page.mouse.move(imageBox.x + imageBox.width / 2, imageBox.y + imageBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(imageBox.x + imageBox.width * 0.875, imageBox.y + imageBox.height * 0.75, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await frame.boundingBox()).x).toBeCloseTo(imageBox.x + imageBox.width * 0.75);
+    await expect.poll(async () => (await frame.boundingBox()).y).toBeCloseTo(imageBox.y + imageBox.height * 0.5);
+    const frameBox = await frame.boundingBox();
+    expect(frameBox.width).toBeCloseTo(imageBox.width * 0.25);
+    expect(frameBox.height).toBeCloseTo(imageBox.height * 0.5);
+    expect(await frame.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
+
+    expect(uploads).toHaveLength(0);
+    await dialog.getByRole("button", { name: "Tìm trong vùng đã chọn" }).click();
+    await expect(dialog.getByText("Bước 3/3 · Kết quả tìm kiếm")).toBeVisible();
+    await dialog.getByRole("button", { name: "Chỉnh vùng tìm kiếm" }).click();
+    await expect(frame).toBeVisible();
+    expect(await frame.boundingBox()).toEqual(frameBox);
+    await automatic.check();
+    await expect(frame).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Quét và tìm sản phẩm" }).click();
+    await expect(dialog.getByText("Bước 2/3 · Đang xác định vùng sản phẩm…")).toBeVisible();
+    const scanAnimation = frame.locator("div");
+    await expect(scanAnimation).toBeVisible();
+    expect(await scanAnimation.evaluate((element) => getComputedStyle(element).animationName)).toBe("visual-search-scan");
+    finishScan();
+    await expect(dialog.getByRole("button", { name: "Chỉnh vùng tìm kiếm" })).toBeVisible();
+    await expect(dialog.getByText("Vùng sản phẩm hệ thống đã chọn")).toBeVisible();
+    const focusedPreview = await preview.boundingBox();
+    const focusedRegion = await frame.boundingBox();
+    expect(focusedRegion.x - focusedPreview.x).toBeCloseTo(focusedPreview.width * queryRegion[0], 1);
+    await expect(dialog.locator('a[href*="/sanpham/backend-first"]').first()).toBeVisible();
+    expect(uploads.map((upload) => upload.autoRegion)).toEqual([null, "true"]);
+
+    const [manual, auto] = await page.evaluate(async (images) => Promise.all(images.map(async ({ image }) => {
+      const query = new Image();
+      query.src = `data:image/jpeg;base64,${image}`;
+      await query.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = query.naturalWidth;
+      canvas.height = query.naturalHeight;
+      const drawing = canvas.getContext("2d");
+      drawing.drawImage(query, 0, 0);
+      return {
+        size: [canvas.width, canvas.height],
+        leftPixel: [...drawing.getImageData(0, 0, 1, 1).data],
+        rightPixel: [...drawing.getImageData(canvas.width - 1, 0, 1, 1).data],
+      };
+    })), uploads);
+    expect(manual.size).toEqual([768, 768]);
+    expect(manual.leftPixel[2]).toBeGreaterThan(245);
+    expect(manual.rightPixel[2]).toBeGreaterThan(245);
+    expect(auto.size).toEqual([480, 240]);
+    expect(auto.leftPixel[0]).toBeGreaterThan(245);
+    expect(auto.rightPixel[2]).toBeGreaterThan(245);
+    await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+    const reopened = await openDialog(page);
+    await expect(reopened.getByText("Bước 1/3 · Chọn hoặc chụp ảnh")).toBeVisible();
+    expect(uploads).toHaveLength(2);
+    report.desktop.push("selection-before-search", "reopen-at-image-picker");
+    report.desktop.push("visible-crop-matches-upload", "automatic-full-image");
+  } finally {
+    finishScan();
+    await context.close();
   }
 }
 
@@ -261,6 +383,7 @@ async function verifyCameraAndMobile() {
     await expect(video).toBeVisible();
     await expect.poll(() => video.evaluate((element) => element.videoWidth)).toBeGreaterThan(0);
     await dialog.locator("button", { hasText: "Chụp ảnh" }).click();
+    await expect(dialog.getByText("Bước 2/3 · Khoanh vùng sản phẩm")).toBeVisible();
     await expect(dialog.locator('input[type="range"]')).toHaveCount(3);
     await submit(dialog);
     await expect(dialog.locator('a[href*="/sanpham/backend-first"]').first()).toBeVisible();

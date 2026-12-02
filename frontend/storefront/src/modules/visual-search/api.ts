@@ -8,6 +8,15 @@ export type VisualSearchStatus = {
   autoRegion?: boolean;
 };
 
+export type VisualSearchRegion = [left: number, top: number, right: number, bottom: number];
+
+function readRegion(value: unknown): VisualSearchRegion | undefined {
+  if (!Array.isArray(value) || value.length !== 4 ||
+      !value.every((coordinate) => Number.isFinite(coordinate) && coordinate >= 0 && coordinate <= 1) ||
+      value[0] >= value[2] || value[1] >= value[3]) return undefined;
+  return [value[0], value[1], value[2], value[3]];
+}
+
 export async function getVisualSearchStatus(signal?: AbortSignal): Promise<VisualSearchStatus> {
   const { data } = await apiFetch<VisualSearchStatus>(endpoints.visualSearchStatus, {
     cache: "no-store",
@@ -21,14 +30,14 @@ export async function searchProductsByImage(
   limit = 4,
   signal?: AbortSignal,
   autoRegion = false,
-): Promise<VisualSearchResult[]> {
+) {
   const body = new FormData();
   body.append("image", image, "visual-search.jpg");
-  const { data } = await apiFetch<VisualSearchResult[]>(endpoints.visualSearch, {
+  const { data, meta } = await apiFetch<VisualSearchResult[]>(endpoints.visualSearch, {
     method: "POST",
     query: { limit, autoRegion: autoRegion || undefined },
     body,
     signal,
   });
-  return data;
+  return { products: data, region: autoRegion ? readRegion(meta?.queryRegion) : undefined };
 }

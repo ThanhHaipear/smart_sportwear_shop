@@ -8,7 +8,7 @@ from typing import Any, Sequence
 from PIL import Image
 
 from app.config import Settings
-from app.services.visual_regions import image_regions
+from app.services.visual_regions import RegionBox, dark_object_boxes, image_region_boxes
 
 from .base import EmbeddingResult, EmbeddingUsage
 
@@ -138,7 +138,7 @@ class Siglip2EmbeddingProvider:
 
     async def embed_query_regions(
         self, image: bytes,
-    ) -> list[tuple[float, ...]]:
+    ) -> list[tuple[RegionBox, bool, tuple[float, ...]]]:
         return await asyncio.to_thread(self._encode_regions, image)
 
     def _load(self) -> None:
@@ -193,14 +193,21 @@ class Siglip2EmbeddingProvider:
             features = self._image_features(image)
         return l2_normalize(features[0], SIGLIP2_DIMENSIONS), pixels
 
-    def _encode_regions(self, image_bytes: bytes) -> list[tuple[float, ...]]:
+    def _encode_regions(self, image_bytes: bytes) -> list[tuple[RegionBox, bool, tuple[float, ...]]]:
         self._load()
         with Image.open(BytesIO(image_bytes)) as source:
-            regions = image_regions(source.convert("RGB"))
-        return (
-            [l2_normalize(vector, SIGLIP2_DIMENSIONS) for vector in self._image_features(regions)]
-            if regions else []
-        )
+            image = source.convert("RGB")
+            object_boxes = dark_object_boxes(image)
+            boxes = list(dict.fromkeys([*object_boxes, *image_region_boxes(image)]))
+        if not boxes:
+            return []
+        features = self._image_features([image.crop(box) for box in boxes])
+        return [
+            ((left / image.width, top / image.height, right / image.width, bottom / image.height),
+             (left, top, right, bottom) in object_boxes,
+             l2_normalize(vector, SIGLIP2_DIMENSIONS))
+            for (left, top, right, bottom), vector in zip(boxes, features, strict=True)
+        ]
 
     def _category_scores(self, image_vector: Sequence[float]) -> dict[str, float]:
         self._load()

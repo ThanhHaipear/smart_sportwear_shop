@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 import httpx
 
-from app.api.search import get_image_candidate_search
+from app.api.search import ImageMatches, get_image_candidate_search
 from app.config import Settings
 from app.providers.siglip2 import Siglip2EmbeddingProvider
 from scripts.evaluate_catalog_coverage import file_sha, verified_vectors
@@ -83,7 +83,7 @@ class LockedImageSearch:
         )
         self.provider = Siglip2EmbeddingProvider(self.settings, category_prompts=CATALOG_PROMPTS)
 
-    async def __call__(self, content: bytes, limit: int, _: Settings) -> list[dict]:
+    async def __call__(self, content: bytes, limit: int, _: Settings) -> ImageMatches:
         output = (await self.provider.embed_query(content)).validate_dimensions(self.settings.visual_embedding_dims)
         vector = output.vector
         raw = grouped(vector, self.catalog)
@@ -93,7 +93,7 @@ class LockedImageSearch:
             # The frozen vector snapshot has IDs but no public asset URLs.
             row["image_url"] = f"snapshot://image/{row['image_id']}"
         features = {"full": {"raw": raw, "scores": await self.provider.category_scores(vector)}}
-        return rank(features, self.profile)[:limit]
+        return ImageMatches(rank(features, self.profile)[:limit])
 
 
 def load_inputs(manifest_path: Path, split: str, *, test_name: str = "image-search-test-v3"):

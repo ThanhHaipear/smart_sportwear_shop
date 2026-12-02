@@ -135,7 +135,10 @@ public class VisualSearchApi {
         if (response == null || response.candidates() == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Visual search is temporarily unavailable");
         }
-        return ApiResponse.ok(hydrate(response.candidates(), resultLimit));
+        var results = hydrate(response.candidates(), resultLimit);
+        return autoRegion && response.queryRegion() != null
+                ? ApiResponse.ok(results, Map.of("queryRegion", response.queryRegion()))
+                : ApiResponse.ok(results);
     }
 
     private void requireGateway(String supplied) {
@@ -167,7 +170,7 @@ public class VisualSearchApi {
                      double similarity) {}
 
     record SearchReadiness(boolean available, boolean autoRegion) {}
-    record SearchResponse(List<Candidate> candidates) {}
+    record SearchResponse(List<Candidate> candidates, @JsonProperty("query_region") List<Double> queryRegion) {}
     public record VisualResult(Map<String, Object> product, UUID matchedImageId, String matchedImageUrl,
                                double similarity) {}
 }

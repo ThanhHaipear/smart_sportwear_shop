@@ -122,6 +122,11 @@
   }
 }
 
+@keyframes visual-search-scan {
+  from { transform: translateY(-95%); }
+  to { transform: translateY(95%); }
+}
+
 .dark {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);

@@ -2,6 +2,7 @@ import asyncio
 import hmac
 import logging
 import time
+from dataclasses import dataclass
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile, status
@@ -14,7 +15,7 @@ from app.services.errors import ImagePipelineError
 from app.services.image_pipeline import ImagePipeline
 from app.services.text_embeddings import TextEmbedder
 from app.services.visual_pilot import pilot_image_rows, rank_pilot
-from app.services.visual_regions import narrow_accessory_ranking, rescue_region_ranking
+from app.services.visual_regions import RankedRegion, RegionBox, narrow_accessory_ranking, select_query_region
 
 router = APIRouter(prefix="/internal/v1", tags=["search"])
 _region_inference = asyncio.Lock()
@@ -45,9 +46,15 @@ class SearchFilters(BaseModel):
     inStockOnly: bool = True
 
 
+@dataclass
+class ImageMatches:
+    candidates: list[dict]
+    query_region: RegionBox | None = None
+
+
 async def indexed_image_candidates(
     content: bytes, limit: int, settings: Settings, *, auto_region: bool = False,
-) -> list[dict]:
+) -> ImageMatches:
     repository = SearchRepository(settings)
     pilot_rows = pilot_image_rows(await repository.visual_pilot_catalog()) if settings.visual_search_pilot_v4_enabled else None
     provider = build_provider(settings)
@@ -59,24 +66,24 @@ async def indexed_image_candidates(
     if pilot_rows is not None:
         full = rank_pilot(pilot_rows, result.vector, category_scores, limit)
         if not auto_region:
-            return full
-        if full:
-            return narrow_accessory_ranking(full, category_scores)
+            return ImageMatches(full)
+        full = narrow_accessory_ranking(full, category_scores)
         if _region_inference.locked():
-            return full
+            return ImageMatches(full)
         try:
             async with _region_inference:
                 vectors = await provider.embed_query_regions(content)
                 regions = []
-                for vector in vectors:
+                for box, object_aligned, vector in vectors:
                     scores = await provider.category_scores(vector)
-                    regions.append(narrow_accessory_ranking(rank_pilot(pilot_rows, vector, scores, limit), scores))
-            return rescue_region_ranking(regions)
+                    ranked = narrow_accessory_ranking(rank_pilot(pilot_rows, vector, scores, limit), scores)
+                    regions.append(RankedRegion(box, ranked, object_aligned))
+            return ImageMatches(*select_query_region(full, regions))
         except (RuntimeError, ValueError):
             logging.getLogger(__name__).warning("Auto-region inference failed; using the full image")
-            return full
+            return ImageMatches(full)
     rows = await repository.image_search(result.vector, limit, category_scores)
-    return [row for row in rows if float(row["similarity"]) >= settings.visual_min_similarity]
+    return ImageMatches([row for row in rows if float(row["similarity"]) >= settings.visual_min_similarity])
 
 
 def get_image_candidate_search():
@@ -165,9 +172,9 @@ async def search_image(
         raise HTTPException(status_code=422, detail=str(error)) from error
     try:
         if auto_region and pilot_v4 and settings.visual_search_auto_region_enabled:
-            rows = await find_candidates(normalized.content, limit, settings, auto_region=True)
+            matches = await find_candidates(normalized.content, limit, settings, auto_region=True)
         else:
-            rows = await find_candidates(normalized.content, limit, settings)
+            matches = await find_candidates(normalized.content, limit, settings)
     except Exception as error:
         logging.getLogger(__name__).exception("Image search pipeline failed")
         raise HTTPException(status_code=503, detail="Image search is temporarily unavailable") from error
@@ -175,4 +182,6 @@ async def search_image(
         "product_id": str(row["product_id"]), "image_id": str(row["image_id"]),
         "matched_image_url": row["image_url"], "similarity": float(row["similarity"]),
         "category_group": row.get("category_group"),
-    } for row in rows]}
+    } for row in matches.candidates],
+        **({"query_region": matches.query_region} if matches.query_region else {}),
+    }

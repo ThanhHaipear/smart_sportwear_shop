@@ -64,16 +64,24 @@ Catalog flag off, its public POST returns 503.
 
 For an opt-in DEV preview, set `VISUAL_SEARCH_AUTO_REGION_ENABLED=true` on Search.
 Catalog advertises the capability only when the v4 pilot is available. Storefront
-sends the full frame when the user leaves the crop controls at their defaults.
-If the full frame returns no results, Search batches up to five overlapping
-regions through the same SigLIP2 model and accepts a region only above the
-rescue threshold. Manual cropping continues to use the v4 request path.
+sends the full frame in automatic mode. Search batches five overlapping
+regions, a foreground proposal for images with a uniform border, and up to two
+dark-object proposals for images with light backgrounds through the same
+SigLIP2 model. A tight object proposal can replace an overlapping crop when
+they match the same product with similar scores. A region must clear the
+score threshold. When the full frame already has a match, a region must
+either match the same product with a
+similar score or improve the score within the same category. Catalog returns
+the selected region's normalized coordinates in `meta.queryRegion` alongside
+the results so Storefront can show
+which part of the image produced them. The full frame remains the fallback.
+Manual cropping continues to use the v4 request path.
 In-flight region inference is limited to one batch per Search process.
 When the top accessory matches a specific type and that type scores at least
 1.5 times the next accessory type, automatic search shows only the matching
 type. Ambiguous images keep the original ranking.
 
-The DEV evaluation kept the full-image ranking whenever it was nonempty.
+The original DEV evaluation kept the full-image ranking whenever it was nonempty.
 On two sets of 24 original photos, Recall@5 changed from 57.50% to 62.50%
 on the calibration set and stayed at 56.25% on the comparison set.
 All eight out-of-catalog photos were rejected. CPU p95 was about 1.23 seconds

@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import httpx
 
-from app.api.search import get_image_candidate_search
+from app.api.search import ImageMatches, get_image_candidate_search
 from app.providers.siglip2 import Siglip2EmbeddingProvider
 from scripts.benchmark_test_v3 import (
     LOCK as BASE_LOCK, ROOT, LockedImageSearch, canonical_sha, load_inputs,
@@ -48,7 +48,7 @@ class LockedGarmentSearch(LockedImageSearch):
                 row["subtype"] = self.subtypes[row["product_id"]]
             row["image_url"] = f"snapshot://image/{row['image_id']}"
         scores = await self.provider.category_scores(vector)
-        return rank(garment_features(rows, scores, self.profile), self.profile)[:limit]
+        return ImageMatches(rank(garment_features(rows, scores, self.profile), self.profile)[:limit])
 
 
 def run(final: bool, output: Path) -> bool:
