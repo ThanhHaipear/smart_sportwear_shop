@@ -1,7 +1,7 @@
 from PIL import Image, ImageDraw
 
 from app.services.visual_regions import (
-    ACCESSORY_TYPES, RankedRegion, dark_object_boxes, image_region_boxes, narrow_accessory_ranking,
+    RankedRegion, dark_object_boxes, image_region_boxes, narrow_accessory_ranking,
     select_query_region, select_region_options,
 )
 
@@ -76,12 +76,12 @@ def test_tight_region_can_replace_coarse_crop_with_similar_match_score():
 
 
 def test_options_keep_separate_results_for_items_in_one_image():
-    ids = {kind: product_id for product_id, kind in ACCESSORY_TYPES.items()}
     shirt = {"category_group": "tops", "similarity": 0.85}
     shorts = {"category_group": "bottoms", "similarity": 0.81}
-    socks = {"category_group": "accessories", "product_id": ids["accessory-socks"], "similarity": 0.80}
-    guard = {"category_group": "accessories", "product_id": ids["accessory-guards"], "similarity": 0.76}
-    legs = RankedRegion((0.55, 0.4, 0.94, 0.86), [socks, guard])
+    socks = {"category_group": "accessories", "name": "Tất bóng đá White Match", "similarity": 0.80}
+    guard = {"category_group": "accessories", "name": "Ốp bảo vệ ống đồng Red Guard", "similarity": 0.78}
+    new_guard = {**guard, "product_id": "new-product", "name": "Bảo vệ ống đồng", "similarity": 0.76}
+    legs = RankedRegion((0.55, 0.4, 0.94, 0.86), [socks, guard, new_guard])
     kit_box = (0.03, 0.14, 0.49, 0.68)
     regions = [
         (RankedRegion((0, 0, 0.56, 0.56), [shirt]), False),
@@ -92,18 +92,18 @@ def test_options_keep_separate_results_for_items_in_one_image():
     options = {option.kind: option.region for option in select_region_options(regions)}
     assert options["bottoms"].candidates == [shorts]
     assert options["accessory-socks"] == RankedRegion(legs.box, [socks])
-    assert options["accessory-guards"] == RankedRegion(legs.box, [guard])
+    assert options["accessory-guards"] == RankedRegion(legs.box, [guard, new_guard])
     assert options["uniforms"] == RankedRegion(kit_box, [])
 
 
 def test_auto_search_filters_other_accessories_only_when_top_match_and_subtype_agree():
-    ids = {subtype: product_id for product_id, subtype in ACCESSORY_TYPES.items()}
     ranked = [
-        {"category_group": "accessories", "product_id": ids["accessory-bottle"]},
-        {"category_group": "accessories", "product_id": ids["accessory-socks"]},
-        {"category_group": "bottoms", "product_id": "other-product"},
+        {"category_group": "accessories", "name": "Ốp bảo vệ ống đồng Red Guard"},
+        {"category_group": "accessories", "name": "BẢO VỆ ỐNG-ĐỒNG", "product_id": "new-product"},
+        {"category_group": "accessories", "name": "Tất bóng đá"},
+        {"category_group": "bottoms", "name": "Quần có bảo vệ ống đồng"},
     ]
-    scores = dict.fromkeys(ids, 0.04)
+    scores = dict.fromkeys(("accessory-bottle", "accessory-guards", "accessory-socks", "accessory-wristband"), 0.04)
     assert narrow_accessory_ranking(ranked, scores) is ranked
     assert narrow_accessory_ranking(ranked, {**scores, "accessory-socks": 0.1}) is ranked
-    assert narrow_accessory_ranking(ranked, {**scores, "accessory-bottle": 0.1}) == ranked[:1]
+    assert narrow_accessory_ranking(ranked, {**scores, "accessory-guards": 0.1}) == ranked[:2]

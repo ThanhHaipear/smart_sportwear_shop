@@ -303,10 +303,9 @@ class SearchRepository:
         async with self.connection() as connection, connection.cursor() as cursor:
             await cursor.execute("""
                 select e.product_id::text,e.image_id::text,e.image_url,e.embedding::text as vector,
-                       d.product_type,e.model
+                       d.product_type,d.name,e.model
                 from ai_search.image_embeddings e join ai_search.search_documents d using(product_id)
                 where e.status='READY' and d.status='ACTIVE'
                 order by e.image_id
-                limit 82
             """)
             return list(await cursor.fetchall())

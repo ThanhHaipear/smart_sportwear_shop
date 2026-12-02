@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
+import unicodedata
 
 from PIL import Image, ImageChops, ImageStat
 
@@ -12,11 +14,11 @@ MAX_FOCUS_SCORE_LOSS = 0.08
 MIN_SAME_CATEGORY_GAIN = 0.04
 MAX_OBJECT_REGION_SCORE_LOSS = 0.08
 ACCESSORY_TYPE_MARGIN = 1.5
-ACCESSORY_TYPES = {
-    "0f192014-452e-44d8-93bb-aacfa55399ab": "accessory-bottle",
-    "73c01f88-cb97-48bb-83c4-ffdc20ad36db": "accessory-wristband",
-    "770314ec-4470-4d79-a42c-d779c2ce616c": "accessory-socks",
-    "c440bf6a-164d-4471-9df2-ed9e96bf1a16": "accessory-guards",
+ACCESSORY_NAME_TERMS = {
+    "accessory-guards": ("bao ve ong dong", "op ong dong", "chan ong dong", "shin guard", "shin guards"),
+    "accessory-bottle": ("binh nuoc", "water bottle", "water bottles"),
+    "accessory-wristband": ("bang tay", "bang co tay", "wristband", "wristbands"),
+    "accessory-socks": ("tat", "vo bong da", "vo the thao", "sock", "socks"),
 }
 
 
@@ -54,6 +56,16 @@ def additional_region_boxes(image: Image.Image) -> list[tuple[PixelBox, bool]]:
     ]
 
 
+def accessory_subtype(row: dict) -> str | None:
+    if row.get("category_group") != "accessories":
+        return None
+    name = (row.get("name") or "").casefold().replace("đ", "d")
+    unaccented = "".join(char for char in unicodedata.normalize("NFKD", name) if not unicodedata.combining(char))
+    words = " " + " ".join(re.findall(r"[a-z0-9]+", unaccented)) + " "
+    return next((kind for kind, terms in ACCESSORY_NAME_TERMS.items()
+                 if any(f" {term} " in words for term in terms)), None)
+
+
 def select_region_options(regions: list[tuple[RankedRegion, bool]]) -> list[RegionOption]:
     choices: dict[str, RankedRegion] = {}
     for region, _ in regions:
@@ -65,7 +77,7 @@ def select_region_options(regions: list[tuple[RankedRegion, bool]]) -> list[Regi
             if row["similarity"] < minimum:
                 continue
             group = row["category_group"]
-            kind = ACCESSORY_TYPES.get(str(row["product_id"])) if group == "accessories" else group
+            kind = accessory_subtype(row) if group == "accessories" else group
             if kind in {"tops", "bottoms", "uniforms", "shoes", "accessory-socks", "accessory-guards"}:
                 grouped.setdefault(kind, []).append(row)
         for kind, candidates in grouped.items():
@@ -208,16 +220,16 @@ def select_query_region(
 
 
 def narrow_accessory_ranking(ranked: list[dict], scores: dict[str, float]) -> list[dict]:
-    """For the frozen pilot, narrow results when subtype and catalog match agree."""
-    if not ranked or ranked[0]["category_group"] != "accessories":
+    """Narrow results when the query and top Catalog match agree on the subtype."""
+    if not ranked:
         return ranked
-    subtype = ACCESSORY_TYPES.get(str(ranked[0]["product_id"]))
+    subtype = accessory_subtype(ranked[0])
     if subtype is None:
         return ranked
-    other_types = set(ACCESSORY_TYPES.values()) - {subtype}
+    other_types = ACCESSORY_NAME_TERMS.keys() - {subtype}
     if not all(key in scores for key in (*other_types, subtype)):
         return ranked
     next_best = max(scores[key] for key in other_types)
     if scores[subtype] <= 0 or scores[subtype] < ACCESSORY_TYPE_MARGIN * next_best:
         return ranked
-    return [row for row in ranked if ACCESSORY_TYPES.get(str(row["product_id"])) == subtype]
+    return [row for row in ranked if accessory_subtype(row) == subtype]
