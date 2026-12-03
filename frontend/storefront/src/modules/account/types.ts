@@ -36,6 +36,9 @@ export interface OrderItem {
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  discountAmount?: number;
+  netLineAmount?: number;
+  promotionName?: string | null;
 }
 
 export interface ShippingAddressResponse {

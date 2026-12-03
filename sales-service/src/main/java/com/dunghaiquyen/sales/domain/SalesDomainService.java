@@ -20,20 +20,21 @@ public class SalesDomainService {
     SalesDomainService(SalesRepository repository,CatalogClient catalog,SalesProperties properties,Clock clock){this.repository=repository;this.catalog=catalog;this.properties=properties;this.clock=clock;}
 
     public OrderResponse createOrder(CreateOrderRequest request){
-        UUID orderId=UUID.randomUUID(); List<OrderLine> lines=new ArrayList<>();
-        for(OrderLineRequest item:request.items()){
-            VariantSnapshot s=catalog.snapshot(item.variantId());
-            if(!s.active()||s.availableQuantity()<item.quantity()) throw new IllegalArgumentException("Variant is not saleable or has insufficient inventory: "+item.variantId());
-            lines.add(new OrderLine(UUID.randomUUID(),s.productId(),s.variantId(),s.sku(),s.productName(),s.size(),s.color(),s.price(),item.quantity()));
-        }
+        return createOrder(request,null);
+    }
+
+    public OrderResponse createOrder(CreateOrderRequest request,String quoteVersion){
+        CheckoutQuote quote=CheckoutQuote.read(catalog,request.items(),request.shippingFee());
+        if (quoteVersion!=null && !quote.version().equals(quoteVersion)) throw new CheckoutPriceChanged(quote);
+        if (!quote.available()) throw new IllegalArgumentException("Variant is not saleable or has insufficient inventory");
+        UUID orderId=UUID.randomUUID();
+        List<OrderLine> lines=quote.lines().stream().map(CheckoutQuote.Line::toOrderLine).toList();
         Reservation reservation=catalog.reserve(orderId,request.items());
         try{
-            BigDecimal subtotal=lines.stream().map(OrderLine::total).reduce(BigDecimal.ZERO,BigDecimal::add);
-            BigDecimal shipping=request.shippingFee()==null?BigDecimal.ZERO:request.shippingFee();
             UUID paymentId=UUID.randomUUID(); String ref=request.paymentMethod()==PaymentMethod.VIETQR?paymentReference(orderId):"COD-"+orderId;
             Instant expires=request.paymentMethod()==PaymentMethod.VIETQR?clock.instant().plusSeconds(properties.vietqr().paymentTtlSeconds()):null;
             OrderAggregate aggregate=new OrderAggregate(orderId,"ORD-"+orderId.toString().substring(0,8).toUpperCase(),request.userId(),reservation.id(),
-                    request.paymentMethod(),subtotal,shipping,subtotal.add(shipping),lines,paymentId,ref,expires,request.address(),request.note());
+                    request.paymentMethod(),quote.subtotal(),quote.shipping(),quote.total(),lines,paymentId,ref,expires,request.address(),request.note());
             OrderResponse response=repository.createOrder(aggregate);
             try { catalog.confirm(reservation.id()); }
             catch (RuntimeException confirmationFailure) {

@@ -19,10 +19,14 @@ public class JdbcSalesRepository implements SalesRepository {
     public JdbcSalesRepository(JdbcTemplate jdbc,ObjectMapper json){this.jdbc=jdbc;this.json=json;}
 
     @Override @Transactional public OrderResponse createOrder(OrderAggregate o){
-        jdbc.update("insert into orders(id,order_code,user_ref,reservation_ref,address_snapshot_json,subtotal_amount,shipping_fee,discount_amount,total_amount,payment_method,order_status,payment_status,note) values(?,?,?,?,?::jsonb,?,?,0,?,?,?,?,?)",
-                o.id(),o.orderCode(),o.userId(),o.reservationId(),toJson(o.address()),o.subtotal(),o.shippingFee(),o.total(),o.paymentMethod().name(),"PENDING_CONFIRMATION",o.paymentMethod()==PaymentMethod.VIETQR?"PENDING":"UNPAID",o.note());
-        for(OrderLine i:o.items()) jdbc.update("insert into order_items(id,order_id,product_ref,variant_ref,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,unit_price_snapshot,quantity,line_total,discount_allocated,net_line_amount) values(?,?,?,?,?,?,?,?,?,?,?,0,?)",
-                i.id(),o.id(),i.productId(),i.variantId(),i.productName(),i.sku(),i.size(),i.color(),i.unitPrice(),i.quantity(),i.total(),i.total());
+        jdbc.update("insert into orders(id,order_code,user_ref,reservation_ref,address_snapshot_json,subtotal_amount,shipping_fee,discount_amount,total_amount,payment_method,order_status,payment_status,note) values(?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?)",
+                o.id(),o.orderCode(),o.userId(),o.reservationId(),toJson(o.address()),o.subtotal(),o.shippingFee(),o.discount(),o.total(),o.paymentMethod().name(),"PENDING_CONFIRMATION",o.paymentMethod()==PaymentMethod.VIETQR?"PENDING":"UNPAID",o.note());
+        for(OrderLine i:o.items()) jdbc.update("""
+                insert into order_items(id,order_id,product_ref,variant_ref,product_name_snapshot,sku_snapshot,size_snapshot,
+                  color_snapshot,unit_price_snapshot,quantity,line_total,discount_allocated,net_line_amount,promotion_ref,promotion_name_snapshot)
+                values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                """,i.id(),o.id(),i.productId(),i.variantId(),i.productName(),i.sku(),i.size(),i.color(),i.unitPrice(),
+                i.quantity(),i.total(),i.discount(),i.netTotal(),i.promotionId(),i.promotionName());
         String provider=o.paymentMethod()==PaymentMethod.VIETQR?"BANK_TRANSFER":"COD"; String status=o.paymentMethod()==PaymentMethod.VIETQR?"PENDING":"UNPAID";
         jdbc.update("insert into payments(id,order_id,provider,transaction_ref,amount,status,expires_at) values(?,?,?,?,?,?,?)",o.paymentId(),o.id(),provider,o.transactionRef(),o.total(),status,ts(o.paymentExpiresAt()));
         jdbc.update("insert into order_status_history(order_id,to_status,reason) values(?,?,?)",o.id(),"PENDING_CONFIRMATION","ORDER_CREATED");

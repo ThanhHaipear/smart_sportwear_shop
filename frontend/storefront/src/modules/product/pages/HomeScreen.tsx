@@ -24,10 +24,12 @@ async function HeroContent() {
 }
 
 async function FlashSaleContent() {
-  const [promotions, products] = await Promise.all([fetchActivePromotions(), fetchSaleProducts(12)]);
+  const promotion = (await fetchActivePromotions()).find((item) => item.flashSale);
+  if (!promotion) return null;
+  const products = await fetchSaleProducts(12, promotion.id);
   return (
     <HomeFlashSale
-      promotion={promotions[0] ?? null}
+      promotion={promotion}
       products={products.map((product) => ({ ...mapProductListItem(product), ribbon: "sale" }))}
     />
   );

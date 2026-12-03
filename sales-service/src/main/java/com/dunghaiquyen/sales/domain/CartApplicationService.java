@@ -69,13 +69,18 @@ public class CartApplicationService {
 
     private Map<String,Object> response(UUID cartId){
         List<Map<String,Object>> items=new ArrayList<>();BigDecimal subtotal=BigDecimal.ZERO;
-        for(Map<String,Object> row:jdbc.sql("select id,variant_ref,quantity from cart_items where cart_id=:cart order by created_at,id")
-                .param("cart",cartId).query().listOfRows()){
-            UUID variantId=(UUID)row.get("variant_ref");int quantity=((Number)row.get("quantity")).intValue();VariantSnapshot s=catalog.snapshot(variantId);
+        var rows=jdbc.sql("select id,variant_ref,quantity from cart_items where cart_id=:cart order by created_at,id")
+                .param("cart",cartId).query().listOfRows();
+        var snapshots=catalog.snapshots(rows.stream().map(row->(UUID)row.get("variant_ref")).toList());
+        for(Map<String,Object> row:rows){
+            UUID variantId=(UUID)row.get("variant_ref");int quantity=((Number)row.get("quantity")).intValue();
+            VariantSnapshot s=snapshots.get(variantId);
+            if (s==null) throw new IllegalArgumentException("Variant not found: "+variantId);
             BigDecimal line=s.price().multiply(BigDecimal.valueOf(quantity));subtotal=subtotal.add(line);
             Map<String,Object> item=new LinkedHashMap<>();item.put("id",row.get("id"));item.put("variantId",variantId);item.put("productId",s.productId());
             item.put("productName",s.productName());item.put("sku",s.sku());item.put("size",s.size());item.put("color",s.color());
             item.put("price",s.price());item.put("quantity",quantity);item.put("lineTotal",line);item.put("thumbnail",s.thumbnail());items.add(item);
+            item.put("basePrice",s.basePrice());item.put("promotionName",s.promotionName());
         }
         Map<String,Object> response=new LinkedHashMap<>();response.put("id",cartId);response.put("items",items);response.put("subtotal",subtotal);return response;
     }

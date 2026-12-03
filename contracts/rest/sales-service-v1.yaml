@@ -8,7 +8,39 @@ paths:
       parameters:
         - {in: header, name: Authorization, required: true, schema: {type: string}, description: Identity access JWT; enforced by the routed gateway/core until Phase 9 cut-over}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateOrder'}}}}
-      responses: {'201': {description: Order, content: {application/json: {schema: {$ref: '#/components/schemas/Order'}}}}}
+      responses:
+        '201': {description: Order, content: {application/json: {schema: {$ref: '#/components/schemas/Order'}}}}
+        '409':
+          description: PRICE_CHANGED with the current checkout preview in data. Inventory is not held.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: {type: string, enum: [PRICE_CHANGED]}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/CheckoutPreview'}
+  /api/v1/checkout/preview:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                addressId: {type: string, format: uuid}
+                cartItemIds: {type: array, items: {type: string, format: uuid}}
+                buyNowVariantId: {type: string, format: uuid}
+                buyNowQuantity: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Current preview in data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {$ref: '#/components/schemas/CheckoutPreview'}
   /api/v1/webhooks/sepay:
     post:
       summary: SePay ingress; signature is verified against exact request bytes
@@ -31,7 +63,7 @@ components:
   schemas:
     CreateOrder:
       type: object
-      required: [userId, items, paymentMethod, address]
+      required: [paymentMethod]
       properties:
         userId: {type: string, format: uuid}
         items: {type: array, minItems: 1, items: {type: object, required: [variantId, quantity], properties: {variantId: {type: string, format: uuid}, quantity: {type: integer, minimum: 1}}}}
@@ -39,6 +71,34 @@ components:
         address: {type: object}
         shippingFee: {type: number, minimum: 0}
         note: {type: string}
+        addressId: {type: string, format: uuid}
+        cartItemIds: {type: array, items: {type: string, format: uuid}}
+        buyNowVariantId: {type: string, format: uuid}
+        buyNowQuantity: {type: integer, minimum: 1}
+        quoteVersion: {type: string, description: Version returned by checkout preview and echoed by the storefront}
+    CheckoutPreview:
+      type: object
+      required: [items, subtotal, discountAmount, shippingFee, totalAmount, canCheckout, quoteVersion]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              variantId: {type: string, format: uuid}
+              quantity: {type: integer}
+              unitPrice: {type: number}
+              baseUnitPrice: {type: number}
+              discountAmount: {type: number}
+              lineTotal: {type: number}
+              promotionName: {type: string, nullable: true}
+              valid: {type: boolean}
+        subtotal: {type: number}
+        discountAmount: {type: number}
+        shippingFee: {type: number}
+        totalAmount: {type: number}
+        canCheckout: {type: boolean}
+        quoteVersion: {type: string}
     Order:
       type: object
       required: [id, orderCode, orderStatus, paymentStatus, paymentMethod, total]

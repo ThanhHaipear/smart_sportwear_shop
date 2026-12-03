@@ -29,6 +29,7 @@ export interface ProductVariant {
   color?: string;
   price: number;
   compareAtPrice?: number;
+  promotionEndsAt?: string | null;
   availableQuantity: number;
   status: string;
 }
@@ -90,7 +91,8 @@ export interface ActivePromotion {
   id: string;
   name: string;
   slug: string;
-  discountPercent: number;
+  discountPercent: number | null;
+  flashSale: boolean;
   startsAt: string | null;
   endsAt: string | null;
 }

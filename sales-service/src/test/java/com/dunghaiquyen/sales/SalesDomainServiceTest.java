@@ -13,10 +13,25 @@ import org.junit.jupiter.api.*;
 class SalesDomainServiceTest {
  private SalesRepository repo;private CatalogClient catalog;private SalesDomainService service;private final UUID variant=UUID.randomUUID();
  @BeforeEach void setup(){repo=mock(SalesRepository.class);catalog=mock(CatalogClient.class);SalesProperties p=props();service=new SalesDomainService(repo,catalog,p);
-  when(catalog.snapshot(variant)).thenReturn(new VariantSnapshot(variant,UUID.randomUUID(),"SKU","Jersey","M","Blue",new BigDecimal("100000"),true,5,null));
+  when(catalog.snapshots(List.of(variant))).thenReturn(Map.of(variant,new VariantSnapshot(variant,UUID.randomUUID(),"SKU","Jersey","M","Blue",new BigDecimal("100000"),true,5,null)));
   when(catalog.reserve(any(),any())).thenReturn(new Reservation(UUID.randomUUID(),Instant.now().plusSeconds(900)));
   when(repo.createOrder(any())).thenAnswer(i->{var o=(OrderAggregate)i.getArgument(0);return new OrderResponse(o.id(),o.orderCode(),"PENDING_CONFIRMATION","PENDING",o.paymentMethod(),o.total(),o.transactionRef(),o.paymentExpiresAt());});}
  @Test void vietQrCheckoutUsesCatalogReservationAndServerPrice(){var r=service.createOrder(new CreateOrderRequest(UUID.randomUUID(),List.of(new OrderLineRequest(variant,2)),PaymentMethod.VIETQR,Map.of("city","HCM"),new BigDecimal("30000"),null));assertThat(r.total()).isEqualByComparingTo("230000");verify(catalog).confirm(any());}
+ @Test void changedScheduleRequiresConfirmationAndPersistsDiscountSnapshot() {
+  var request=request();
+  var promotion=UUID.randomUUID();
+  when(catalog.snapshots(List.of(variant))).thenReturn(Map.of(variant,new VariantSnapshot(
+          variant,UUID.randomUUID(),"SKU","Jersey","M","Blue",new BigDecimal("75000"),true,5,null,
+          new BigDecimal("100000"),promotion,"Weekend")));
+  CheckoutPriceChanged changed=catchThrowableOfType(CheckoutPriceChanged.class,()->service.createOrder(request,"old-price"));
+  assertThat(changed.preview().get("totalAmount")).isEqualTo(new BigDecimal("75000"));
+  verify(catalog,never()).reserve(any(),any());
+  assertThat(service.createOrder(request,(String)changed.preview().get("quoteVersion")).total()).isEqualByComparingTo("75000");
+  var aggregate=org.mockito.ArgumentCaptor.forClass(OrderAggregate.class);
+  verify(repo).createOrder(aggregate.capture());
+  assertThat(aggregate.getValue().discount()).isEqualByComparingTo("25000");
+  assertThat(aggregate.getValue().items().getFirst().promotionId()).isEqualTo(promotion);
+ }
  @Test void failedOrderReleasesReservation(){doThrow(new RuntimeException("db")).when(repo).createOrder(any());assertThatThrownBy(()->service.createOrder(request())).isInstanceOf(RuntimeException.class);verify(catalog).release(any());}
  @Test void failedReservationConfirmationCancelsCommittedOrder(){doThrow(new RuntimeException("catalog")).when(catalog).confirm(any());assertThatThrownBy(()->service.createOrder(request())).isInstanceOf(RuntimeException.class);verify(repo).cancelOrderAfterReservationFailure(any(),any(),eq("CATALOG_RESERVATION_CONFIRM_FAILED"));verify(catalog).release(any());}
  @Test void duplicateWebhookReturnsStoredResult(){UUID id=UUID.randomUUID();when(repo.findIngestion("10")).thenReturn(Optional.of(new IngestionResult(id,MatchStatus.MATCHED,true)));assertThat(service.ingest(webhook(10,"in",new BigDecimal("100000"),"DH1234567890"))).extracting(IngestionResult::alreadyProcessed).isEqualTo(true);verify(repo,never()).insertBankTransaction(any(),any(),any(),any(),any(),any(),any(),any());}

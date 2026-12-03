@@ -55,12 +55,14 @@ public class PublicCatalogRepository {
 
     public List<Map<String, Object>> activePromotions() {
         return jdbc.sql("""
-                select id,name,slug,description,type,scope,discount_percent,discount_amount,
-                       max_discount_amount,min_order_amount,starts_at,ends_at,status
-                  from promotions
-                 where status='ACTIVE' and (starts_at is null or starts_at<=current_timestamp)
-                   and (ends_at is null or ends_at>=current_timestamp)
-                 order by starts_at desc nulls last,name
+                select r.id,r.name,r.slug,r.description,r.type,r.scope,r.discount_percent "discountPercent",
+                       r.discount_amount "discountAmount",r.starts_at "startsAt",r.ends_at "endsAt",
+                       r.status,r.flash_sale "flashSale"
+                  from promotions r
+                 where r.scheduled_pricing and r.status='ACTIVE'
+                   and r.starts_at<=statement_timestamp() and r.ends_at>statement_timestamp()
+                   and exists(select 1 from effective_variant_prices v where v.promotion_id=r.id and v.stock_quantity>v.reserved_quantity)
+                 order by r.flash_sale desc,r.ends_at,r.id
                 """).query().listOfRows();
     }
 
@@ -78,15 +80,31 @@ public class PublicCatalogRepository {
                         "slug", rs.getString("slug"), "thumbnail", rs.getString("thumbnail"))).list();
     }
 
-    public long productCount(String query, String categorySlug, String brandSlug) {
-        return jdbc.sql("""
-                select count(*) from products p
-                  left join categories c on c.id=p.category_id left join brands b on b.id=p.brand_id
+    private static final String MATCHING_VARIANT = """
+                 (cast(:promotion as uuid) is null or (v.promotion_id=cast(:promotion as uuid) and v.stock_quantity>v.reserved_quantity))
+                 and (case :discount
+                   when 'any' then v.effective_compare_price>v.effective_price
+                   when 'lt30' then v.effective_compare_price>v.effective_price
+                     and round((v.effective_compare_price-v.effective_price)*100/v.effective_compare_price)<30
+                   when '30to50' then round((v.effective_compare_price-v.effective_price)*100/v.effective_compare_price) between 30 and 50
+                   when 'gt50' then round((v.effective_compare_price-v.effective_price)*100/v.effective_compare_price)>50
+                   else true end)
+                """;
+
+    private static final String PUBLIC_FILTER = """
                  where p.status='ACTIVE'
                    and (:query='' or lower(p.name) like lower(:queryLike) or lower(coalesce(p.description,'')) like lower(:queryLike))
                    and (:category='' or c.slug=:category) and (:brand='' or b.slug=:brand)
-                """).param("query", clean(query)).param("queryLike", "%" + clean(query) + "%")
-                .param("category", clean(categorySlug)).param("brand", clean(brandSlug))
+                """;
+
+    public long productCount(String query, String categorySlug, String brandSlug, String discount, UUID promotion) {
+        return productFilters(jdbc.sql("""
+                select count(*) from products p
+                  left join categories c on c.id=p.category_id left join brands b on b.id=p.brand_id
+                """ + PUBLIC_FILTER + """
+                 and ((:discount='' and cast(:promotion as uuid) is null) or exists (
+                   select 1 from effective_variant_prices v where v.product_id=p.id and v.status='ACTIVE' and
+                """ + MATCHING_VARIANT + "))"),query,categorySlug,brandSlug,discount,promotion)
                 .query(Long.class).single();
     }
 
@@ -95,34 +113,42 @@ public class PublicCatalogRepository {
                        b.id brand_id,b.name brand_name,c.id category_id,c.name category_name,
                        (select i.secure_url from product_images i where i.product_id=p.id
                          order by i.is_primary desc,i.sort_order,i.id limit 1) thumbnail,
-                       (select min(v.price) from product_variants v where v.product_id=p.id and v.status='ACTIVE') min_price,
-                       (select max(v.price) from product_variants v where v.product_id=p.id and v.status='ACTIVE') max_price,
-                       (select min(v.price) from product_variants v where v.product_id=p.id and v.status='ACTIVE') sale_price,
-                       (select max(v.compare_at_price) from product_variants v where v.product_id=p.id and v.status='ACTIVE') compare_at_price,
-                       (select coalesce(sum(v.stock_quantity-v.reserved_quantity),0) from product_variants v
-                         where v.product_id=p.id and v.status='ACTIVE') available_quantity
+                       card.min_price,card.max_price,card.effective_price sale_price,
+                       card.effective_compare_price compare_at_price,coalesce(card.available_quantity,0) available_quantity
                   from products p left join categories c on c.id=p.category_id left join brands b on b.id=p.brand_id
+                  left join lateral (
+                    select v.effective_price,v.effective_compare_price,
+                           min(v.effective_price) over() min_price,max(v.effective_price) over() max_price,
+                           sum(v.stock_quantity-v.reserved_quantity) over() available_quantity
+                      from effective_variant_prices v where v.product_id=p.id and v.status='ACTIVE' and
+                """ + MATCHING_VARIANT + """
+                     order by v.effective_price, v.id limit 1
+                  ) card on true
                 """;
 
-    public List<Map<String, Object>> products(String query, String categorySlug, String brandSlug,
-                                               int limit, int offset) {
-        return jdbc.sql(PRODUCT_CARD_SQL + """
-                 where p.status='ACTIVE'
-                   and (:query='' or lower(p.name) like lower(:queryLike) or lower(coalesce(p.description,'')) like lower(:queryLike))
-                   and (:category='' or c.slug=:category) and (:brand='' or b.slug=:brand)
+    public List<Map<String, Object>> products(String query,String categorySlug,String brandSlug,String discount,
+                                               UUID promotion,int limit,int offset) {
+        return productFilters(jdbc.sql(PRODUCT_CARD_SQL + PUBLIC_FILTER + """
+                   and ((:discount='' and cast(:promotion as uuid) is null) or card.effective_price is not null)
                  order by p.updated_at desc,p.id limit :limit offset :offset
-                """).param("query", clean(query)).param("queryLike", "%" + clean(query) + "%")
-                .param("category", clean(categorySlug)).param("brand", clean(brandSlug))
-                .param("limit", limit).param("offset", offset)
-                .query((rs, row) -> productListItem(rs)).list();
+                """),query,categorySlug,brandSlug,discount,promotion)
+                .param("limit",limit).param("offset",offset).query((rs,row)->productListItem(rs)).list();
     }
 
-    public Map<UUID, Map<String, Object>> visualSearchProducts(List<UUID> productIds) {
+    private JdbcClient.StatementSpec productFilters(JdbcClient.StatementSpec statement,String query,String category,
+                                                     String brand,String discount,UUID promotion) {
+        return statement.param("query",clean(query)).param("queryLike","%"+clean(query)+"%")
+                .param("category",clean(category)).param("brand",clean(brand))
+                .param("discount",clean(discount)).param("promotion",promotion);
+    }
+
+    public Map<UUID, Map<String, Object>> productCards(List<UUID> productIds) {
         Map<UUID, Map<String, Object>> cards = new LinkedHashMap<>();
         if (!productIds.isEmpty()) {
             jdbc.sql(PRODUCT_CARD_SQL + " where p.status='ACTIVE' and p.id in (:ids)")
-                    .param("ids", productIds).query((rs, row) -> productListItem(rs)).list()
-                    .forEach(card -> cards.put((UUID) card.get("id"), card));
+                    .param("discount","").param("promotion",null).param("ids",productIds)
+                    .query((rs,row)->productListItem(rs)).list()
+                    .forEach(card -> cards.put((UUID)card.get("id"),card));
         }
         return cards;
     }
@@ -168,7 +194,7 @@ public class PublicCatalogRepository {
         product.ifPresent(value -> {
             UUID id = (UUID) value.get("id");
             value.put("images", images(id));
-            value.put("variants", variants(id));
+            value.put("variants", variants(id,activeOnly));
             value.put("reviewSummary", reviewSummary(id));
             value.put("relatedProducts", List.of());
         });
@@ -377,15 +403,20 @@ public class PublicCatalogRepository {
                 "isPrimary", rs.getBoolean("is_primary"), "sortOrder", rs.getInt("sort_order"))).list();
     }
 
-    private List<Map<String, Object>> variants(UUID productId) {
+    private List<Map<String, Object>> variants(UUID productId, boolean publicPrice) {
         return jdbc.sql("""
-                select id,sku,size_label,color_label,price,compare_at_price,
-                       stock_quantity-reserved_quantity available_quantity,status
-                  from product_variants where product_id=:id and status='ACTIVE' order by price,id
-                """).param("id", productId).query((rs, row) -> map(
+                select id,sku,size_label,color_label,
+                       case when :publicPrice then effective_price else price end price,
+                       case when :publicPrice then effective_compare_price else compare_at_price end compare_at_price,
+                       stock_quantity-reserved_quantity available_quantity,status,
+                       promotion_id,promotion_ends_at
+                  from effective_variant_prices where product_id=:id and status='ACTIVE' order by price,id
+                """).param("id", productId).param("publicPrice",publicPrice).query((rs, row) -> map(
                 "id", uuid(rs, "id"), "sku", rs.getString("sku"), "size", rs.getString("size_label"),
                 "color", rs.getString("color_label"), "price", rs.getBigDecimal("price"),
                 "compareAtPrice", rs.getBigDecimal("compare_at_price"),
+                "promotionId",publicPrice?uuid(rs,"promotion_id"):null,
+                "promotionEndsAt",publicPrice?rs.getObject("promotion_ends_at",java.time.OffsetDateTime.class):null,
                 "availableQuantity", rs.getInt("available_quantity"), "status", rs.getString("status"))).list();
     }
 

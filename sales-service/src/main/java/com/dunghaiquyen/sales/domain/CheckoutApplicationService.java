@@ -20,17 +20,22 @@ public class CheckoutApplicationService {
         return carts.orderLines(user,cartItemIds);
     }
     public Map<String,Object> preview(UUID user,List<UUID> cartItemIds,UUID buyNowVariantId,Integer buyNowQuantity){
-        List<Map<String,Object>> items=new ArrayList<>();BigDecimal subtotal=BigDecimal.ZERO;boolean valid=true;
-        for(OrderLineRequest line:lines(user,cartItemIds,buyNowVariantId,buyNowQuantity)){
-            VariantSnapshot snapshot=catalog.snapshot(line.variantId());boolean itemValid=snapshot.active()&&snapshot.availableQuantity()>=line.quantity();
-            BigDecimal total=snapshot.price().multiply(BigDecimal.valueOf(line.quantity()));subtotal=subtotal.add(total);valid&=itemValid;
-            Map<String,Object> item=new LinkedHashMap<>();item.put("variantId",line.variantId());item.put("productId",snapshot.productId());
-            item.put("productName",snapshot.productName());item.put("sku",snapshot.sku());item.put("quantity",line.quantity());
-            item.put("unitPrice",snapshot.price());item.put("lineTotal",total);item.put("valid",itemValid);
-            item.put("errorMessage",itemValid?null:"Sản phẩm không còn đủ tồn kho");items.add(item);
+        return response(CheckoutQuote.read(catalog,lines(user,cartItemIds,buyNowVariantId,buyNowQuantity),BigDecimal.ZERO));
+    }
+
+    static Map<String,Object> response(CheckoutQuote quote){
+        List<Map<String,Object>> items=new ArrayList<>();
+        for(CheckoutQuote.Line line:quote.lines()){
+            VariantSnapshot snapshot=line.variant();
+            Map<String,Object> item=new LinkedHashMap<>();item.put("variantId",snapshot.variantId());item.put("productId",snapshot.productId());
+            item.put("productName",snapshot.productName());item.put("sku",snapshot.sku());item.put("quantity",line.request().quantity());
+            item.put("unitPrice",snapshot.price());item.put("lineTotal",line.total());item.put("valid",line.available());
+            item.put("baseUnitPrice",snapshot.basePrice());item.put("discountAmount",line.discount());
+            item.put("promotionName",snapshot.promotionName());
+            item.put("errorMessage",line.available()?null:"Sản phẩm không còn đủ tồn kho");items.add(item);
         }
-        Map<String,Object> response=new LinkedHashMap<>();response.put("items",items);response.put("subtotal",subtotal);
-        response.put("discountAmount",BigDecimal.ZERO);response.put("shippingFee",BigDecimal.ZERO);response.put("totalAmount",subtotal);
-        response.put("canCheckout",valid&&!items.isEmpty());return response;
+        Map<String,Object> response=new LinkedHashMap<>();response.put("items",items);response.put("subtotal",quote.subtotal());
+        response.put("discountAmount",quote.discount());response.put("shippingFee",quote.shipping());response.put("totalAmount",quote.total());
+        response.put("quoteVersion",quote.version());response.put("canCheckout",quote.available());return response;
     }
 }

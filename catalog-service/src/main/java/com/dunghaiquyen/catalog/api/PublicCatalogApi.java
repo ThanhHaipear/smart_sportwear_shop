@@ -4,6 +4,7 @@ import com.dunghaiquyen.catalog.persistence.PublicCatalogRepository;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -62,29 +63,45 @@ public class PublicCatalogApi {
         return ApiResponse.ok(repository.suggestions(q));
     }
 
+    @GetMapping("/products/pricing/cards")
+    public ApiResponse<List<Map<String,Object>>> productCards(@RequestParam List<UUID> ids) {
+        if (ids.size()>100) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,"Too many product IDs");
+        }
+        var cards = repository.productCards(ids);
+        return ApiResponse.ok(ids.stream().distinct().filter(cards::containsKey).map(cards::get).toList());
+    }
+
     @GetMapping("/products")
     public ApiResponse<List<Map<String, Object>>> products(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String categorySlug,
             @RequestParam(required = false) String brandSlug,
+            @RequestParam(defaultValue = "") String discount,
+            @RequestParam(required = false) java.util.UUID promotionId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int limit) {
         int safePage = Math.max(1, page);
         int safeLimit = Math.max(1, Math.min(limit, 100));
         String query = q == null || q.isBlank() ? keyword : q;
-        long total = repository.productCount(query, categorySlug, brandSlug);
+        if (!List.of("","any","lt30","30to50","gt50").contains(discount)) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,"Invalid discount filter");
+        }
+        long total = repository.productCount(query, categorySlug, brandSlug, discount, promotionId);
         Map<String, Object> meta = Map.of("page", safePage, "limit", safeLimit, "total", total,
                 "totalPages", total == 0 ? 0 : (total + safeLimit - 1) / safeLimit);
-        return ApiResponse.ok(repository.products(query, categorySlug, brandSlug, safeLimit,
+        return ApiResponse.ok(repository.products(query, categorySlug, brandSlug, discount, promotionId, safeLimit,
                 (safePage - 1) * safeLimit), meta);
     }
 
     @GetMapping("/products/hybrid-search")
     public ApiResponse<List<Map<String,Object>>> hybridProducts(@RequestParam(required=false)String q,
             @RequestParam(required=false)String categorySlug,@RequestParam(required=false)String brandSlug,
+            @RequestParam(defaultValue="")String discount,
+            @RequestParam(required=false)java.util.UUID promotionId,
             @RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int limit){
-        return products(q,null,categorySlug,brandSlug,page,limit);
+        return products(q,null,categorySlug,brandSlug,discount,promotionId,page,limit);
     }
 
     @GetMapping("/collections") public ApiResponse<List<Object>> collections(){return ApiResponse.ok(List.of());}

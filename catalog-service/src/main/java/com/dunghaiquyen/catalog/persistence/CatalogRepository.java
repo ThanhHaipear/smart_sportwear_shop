@@ -20,24 +20,28 @@ public class CatalogRepository {
 
     public CatalogRepository(JdbcClient jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
 
-    public record SaleSnapshot(UUID variantId, UUID productId, String productName, String sku, String size,
-                               String color, BigDecimal unitPrice, String productStatus, String variantStatus,
-                               int availableQuantity, long version, String thumbnail) {}
+    public record PromotionSnapshot(UUID variantId, UUID productId, String productName, String sku, String size,
+                                   String color, BigDecimal unitPrice, BigDecimal basePrice, String productStatus,
+                                   String variantStatus, int availableQuantity, long version, String thumbnail,
+                                   UUID promotionId, String promotionName, java.time.Instant promotionEndsAt,
+                                   BigDecimal compareAtPrice) {}
 
-    public Optional<SaleSnapshot> findSaleSnapshot(UUID id) {
+    public List<PromotionSnapshot> promotionSnapshots(Collection<UUID> ids) {
+        if (ids.isEmpty()) return List.of();
         return jdbc.sql("""
-                select v.id variant_id,p.id product_id,p.name product_name,v.sku,v.size_label,v.color_label,
-                       v.price,p.status product_status,v.status variant_status,
-                       v.stock_quantity-v.reserved_quantity available_quantity,v.version,
-                       (select i.secure_url from product_images i where i.product_id=p.id
+                select v.*,
+                       (select i.secure_url from product_images i where i.product_id=v.product_id
                          order by i.is_primary desc,i.sort_order,i.id limit 1) thumbnail
-                  from product_variants v join products p on p.id=v.product_id where v.id=:id
-                """).param("id", id).query((rs, n) -> new SaleSnapshot(
-                rs.getObject("variant_id", UUID.class), rs.getObject("product_id", UUID.class),
-                rs.getString("product_name"), rs.getString("sku"), rs.getString("size_label"),
-                rs.getString("color_label"), rs.getBigDecimal("price"), rs.getString("product_status"),
-                rs.getString("variant_status"), rs.getInt("available_quantity"), rs.getLong("version"),
-                rs.getString("thumbnail"))).optional();
+                  from effective_variant_prices v where v.id in (:ids)
+                """).param("ids",ids).query((rs,n)->{
+            var endsAt = rs.getObject("promotion_ends_at",java.time.OffsetDateTime.class);
+            return new PromotionSnapshot(rs.getObject("id",UUID.class),rs.getObject("product_id",UUID.class),
+                    rs.getString("product_name"),rs.getString("sku"),rs.getString("size_label"),rs.getString("color_label"),
+                    rs.getBigDecimal("effective_price"),rs.getBigDecimal("price"),rs.getString("product_status"),
+                    rs.getString("status"),rs.getInt("stock_quantity")-rs.getInt("reserved_quantity"),
+                    rs.getLong("version"),rs.getString("thumbnail"),rs.getObject("promotion_id",UUID.class),
+                    rs.getString("promotion_name"),endsAt==null?null:endsAt.toInstant(),rs.getBigDecimal("effective_compare_price"));
+        }).list();
     }
 
     public Optional<Map<String, Object>> findIndexDocument(UUID id) {

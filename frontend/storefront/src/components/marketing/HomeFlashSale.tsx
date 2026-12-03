@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { LeftArrowIcon, RightArrowIcon } from "@/components/shared/icons";
 import { ProductCard } from "@/modules/product/components/ProductCard";
 import type { ActivePromotion, Product } from "@/modules/product/types";
@@ -17,18 +18,26 @@ function formatTime(value: number) {
   return String(value).padStart(2, "0");
 }
 
-export function HomeFlashSale({ products, promotion }: { products: Product[]; promotion: ActivePromotion | null }) {
+export function HomeFlashSale({ products, promotion }: { products: Product[]; promotion: ActivePromotion }) {
+  const router = useRouter();
   const trackRef = useRef<HTMLDivElement>(null);
-  const [remaining, setRemaining] = useState<number | null>(() => millisecondsUntil(promotion?.endsAt));
+  const [remaining, setRemaining] = useState<number | null>(() => millisecondsUntil(promotion.endsAt));
 
   useEffect(() => {
-    const update = () => setRemaining(millisecondsUntil(promotion?.endsAt));
-    update();
+    const update = () => {
+      const milliseconds = millisecondsUntil(promotion.endsAt);
+      setRemaining(milliseconds);
+      if (milliseconds === 0) {
+        window.clearInterval(timer);
+        router.refresh();
+      }
+    };
     const timer = window.setInterval(update, 1000);
+    update();
     return () => window.clearInterval(timer);
-  }, [promotion?.endsAt]);
+  }, [promotion.endsAt, router]);
 
-  if (products.length === 0) return null;
+  if (products.length === 0 || remaining === 0) return null;
 
   const hours = remaining == null ? 0 : Math.floor(remaining / 3_600_000);
   const minutes = remaining == null ? 0 : Math.floor((remaining % 3_600_000) / 60_000);
@@ -44,7 +53,7 @@ export function HomeFlashSale({ products, promotion }: { products: Product[]; pr
         <div className="mb-8 flex flex-col items-center justify-between gap-5 md:flex-row">
           <div className="text-center md:text-left">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-[#ac2f33]">
-              {promotion ? promotion.name : "Ưu đãi đang chạy"}
+              {promotion.name}
             </p>
             <h2 className="text-[24px] font-semibold uppercase tracking-[0.08em] text-ivy-dark md:text-[30px]">Flash Sale</h2>
           </div>
@@ -89,7 +98,7 @@ export function HomeFlashSale({ products, promotion }: { products: Product[]; pr
         </div>
 
         <div className="mt-8 text-center">
-          <Link href="/tim-kiem?discount=any" className="inline-flex rounded-tl-[18px] rounded-br-[18px] border border-ivy-dark px-7 py-3 text-xs font-semibold uppercase tracking-[0.12em] transition-colors hover:bg-ivy-dark hover:text-white">
+          <Link href={`/tim-kiem?discount=any&promotionId=${promotion.id}`} className="inline-flex rounded-tl-[18px] rounded-br-[18px] border border-ivy-dark px-7 py-3 text-xs font-semibold uppercase tracking-[0.12em] transition-colors hover:bg-ivy-dark hover:text-white">
             Xem tất cả ưu đãi
           </Link>
         </div>

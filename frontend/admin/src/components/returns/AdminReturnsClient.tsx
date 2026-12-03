@@ -32,7 +32,7 @@ function initialResolutionDrafts(items: ReturnResponse[]) {
   return Object.fromEntries(items.flatMap((item) => item.items.map((line) => [line.id, {
     conditionStatus: (line.conditionStatus ?? "LIKE_NEW") as ReturnItemResolutionDraft["conditionStatus"],
     resolution: (line.resolution ?? "REFUND") as ReturnItemResolutionDraft["resolution"],
-    refundAmount: line.refundAmount?.toString() ?? ""
+    refundAmount: (line.refundAmount ?? line.maxRefundAmount)?.toString() ?? ""
   }]))) as Record<string, ReturnItemResolutionDraft>;
 }
 
@@ -164,7 +164,7 @@ export function AdminReturnsClient({ initialReturns, initialMeta, initialRefunds
               <td>{line.productName}</td><td>{line.sku} · x{line.quantity}</td>
               <td>{editing ? <select className="select" value={draft?.conditionStatus ?? "LIKE_NEW"} onChange={(event) => setResolutionDrafts((current) => ({ ...current, [line.id]: { ...(current[line.id] ?? { resolution: "REFUND", refundAmount: "" }), conditionStatus: event.target.value as ReturnItemResolutionDraft["conditionStatus"] } }))}>{conditionStatuses.map((value) => <option key={value}>{value}</option>)}</select> : line.conditionStatus ?? "-"}</td>
               <td>{editing ? <select className="select" value={draft?.resolution ?? "REFUND"} onChange={(event) => setResolutionDrafts((current) => ({ ...current, [line.id]: { ...(current[line.id] ?? { conditionStatus: "LIKE_NEW", refundAmount: "" }), resolution: event.target.value as ReturnItemResolutionDraft["resolution"] } }))}>{resolutions.map((value) => <option key={value}>{value}</option>)}</select> : line.resolution ?? "-"}</td>
-              <td>{editing && draft?.resolution === "REFUND" ? <input className="admin-input" type="number" min="1" step="1000" placeholder="Số tiền" value={draft.refundAmount} onChange={(event) => setResolutionDrafts((current) => ({ ...current, [line.id]: { ...current[line.id], refundAmount: event.target.value } }))} /> : line.refundAmount != null ? `${Math.round(line.refundAmount).toLocaleString("vi-VN")}₫` : "-"}</td>
+              <td>{editing && draft?.resolution === "REFUND" ? <input className="admin-input" type="number" min="0.01" max={line.maxRefundAmount} step="0.01" placeholder="Số tiền" value={draft.refundAmount} onChange={(event) => setResolutionDrafts((current) => ({ ...current, [line.id]: { ...current[line.id], refundAmount: event.target.value } }))} /> : line.refundAmount != null ? `${Math.round(line.refundAmount).toLocaleString("vi-VN")}₫` : "-"}</td>
             </tr>; })}
           </tbody></table></div>
           <div className="admin-stack">{refunds.length ? refunds.map((refund) => (

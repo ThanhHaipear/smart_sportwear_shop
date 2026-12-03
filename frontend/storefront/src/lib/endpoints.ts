@@ -16,6 +16,7 @@ export const endpoints = {
   collections: "/api/v1/collections",
   collection: (slug: string) => `/api/v1/collections/${slug}`,
   activePromotions: "/api/v1/promotions/active",
+  productCards: "/api/v1/products/pricing/cards",
   banners: "/api/v1/banners/active",
   page: (slug: string) => `/api/v1/pages/${slug}`,
   settings: "/api/v1/settings/public",

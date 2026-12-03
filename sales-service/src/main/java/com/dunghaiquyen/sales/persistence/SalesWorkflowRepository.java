@@ -108,8 +108,21 @@ public class SalesWorkflowRepository {
         if(!allowed.getOrDefault(current,List.of()).contains(next))throw new IllegalStateException("Invalid return transition "+current+" -> "+next);
         if(next.equals("RECEIVED")){
             if(resolutions==null||resolutions.isEmpty())throw new IllegalArgumentException("Item resolutions are required when receiving a return");
-            for(Resolution item:resolutions)jdbc.sql("update return_items set condition_status=:condition,resolution=:resolution,refund_amount=:amount where id=:item and return_id=:return")
-                    .param("condition",item.conditionStatus()).param("resolution",item.resolution()).param("amount",item.refundAmount()).param("item",item.returnItemId()).param("return",id).update();
+            for (Resolution item:resolutions) {
+                BigDecimal maxRefund=jdbc.sql("""
+                        select trunc(oi.net_line_amount*ri.quantity/oi.quantity,2)
+                          from return_items ri join order_items oi on oi.id=ri.order_item_id
+                         where ri.id=:item and ri.return_id=:return
+                        """).param("item",item.returnItemId()).param("return",id).query(BigDecimal.class).optional()
+                        .orElseThrow(()->new IllegalArgumentException("Return item not found"));
+                BigDecimal amount="REFUND".equals(item.resolution())?item.refundAmount():null;
+                if ("REFUND".equals(item.resolution()) && (amount==null || amount.signum()<=0 || amount.compareTo(maxRefund)>0)) {
+                    throw new IllegalArgumentException("Số tiền hoàn phải lớn hơn 0 và không vượt quá số tiền đã thu cho số lượng trả.");
+                }
+                jdbc.sql("update return_items set condition_status=:condition,resolution=:resolution,refund_amount=:amount where id=:item and return_id=:return")
+                        .param("condition",item.conditionStatus()).param("resolution",item.resolution()).param("amount",amount)
+                        .param("item",item.returnItemId()).param("return",id).update();
+            }
             jdbc.sql("update order_items oi set return_pending_quantity=greatest(0,oi.return_pending_quantity-ri.quantity),returned_quantity=oi.returned_quantity+ri.quantity from return_items ri where ri.return_id=:id and oi.id=ri.order_item_id").param("id",id).update();
         } else if(next.equals("REJECTED")||next.equals("CANCELLED")) jdbc.sql("update order_items oi set return_pending_quantity=greatest(0,oi.return_pending_quantity-ri.quantity) from return_items ri where ri.return_id=:id and oi.id=ri.order_item_id").param("id",id).update();
         jdbc.sql("update returns set status=:status,handled_by_ref=:actor,approved_at=case when :status='APPROVED' then current_timestamp else approved_at end,received_at=case when :status='RECEIVED' then current_timestamp else received_at end,resolved_at=case when :status in ('REJECTED','CANCELLED','REFUNDED') then current_timestamp else resolved_at end,updated_at=current_timestamp where id=:id")
@@ -165,7 +178,7 @@ public class SalesWorkflowRepository {
     public Map<String,Object> order(UUID user,UUID id){return jdbc.sql("select * from orders where id=:id and user_ref=:user").param("id",id).param("user",user).query().singleRow();}
     public Map<String,Object> returnDetail(UUID id,UUID user,boolean staff){
         Map<String,Object> row=jdbc.sql("select r.*,o.order_code from returns r join orders o on o.id=r.order_id where r.id=:id and (:staff or r.user_ref=:user)").param("id",id).param("staff",staff).param("user",user).query().listOfRows().stream().findFirst().orElseThrow(()->new IllegalArgumentException("Return not found"));
-        Map<String,Object> result=camelReturn(row); result.put("items",jdbc.sql("select ri.*,oi.product_name_snapshot,oi.sku_snapshot from return_items ri join order_items oi on oi.id=ri.order_item_id where ri.return_id=:id order by ri.created_at,ri.id").param("id",id).query((rs,n)->map("id",rs.getObject("id",UUID.class),"orderItemId",rs.getObject("order_item_id",UUID.class),"productName",rs.getString("product_name_snapshot"),"sku",rs.getString("sku_snapshot"),"quantity",rs.getInt("quantity"),"reason",rs.getString("reason"),"conditionStatus",rs.getString("condition_status"),"resolution",rs.getString("resolution"),"refundAmount",rs.getBigDecimal("refund_amount"))).list()); return result;
+        Map<String,Object> result=camelReturn(row); result.put("items",jdbc.sql("select ri.*,oi.product_name_snapshot,oi.sku_snapshot,trunc(oi.net_line_amount*ri.quantity/oi.quantity,2) max_refund_amount from return_items ri join order_items oi on oi.id=ri.order_item_id where ri.return_id=:id order by ri.created_at,ri.id").param("id",id).query((rs,n)->map("id",rs.getObject("id",UUID.class),"orderItemId",rs.getObject("order_item_id",UUID.class),"productName",rs.getString("product_name_snapshot"),"sku",rs.getString("sku_snapshot"),"quantity",rs.getInt("quantity"),"reason",rs.getString("reason"),"conditionStatus",rs.getString("condition_status"),"resolution",rs.getString("resolution"),"refundAmount",rs.getBigDecimal("refund_amount"),"maxRefundAmount",rs.getBigDecimal("max_refund_amount"))).list()); return result;
     }
     public List<Map<String,Object>> refundsForReturn(UUID id){return jdbc.sql("select id from refunds where return_id=:id order by created_at desc").param("id",id).query(UUID.class).list().stream().map(this::refund).toList();}
     public Map<String,Object> refund(UUID id){Map<String,Object> r=jdbc.sql("select * from refunds where id=:id").param("id",id).query().listOfRows().stream().findFirst().orElseThrow(()->new IllegalArgumentException("Refund not found"));return map("id",r.get("id"),"returnId",r.get("return_id"),"orderId",r.get("order_id"),"paymentId",r.get("payment_id"),"refundCode",r.get("refund_code"),"amount",r.get("amount"),"provider",r.get("provider"),"status",r.get("status"),"gatewayRequestId",r.get("gateway_request_id"),"gatewayTransactionNo",r.get("gateway_transaction_no"),"manualReference",r.get("manual_reference"),"manualNote",r.get("manual_note"),"refundBankCode",r.get("refund_bank_code"),"refundBankName",r.get("refund_bank_name"),"refundAccountNumber",r.get("refund_account_number"),"refundAccountName",r.get("refund_account_name"),"reason",r.get("reason"),"refundedAt",r.get("refunded_at"),"createdAt",r.get("created_at"),"updatedAt",r.get("updated_at"));}

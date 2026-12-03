@@ -382,7 +382,12 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
                     {money(item.unitPrice)} × {item.quantity}
                   </p>
                 </Link>
-                <div className="text-[18px] font-semibold text-ivy-dark">{money(item.lineTotal)}</div>
+                <div className="text-right">
+                  <div className="text-[18px] font-semibold text-ivy-dark">{money(item.netLineAmount ?? item.lineTotal)}</div>
+                  {(item.discountAmount ?? 0) > 0 && <p className="text-sm text-ivy-text-muted">
+                    {item.promotionName ?? "Giảm giá"} · -{money(item.discountAmount ?? 0)}
+                  </p>}
+                </div>
               </div>
             ))}
           </div>

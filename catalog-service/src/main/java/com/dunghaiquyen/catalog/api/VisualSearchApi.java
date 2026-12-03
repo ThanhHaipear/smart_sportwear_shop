@@ -140,7 +140,7 @@ public class VisualSearchApi {
         var regions = autoRegion && response.queryRegions() != null ? response.queryRegions() : List.<SearchRegion>of();
         var allCandidates = new ArrayList<>(response.candidates());
         regions.forEach(region -> allCandidates.addAll(region.candidates()));
-        var cards = repository.visualSearchProducts(allCandidates.stream().map(Candidate::productId).distinct().toList());
+        var cards = repository.productCards(allCandidates.stream().map(Candidate::productId).distinct().toList());
         var images = repository.visualSearchImages(allCandidates.stream().map(Candidate::imageId).distinct().toList());
         var results = hydrate(response.candidates(), resultLimit, cards, images);
         var meta = new HashMap<String, Object>();

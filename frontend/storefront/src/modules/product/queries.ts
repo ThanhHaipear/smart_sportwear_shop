@@ -30,8 +30,8 @@ export async function fetchBestSellingProducts(limit = 12) {
   return fetchProducts({ limit, sort: "bestselling" });
 }
 
-export async function fetchSaleProducts(limit = 12) {
-  return fetchProducts({ discount: "any", limit, sortBy: "createdAt", sortOrder: "desc" });
+export async function fetchSaleProducts(limit = 12, promotionId?: string) {
+  return fetchProducts({ discount: promotionId ? undefined : "any", promotionId, limit, sortBy: "createdAt", sortOrder: "desc" });
 }
 
 export async function fetchActivePromotions(): Promise<ActivePromotion[]> {
@@ -70,6 +70,21 @@ export interface RecommendationResult {
   items: Array<{ product: ProductListItem; algorithm: string | null }>;
 }
 
+async function pricedRecommendations(response: RecommendationResponse | undefined) {
+  const items = (response?.items ?? []).filter((item) => item?.product?.id);
+  if (items.length === 0) return [];
+  const ids = [...new Set(items.map((item) => item.product.id))];
+  const catalog = await apiFetch<ProductListItem[]>(endpoints.productCards, {
+    cache: "no-store",
+    query: { ids: ids.join(",") },
+  });
+  const products = new Map(catalog.data.map((product) => [product.id, product]));
+  return items.flatMap((item) => {
+    const product = products.get(item.product.id);
+    return product ? [{ product, algorithm: item.algorithm ?? null }] : [];
+  });
+}
+
 // "Frequently bought together" (association rules + popularity fallback). Empty on any
 // error so the section just hides.
 export async function fetchFrequentlyBoughtTogether(productId: string): Promise<RecommendationResult> {
@@ -81,9 +96,7 @@ export async function fetchFrequentlyBoughtTogether(productId: string): Promise<
     return {
       sourceKey,
       requestId: result.data?.requestId ?? null,
-      items: (result.data?.items ?? [])
-        .filter((item) => item?.product)
-        .map((item) => ({ product: item.product, algorithm: item.algorithm ?? null })),
+      items: await pricedRecommendations(result.data),
     };
   } catch {
     return emptyList(sourceKey);
@@ -103,9 +116,7 @@ export async function fetchCartRecommendations(productIds: string[], limit = 4):
     return {
       sourceKey,
       requestId: result.data?.requestId ?? null,
-      items: (result.data?.items ?? [])
-        .filter((item) => item?.product)
-        .map((item) => ({ product: item.product, algorithm: item.algorithm ?? null })),
+      items: await pricedRecommendations(result.data),
     };
   } catch {
     return emptyList(sourceKey);

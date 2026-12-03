@@ -6,6 +6,7 @@ import com.dunghaiquyen.catalog.domain.InventoryReservationService.ReservationRe
 import com.dunghaiquyen.catalog.persistence.CatalogRepository;
 import jakarta.validation.Valid;
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,8 +30,20 @@ public class CatalogApi {
     }
 
     @GetMapping("/variants/{id}/sale-snapshot")
-    public CatalogRepository.SaleSnapshot saleSnapshot(@PathVariable UUID id) {
-        return repository.findSaleSnapshot(id).orElseThrow(() -> new NotFoundException("Variant not found"));
+    public CatalogRepository.PromotionSnapshot saleSnapshot(@PathVariable UUID id) {
+        return repository.promotionSnapshots(List.of(id)).stream().findFirst()
+                .orElseThrow(() -> new NotFoundException("Variant not found"));
+    }
+
+    public record SaleSnapshotsRequest(List<UUID> variantIds) {}
+
+    @PostMapping("/variants/sale-snapshots")
+    public ApiResponse<List<CatalogRepository.PromotionSnapshot>> saleSnapshots(@RequestBody SaleSnapshotsRequest request) {
+        if (request.variantIds()==null || request.variantIds().size()>500
+                || request.variantIds().stream().anyMatch(java.util.Objects::isNull)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid variant IDs");
+        }
+        return ApiResponse.ok(repository.promotionSnapshots(request.variantIds()));
     }
 
     @GetMapping("/products/{id}/index-document")

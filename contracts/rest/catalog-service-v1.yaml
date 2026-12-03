@@ -1,13 +1,88 @@
 openapi: 3.0.3
-info: {title: Catalog Service Internal API, version: 1.0.0}
+info: {title: Catalog Service API, version: 1.0.0}
 paths:
   /internal/v1/variants/{id}/sale-snapshot:
     get:
       security: [{serviceToken: []}]
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
-        '200': {description: Sale-time snapshot including the current product thumbnail when available}
+        '200':
+          description: Sale-time snapshot with campaign pricing
+          content: {application/json: {schema: {$ref: '#/components/schemas/SaleSnapshot'}}}
         '404': {description: Variant not found}
+  /internal/v1/variants/sale-snapshots:
+    post:
+      security: [{serviceToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [variantIds]
+              properties:
+                variantIds: {type: array, maxItems: 500, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Snapshots calculated at one server time, omitting IDs that do not exist
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {type: array, items: {$ref: '#/components/schemas/SaleSnapshot'}}
+        '400': {description: Invalid variant IDs}
+  /api/v1/admin/discounts:
+    get:
+      security: [{adminToken: []}]
+      responses: {'200': {description: Scheduled discounts and derived status}}
+    post:
+      security: [{adminToken: []}]
+      requestBody: {$ref: '#/components/requestBodies/DiscountDraft'}
+      responses: {'201': {description: Created a draft}, '400': {description: Invalid discount}}
+  /api/v1/admin/discounts/preview:
+    post:
+      security: [{adminToken: []}]
+      parameters: [{name: id, in: query, schema: {type: string, format: uuid}}]
+      requestBody: {$ref: '#/components/requestBodies/DiscountDraft'}
+      responses: {'200': {description: Affected product and SKU counts, price examples and overlapping campaigns}}
+  /api/v1/admin/discounts/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      security: [{adminToken: []}]
+      responses: {'200': {description: Discount details and targets}, '404': {description: Discount not found}}
+    patch:
+      security: [{adminToken: []}]
+      requestBody: {$ref: '#/components/requestBodies/DiscountDraft'}
+      responses: {'200': {description: Updated discount}, '409': {description: Version conflict or discount must be paused first}}
+  /api/v1/admin/discounts/{id}/status:
+    post:
+      security: [{adminToken: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, version]
+              properties:
+                enabled: {type: boolean}
+                version: {type: integer, format: int64}
+      responses: {'200': {description: Updated status}, '409': {description: Version conflict, expired schedule or unsafe price}}
+  /api/v1/promotions/active:
+    get:
+      responses: {'200': {description: Active campaigns with eligible stock and camel-case schedule fields}}
+  /api/v1/products/pricing/cards:
+    get:
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          style: form
+          explode: false
+          schema: {type: array, maxItems: 100, items: {type: string, format: uuid}}
+      responses: {'200': {description: Current product cards and effective prices in requested order}}
   /internal/v1/products/{id}/index-document:
     get:
       security: [{serviceToken: []}]
@@ -36,7 +111,49 @@ paths:
 components:
   securitySchemes:
     serviceToken: {type: apiKey, in: header, name: X-Internal-Service-Token}
+    adminToken: {type: http, scheme: bearer, bearerFormat: JWT}
+  requestBodies:
+    DiscountDraft:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/DiscountDraft'}
   schemas:
+    DiscountDraft:
+      type: object
+      required: [name, scope, type, value, targetIds, startsAt, endsAt]
+      properties:
+        name: {type: string, maxLength: 200}
+        scope: {type: string, enum: [PRODUCT, CATEGORY]}
+        type: {type: string, enum: [PERCENT, AMOUNT, FIXED_PRICE]}
+        value: {type: number, minimum: 0, exclusiveMinimum: true}
+        targetIds: {type: array, minItems: 1, maxItems: 500, uniqueItems: true, items: {type: string, format: uuid}}
+        startsAt: {type: string, format: date-time}
+        endsAt: {type: string, format: date-time}
+        flashSale: {type: boolean}
+        includeChildren: {type: boolean}
+        version: {type: integer, format: int64, description: Required when editing an existing discount}
+    SaleSnapshot:
+      type: object
+      required: [variantId, productId, unitPrice, basePrice, availableQuantity, productStatus, variantStatus]
+      properties:
+        variantId: {type: string, format: uuid}
+        productId: {type: string, format: uuid}
+        productName: {type: string}
+        sku: {type: string}
+        size: {type: string}
+        color: {type: string}
+        unitPrice: {type: number}
+        basePrice: {type: number}
+        compareAtPrice: {type: number, nullable: true}
+        promotionId: {type: string, format: uuid, nullable: true}
+        promotionName: {type: string, nullable: true}
+        promotionEndsAt: {type: string, format: date-time, nullable: true}
+        availableQuantity: {type: integer}
+        productStatus: {type: string}
+        variantStatus: {type: string}
+        version: {type: integer, format: int64}
+        thumbnail: {type: string, nullable: true}
     CatalogIndexDocument:
       type: object
       additionalProperties: false

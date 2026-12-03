@@ -16,11 +16,11 @@ export async function SearchResultsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const params = await searchParams;
-  const { q, page: pageParam, discount, sort, size, color, minPrice, maxPrice, gender, brandSlug, categorySlug, sportType } = params;
+  const { q, page: pageParam, discount, sort, size, color, minPrice, maxPrice, gender, brandSlug, categorySlug, sportType, promotionId } = params;
   const query = q?.trim() ?? "";
   const currentPage = Math.max(1, Number(pageParam ?? 1));
   const isSaleListing = discount === "any";
-  const filters = { discount, sort, size, color, minPrice, maxPrice, gender, brandSlug, categorySlug, sportType };
+  const filters = { discount, sort, size, color, minPrice, maxPrice, gender, brandSlug, categorySlug, sportType, promotionId };
   const { products, meta, error }: { products: ProductListItem[]; meta: PageMeta; error: boolean } = await fetchSearchResults(
     query,
     currentPage,

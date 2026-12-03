@@ -50,6 +50,7 @@ const navGroups: NavGroup[] = [
     title: "Catalog",
     items: [
       { label: "Sản phẩm", href: "/products", icon: TShirt },
+      { label: "Giảm giá", href: "/discounts", icon: TShirt },
       { label: "Danh mục", href: "/categories", icon: TreeStructure },
       { label: "Thương hiệu", href: "/brands", icon: Flag },
     ],
@@ -69,6 +70,7 @@ function getPageMeta(pathname: string) {
     { prefix: "/orders", title: "Đơn hàng", subtitle: "Theo dõi vòng đời đơn, thanh toán và tiến độ xử lý." },
     { prefix: "/inventory", title: "Tồn kho", subtitle: "Kiểm soát nhập xuất, điều chỉnh và cảnh báo SKU tồn thấp." },
     { prefix: "/products", title: "Sản phẩm", subtitle: "Quản lý thông tin sản phẩm, SKU, ảnh và dữ liệu nguồn." },
+    { prefix: "/discounts", title: "Giảm giá", subtitle: "Quản lý chương trình giảm giá theo lịch." },
     { prefix: "/categories", title: "Danh mục", subtitle: "Sắp xếp hệ thống danh mục để storefront và tìm kiếm rõ ràng hơn." },
     { prefix: "/brands", title: "Thương hiệu", subtitle: "Tập trung quản trị thương hiệu, nhận diện và trạng thái hiển thị." },
     { prefix: "/customers", title: "Khách hàng", subtitle: "Theo dõi tình trạng tài khoản và phân loại người dùng." },

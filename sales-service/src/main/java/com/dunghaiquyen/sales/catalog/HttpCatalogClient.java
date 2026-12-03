@@ -17,11 +17,31 @@ public class HttpCatalogClient implements CatalogClient {
     }
     @Override public VariantSnapshot snapshot(UUID id) {
         @SuppressWarnings("unchecked") Map<String,Object> r=client.get().uri("/internal/v1/variants/{id}/sale-snapshot",id).retrieve().body(Map.class);
-        Map<String,Object> d=data(r); return new VariantSnapshot(id,uuid(d,"productId"),str(d,"sku"),str(d,"productName"),
-                str(d,"size"),str(d,"color"),new BigDecimal(String.valueOf(d.get("unitPrice"))),
+        return fromSnapshot(id,data(r));
+    }
+    private VariantSnapshot fromSnapshot(UUID id,Map<String,Object> d) {
+        BigDecimal price = new BigDecimal(String.valueOf(d.get("unitPrice")));
+        return new VariantSnapshot(id,uuid(d,"productId"),str(d,"sku"),str(d,"productName"),
+                str(d,"size"),str(d,"color"),price,
                 "ACTIVE".equalsIgnoreCase(str(d,"productStatus")) && "ACTIVE".equalsIgnoreCase(str(d,"variantStatus")),
                 Integer.parseInt(String.valueOf(d.getOrDefault("availableQuantity",0))),
-                d.get("thumbnail") instanceof String thumbnail && !thumbnail.isBlank() ? thumbnail : null);
+                d.get("thumbnail") instanceof String thumbnail && !thumbnail.isBlank() ? thumbnail : null,
+                d.get("basePrice")==null?price:new BigDecimal(String.valueOf(d.get("basePrice"))),
+                d.get("promotionId")==null?null:uuid(d,"promotionId"),
+                d.get("promotionName")==null?null:str(d,"promotionName"));
+    }
+    @Override public Map<UUID,VariantSnapshot> snapshots(List<UUID> ids) {
+        if (ids.isEmpty()) return Map.of();
+        record Batch(List<Map<String,Object>> data) {}
+        Batch batch = client.post().uri("/internal/v1/variants/sale-snapshots").contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("variantIds",ids.stream().distinct().toList())).retrieve().body(Batch.class);
+        if (batch==null || batch.data()==null) throw new IllegalStateException("Catalog did not return a price quote");
+        Map<UUID,VariantSnapshot> snapshots = new LinkedHashMap<>();
+        for (Map<String,Object> entry : batch.data()) {
+            VariantSnapshot snapshot = fromSnapshot(uuid(entry,"variantId"),entry);
+            snapshots.put(snapshot.variantId(),snapshot);
+        }
+        return snapshots;
     }
     @Override public Reservation reserve(UUID orderId,List<OrderLineRequest> items) {
         Map<String,Object> body=Map.of("orderId",orderId,"idempotencyKey","sales-order:"+orderId,

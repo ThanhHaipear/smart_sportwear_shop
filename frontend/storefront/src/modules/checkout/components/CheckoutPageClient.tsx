@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getApiErrorMessage } from "@/lib/api-errors";
+import { ApiError } from "@/lib/api";
 import { useAuthenticated } from "@/lib/use-authenticated";
 import { ProvinceWardSelect } from "@/components/shared/ProvinceWardSelect";
 import {
@@ -133,6 +134,7 @@ export function CheckoutPageClient() {
 
   const handleCreateOrder = async () => {
     if (submitLockRef.current) return;
+    if (!preview?.canCheckout || !preview.quoteVersion) return;
 
     if (!selectedAddressId) {
       setError("Vui lòng chọn địa chỉ giao hàng.");
@@ -158,6 +160,7 @@ export function CheckoutPageClient() {
       const order = await createOrder({
         addressId: selectedAddressId,
         paymentMethod,
+        quoteVersion: preview.quoteVersion,
         note: note || undefined,
         cartItemIds: cartItemIds.length ? cartItemIds : undefined,
         buyNowVariantId: buyNow?.variantId,
@@ -181,8 +184,15 @@ export function CheckoutPageClient() {
       }
       router.replace(`/tai-khoan/don-hang/${order.id}`);
     } catch (err) {
-      // The create-order request failed, so it is safe to let the customer retry.
       submitLockRef.current = false;
+      if (err instanceof ApiError && err.status === 409 && err.payload && typeof err.payload === "object") {
+        const changed = err.payload as { error?: string; message?: string; data?: CheckoutPreviewResponse };
+        if (changed.error === "PRICE_CHANGED" && changed.data) {
+          setPreview(changed.data);
+          setError(changed.message ?? "Giá sản phẩm đã thay đổi. Vui lòng kiểm tra lại tổng tiền.");
+          return;
+        }
+      }
       setError(getApiErrorMessage(err, "Không thể tạo đơn hàng."));
     } finally {
       setSubmitting(false);
@@ -362,6 +372,7 @@ export function CheckoutPageClient() {
                         <p className="text-[15px] font-medium text-ivy-dark">{item.productName}</p>
                         <p className="mt-1 text-[14px] text-ivy-text">SKU: {item.sku}</p>
                         <p className="mt-1 text-[14px] text-ivy-text">SL: {item.quantity}</p>
+                        {item.promotionName && <p className="mt-1 text-[13px] text-ivy-text-muted">{item.promotionName}</p>}
                         {!item.valid && item.errorMessage ? (
                           <p className="mt-1 text-[13px] text-[#C62127]">{item.errorMessage}</p>
                         ) : null}
@@ -380,7 +391,7 @@ export function CheckoutPageClient() {
                   </div>
                   {(preview?.discountAmount ?? 0) > 0 ? (
                     <div className="flex items-center justify-between text-[15px] text-[#257A4D]">
-                      <span>Giảm giá combo</span>
+                      <span>Giảm giá sản phẩm</span>
                       <span>-{(preview?.discountAmount ?? 0).toLocaleString("vi-VN")}đ</span>
                     </div>
                   ) : null}

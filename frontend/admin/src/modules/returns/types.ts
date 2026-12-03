@@ -8,6 +8,7 @@ export type ReturnItemResponse = {
   conditionStatus: string | null;
   resolution: string | null;
   refundAmount: number | null;
+  maxRefundAmount?: number;
 };
 
 export type ReturnResponse = {

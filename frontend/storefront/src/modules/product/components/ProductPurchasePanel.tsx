@@ -137,23 +137,21 @@ export function ProductPurchasePanel({
   const selectionUnavailable =
     productOutOfStock || !selectedVariant || selectedVariant.availableQuantity <= 0;
 
-  // Price shown reflects the selected color (colors may be priced differently).
-  const displayPrice = useMemo(() => {
-    const prices = variants
-      .filter((variant) => !selectedColorLabel || variant.color === selectedColorLabel)
-      .map((variant) => variant.price);
-    return prices.length ? Math.min(...prices) : price;
-  }, [variants, selectedColorLabel, price]);
-
-  // compareAtPrice already reflects whichever discount (variant markdown or an
-  // active product promotion) is actually being charged - see
-  // PromotionService.effectivePrice on the backend. Sourced from the exact
-  // selected variant so the badge matches what "Thêm vào giỏ" will charge.
+  const displayPrice = selectedVariant?.price ?? price;
   const compareAtPrice = selectedVariant?.compareAtPrice ?? null;
   const discountPercent =
     compareAtPrice != null && compareAtPrice > displayPrice
       ? Math.round(((compareAtPrice - displayPrice) / compareAtPrice) * 100)
       : null;
+
+  useEffect(() => {
+    const endsAt = selectedVariant?.promotionEndsAt;
+    if (!endsAt) return;
+    const delay = new Date(endsAt).getTime() - Date.now();
+    if (!Number.isFinite(delay) || delay > 2_147_483_647) return;
+    const timer = window.setTimeout(() => router.refresh(), Math.max(0, delay) + 250);
+    return () => window.clearTimeout(timer);
+  }, [router, selectedVariant?.promotionEndsAt]);
 
   useEffect(() => {
     if (allSizes.length === 0) {

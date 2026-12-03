@@ -17,16 +17,31 @@ public final class SalesModels {
                                      @PositiveOrZero BigDecimal shippingFee, String note) {}
     public record OrderLineRequest(@NotNull UUID variantId, @Positive int quantity) {}
     public record VariantSnapshot(UUID variantId, UUID productId, String sku, String productName, String size,
-                                  String color, BigDecimal price, boolean active, int availableQuantity, String thumbnail) {}
+                                  String color, BigDecimal price, boolean active, int availableQuantity, String thumbnail,
+                                  BigDecimal basePrice, UUID promotionId, String promotionName) {
+        public VariantSnapshot(UUID variantId, UUID productId, String sku, String productName, String size,
+                               String color, BigDecimal price, boolean active, int availableQuantity, String thumbnail) {
+            this(variantId,productId,sku,productName,size,color,price,active,availableQuantity,thumbnail,price,null,null);
+        }
+    }
     public record Reservation(UUID id, Instant expiresAt) {}
     public record OrderLine(UUID id, UUID productId, UUID variantId, String sku, String productName, String size,
-                            String color, BigDecimal unitPrice, int quantity) {
+                            String color, BigDecimal unitPrice, int quantity, BigDecimal salePrice,
+                            UUID promotionId, String promotionName) {
+        public OrderLine(UUID id, UUID productId, UUID variantId, String sku, String productName, String size,
+                         String color, BigDecimal unitPrice, int quantity) {
+            this(id,productId,variantId,sku,productName,size,color,unitPrice,quantity,unitPrice,null,null);
+        }
         public BigDecimal total() { return unitPrice.multiply(BigDecimal.valueOf(quantity)); }
+        public BigDecimal netTotal() { return salePrice.multiply(BigDecimal.valueOf(quantity)); }
+        public BigDecimal discount() { return total().subtract(netTotal()); }
     }
     public record OrderAggregate(UUID id, String orderCode, UUID userId, UUID reservationId,
                                  PaymentMethod paymentMethod, BigDecimal subtotal, BigDecimal shippingFee,
                                  BigDecimal total, List<OrderLine> items, UUID paymentId, String transactionRef,
-                                 Instant paymentExpiresAt, Map<String,Object> address, String note) {}
+                                 Instant paymentExpiresAt, Map<String,Object> address, String note) {
+        public BigDecimal discount() { return items.stream().map(OrderLine::discount).reduce(BigDecimal.ZERO,BigDecimal::add); }
+    }
     public record OrderResponse(UUID id, String orderCode, String orderStatus, String paymentStatus,
                                 PaymentMethod paymentMethod, BigDecimal total, String transactionRef,
                                 Instant paymentExpiresAt) {}
