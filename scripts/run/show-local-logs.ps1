@@ -13,6 +13,7 @@ function Get-ActiveLocalServiceNames {
         storefront = 3000
         admin = 3001
         gateway = 8085
+        "sepay-tunnel" = 18083
         "chatbot-service" = 8002
         "search-service" = 8090
         "recommendation-service" = 8091

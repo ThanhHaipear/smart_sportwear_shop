@@ -36,6 +36,42 @@ function Wait-LocalPort {
     throw "$Name did not open port $Port within $TimeoutSeconds seconds. Check logs/local/$Name.log."
 }
 
+function Start-LocalPaymentTunnel {
+    Import-LocalEnvFile -Path $script:RuntimeEnvFile -Names @("SEPAY_WEBHOOK_ENABLED", "NGROK_AUTHTOKEN")
+    if ($env:SEPAY_WEBHOOK_ENABLED -ne "true") { return }
+    if ([string]::IsNullOrWhiteSpace($env:NGROK_AUTHTOKEN)) {
+        Write-Warning "SePay tunnel skipped. Configure NGROK_AUTHTOKEN in .env.phase10.local and rerun this command."
+        return
+    }
+
+    $name = "sepay-tunnel"
+    if (-not (Test-ManagedLocalProcess -Name $name)) {
+        if (Test-LocalTcpPort -Port 18083) {
+            Write-Warning "SePay tunnel was not started by this launcher because port 18083 is already in use."
+            return
+        }
+        Start-LocalService -Name $name -ScriptName "start-sepay-tunnel.ps1"
+    }
+
+    $tunnel = Get-ManagedLocalProcess -Name $name
+    $logPath = Join-Path $script:LocalLogDirectory "$name.log"
+    $deadline = (Get-Date).AddSeconds(30)
+    while ($tunnel -and -not $tunnel.HasExited -and (Get-Date) -lt $deadline) {
+        $log = Get-Item -LiteralPath $logPath -ErrorAction SilentlyContinue
+        if ($log -and $log.LastWriteTimeUtc -ge $tunnel.StartTime.ToUniversalTime()) {
+            $endpoint = Get-Content -LiteralPath $logPath -Tail 8 -ErrorAction SilentlyContinue |
+                Where-Object { $_ -match '^SePay webhook: https://\S+$' } |
+                Select-Object -Last 1
+            if ($endpoint) {
+                Write-Host $endpoint -ForegroundColor Cyan
+                return
+            }
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    Write-Warning "SePay tunnel readiness was not confirmed. Check logs/local/$name.log."
+}
+
 & (Join-Path $PSScriptRoot "start-infrastructure.ps1")
 
 if (-not (Test-LocalTcpPort -Port 8092)) { Start-LocalService -Name "catalog-service" -ScriptName "start-catalog-service.ps1" }
@@ -82,6 +118,8 @@ Write-Host "Admin:      http://localhost:3001" -ForegroundColor Cyan
 Write-Host "Logs:       .\logs\local" -ForegroundColor Cyan
 Write-Host "Status:     .\scripts\run\status-local.cmd" -ForegroundColor Cyan
 Write-Host "Stop:       .\scripts\run\stop-all-local.cmd" -ForegroundColor Cyan
+
+Start-LocalPaymentTunnel
 
 if ($FollowLogs) {
     & (Join-Path $PSScriptRoot "show-local-logs.ps1") -Service "active"

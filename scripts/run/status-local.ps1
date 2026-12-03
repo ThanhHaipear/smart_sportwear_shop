@@ -5,6 +5,7 @@ $services = @(
     @{ Name = "storefront";             Port = 3000 },
     @{ Name = "admin";                  Port = 3001 },
     @{ Name = "gateway";                Port = 8085 },
+    @{ Name = "sepay-tunnel";           Port = 18083 },
     @{ Name = "chatbot-service";        Port = 8002 },
     @{ Name = "search-service";         Port = 8090 },
     @{ Name = "recommendation-service"; Port = 8091 },

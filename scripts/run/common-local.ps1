@@ -18,7 +18,8 @@ $script:LocalRunDirectory = Join-Path $script:ProjectRoot "tmp\local-runtime"
 function Import-LocalEnvFile {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
-        [switch]$Optional
+        [switch]$Optional,
+        [string[]]$Names
     )
 
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
@@ -33,7 +34,7 @@ function Import-LocalEnvFile {
         if ($parts.Count -ne 2) { continue }
         $name = $parts[0].Trim()
         $value = $parts[1].Trim().Trim('"').Trim("'")
-        if ($name -match '^[A-Za-z_][A-Za-z0-9_]*$') {
+        if ($name -match '^[A-Za-z_][A-Za-z0-9_]*$' -and (-not $Names -or $name -in $Names)) {
             [Environment]::SetEnvironmentVariable($name, $value, "Process")
         }
     }

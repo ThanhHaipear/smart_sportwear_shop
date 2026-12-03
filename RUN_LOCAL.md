@@ -206,7 +206,16 @@ Không dùng `docker compose down -v`; tùy chọn `-v` sẽ xóa volume Redis/R
 
 ## SePay tunnel
 
-Sau khi Gateway `8085` sẵn sàng:
+`start-all-local.cmd` tự mở tunnel sau khi Gateway sẵn sàng nếu `SEPAY_WEBHOOK_ENABLED=true`
+và `NGROK_AUTHTOKEN` được cấu hình trong `.env.phase10.local`. Đặt `NGROK_DOMAIN` nếu
+cần URL cố định cho cấu hình webhook của SePay. Tunnel yêu cầu `SEPAY_WEBHOOK_SECRET` riêng.
+
+Sao chép dòng `SePay webhook: https://.../api/v1/webhooks/sepay` từ terminal khởi động
+hoặc `logs/local/sepay-tunnel.log` vào cấu hình webhook SePay. Nếu tunnel không khởi động,
+launcher in cảnh báo và các dịch vụ local vẫn chạy. `stop-all-local.cmd` cũng dừng tunnel
+do launcher quản lý.
+
+Có thể chạy tunnel riêng sau khi Gateway `8085` sẵn sàng:
 
 ```powershell
 .\scripts\run\start-sepay-tunnel.cmd
