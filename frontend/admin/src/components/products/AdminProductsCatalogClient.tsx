@@ -2,6 +2,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ApiRequestError } from "@/modules/api/common";
@@ -67,7 +68,6 @@ type GenVariantRow = {
   size: string;
   sku: string;
   price: string;
-  compareAtPrice: string;
   stockQuantity: string;
 };
 
@@ -137,7 +137,6 @@ const fieldLabelMap: Record<string, string> = {
   size: "Kích cỡ",
   color: "Màu sắc",
   price: "Giá bán",
-  compareAtPrice: "Giá so sánh",
   stockQuantity: "Tồn kho"
 };
 
@@ -263,7 +262,6 @@ function createEmptyVariantForm() {
     size: "",
     color: "",
     price: "",
-    compareAtPrice: "",
     stockQuantity: "",
     status: "ACTIVE"
   };
@@ -329,7 +327,6 @@ function buildVariantDrafts(variants: ProductVariantResponse[]) {
         size: item.size ?? "",
         color: item.color ?? "",
         price: item.price != null ? String(item.price) : "",
-        compareAtPrice: item.compareAtPrice != null ? String(item.compareAtPrice) : "",
         stockQuantity: String(item.availableQuantity),
         status: item.status
       }
@@ -373,9 +370,6 @@ const VariantEditorCard = memo(function VariantEditorCard({
       </td>
       <td>
         <input className="admin-input" type="number" min={0} value={draft.price} onChange={(event) => onDraftChange({ price: event.target.value })} />
-      </td>
-      <td>
-        <input className="admin-input" type="number" min={0} value={draft.compareAtPrice} onChange={(event) => onDraftChange({ compareAtPrice: event.target.value })} />
       </td>
       <td>
         <select className="select" value={draft.status} onChange={(event) => onDraftChange({ status: event.target.value })}>
@@ -478,7 +472,6 @@ export function AdminProductsCatalogClient({
   const [genSizes, setGenSizes] = useState("");
   const [genBaseSku, setGenBaseSku] = useState("");
   const [bulkPrice, setBulkPrice] = useState("");
-  const [bulkCompare, setBulkCompare] = useState("");
   const [bulkStock, setBulkStock] = useState("0");
   const [genRows, setGenRows] = useState<GenVariantRow[]>([]);
   const [imageForm, setImageForm] = useState(createEmptyImageForm());
@@ -735,7 +728,6 @@ export function AdminProductsCatalogClient({
           size,
           sku: skuParts.join("-"),
           price: bulkPrice,
-          compareAtPrice: bulkCompare,
           stockQuantity: bulkStock || "0"
         });
       }
@@ -756,7 +748,6 @@ export function AdminProductsCatalogClient({
       rows.map((row) => ({
         ...row,
         price: bulkPrice !== "" ? bulkPrice : row.price,
-        compareAtPrice: bulkCompare !== "" ? bulkCompare : row.compareAtPrice,
         stockQuantity: bulkStock !== "" ? bulkStock : row.stockQuantity
       }))
     );
@@ -791,7 +782,6 @@ export function AdminProductsCatalogClient({
             size: row.size,
             color: row.color,
             price: Number(row.price),
-            compareAtPrice: row.compareAtPrice ? Number(row.compareAtPrice) : null,
             stockQuantity: Number(row.stockQuantity || 0),
             status: "ACTIVE"
           });
@@ -835,7 +825,6 @@ export function AdminProductsCatalogClient({
         size: variantForm.size,
         color: variantForm.color,
         price: Number(variantForm.price),
-        compareAtPrice: variantForm.compareAtPrice ? Number(variantForm.compareAtPrice) : null,
         stockQuantity: Number(variantForm.stockQuantity || 0),
         status: variantForm.status
       });
@@ -863,7 +852,6 @@ export function AdminProductsCatalogClient({
         size: draft.size,
         color: draft.color,
         price: Number(draft.price),
-        compareAtPrice: draft.compareAtPrice ? Number(draft.compareAtPrice) : null,
         status: draft.status
       });
 
@@ -874,7 +862,6 @@ export function AdminProductsCatalogClient({
           size: updated.size ?? "",
           color: updated.color ?? "",
           price: updated.price != null ? String(updated.price) : "",
-          compareAtPrice: updated.compareAtPrice != null ? String(updated.compareAtPrice) : "",
           status: updated.status,
           stockQuantity: String(updated.availableQuantity),
           sku: updated.sku
@@ -1365,6 +1352,7 @@ export function AdminProductsCatalogClient({
             <div className="editor-section-head">
               <h3>Biến thể</h3>
               <p className="table-subtle">Tạo hàng loạt theo tổ hợp màu × size, hoặc thêm từng biến thể. Chỉnh tồn kho sau tạo dùng module tồn kho.</p>
+              <p className="table-subtle">Giá bán là giá trước ưu đãi. Đặt giá ưu đãi theo lịch trong mục <Link href="/discounts"><u>Giảm giá</u></Link>.</p>
             </div>
             {!selectedProductId ? (
               <div className="empty-state">Hãy lưu sản phẩm ở tab Thông tin trước khi thêm biến thể.</div>
@@ -1428,7 +1416,6 @@ export function AdminProductsCatalogClient({
                     <>
                       <div className="admin-form-grid" style={{ marginTop: 12 }}>
                         <input className="admin-input" type="number" min={0} placeholder="Giá bán (áp dụng tất cả)" value={bulkPrice} onChange={(event) => setBulkPrice(event.target.value)} />
-                        <input className="admin-input" type="number" min={0} placeholder="Giá so sánh" value={bulkCompare} onChange={(event) => setBulkCompare(event.target.value)} />
                         <input className="admin-input" type="number" min={0} placeholder="Tồn ban đầu" value={bulkStock} onChange={(event) => setBulkStock(event.target.value)} />
                         <button className="admin-btn secondary" type="button" onClick={applyBulkToRows}>
                           Áp dụng cho tất cả
@@ -1457,9 +1444,6 @@ export function AdminProductsCatalogClient({
                                 </td>
                                 <td>
                                   <input className="admin-input" type="number" min={0} value={row.price} onChange={(event) => updateGenRow(row.key, { price: event.target.value })} />
-                                </td>
-                                <td>
-                                  <input className="admin-input" type="number" min={0} value={row.compareAtPrice} onChange={(event) => updateGenRow(row.key, { compareAtPrice: event.target.value })} />
                                 </td>
                                 <td>
                                   <input className="admin-input" type="number" min={0} value={row.stockQuantity} onChange={(event) => updateGenRow(row.key, { stockQuantity: event.target.value })} />
@@ -1508,7 +1492,6 @@ export function AdminProductsCatalogClient({
                     }));
                   }} />
                   <input className="admin-input" type="number" min={0} placeholder="Giá bán" value={variantForm.price} onChange={(event) => setVariantForm((current) => ({ ...current, price: event.target.value }))} />
-                  <input className="admin-input" type="number" min={0} placeholder="Giá so sánh" value={variantForm.compareAtPrice} onChange={(event) => setVariantForm((current) => ({ ...current, compareAtPrice: event.target.value }))} />
                   <input className="admin-input" type="number" min={0} placeholder="Tồn kho" value={variantForm.stockQuantity} onChange={(event) => setVariantForm((current) => ({ ...current, stockQuantity: event.target.value }))} />
                   <select className="select" value={variantForm.status} onChange={(event) => setVariantForm((current) => ({ ...current, status: event.target.value }))}>
                     {variantStatusOptions.map((item) => <option value={item} key={item}>{item}</option>)}

@@ -3,9 +3,10 @@ create table categories(id uuid primary key,name varchar(150),slug varchar(180))
 create table brands(id uuid primary key,name varchar(150),slug varchar(180));
 create table products(id uuid primary key,category_id uuid,brand_id uuid,name varchar(255),slug varchar(300),status varchar(20),description varchar(1000),attributes varchar(4000) default '{}',version bigint,updated_at timestamp default current_timestamp);
 create table product_variants(id uuid primary key,product_id uuid not null,sku varchar(100),size_label varchar(100),color_label varchar(100),price numeric(14,2),stock_quantity integer,reserved_quantity integer,status varchar(20),version bigint,updated_at timestamp);
+alter table product_variants add column compare_at_price numeric(14,2);
 create view effective_variant_prices as
 select v.*,p.status product_status,p.name product_name,v.price effective_price,
-       cast(null as numeric(14,2)) effective_compare_price,cast(null as uuid) promotion_id,
+       v.compare_at_price effective_compare_price,cast(null as uuid) promotion_id,
        cast(null as varchar(200)) promotion_name,cast(null as timestamp with time zone) promotion_ends_at
 from product_variants v join products p on p.id=v.product_id;
 create table product_images(id uuid primary key,product_id uuid not null,secure_url varchar(1000),

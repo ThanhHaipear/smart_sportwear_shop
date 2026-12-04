@@ -82,13 +82,12 @@ public class PublicCatalogRepository {
 
     private static final String MATCHING_VARIANT = """
                  (cast(:promotion as uuid) is null or (v.promotion_id=cast(:promotion as uuid) and v.stock_quantity>v.reserved_quantity))
-                 and (case :discount
-                   when 'any' then v.effective_compare_price>v.effective_price
-                   when 'lt30' then v.effective_compare_price>v.effective_price
-                     and round((v.effective_compare_price-v.effective_price)*100/v.effective_compare_price)<30
-                   when '30to50' then round((v.effective_compare_price-v.effective_price)*100/v.effective_compare_price) between 30 and 50
-                   when 'gt50' then round((v.effective_compare_price-v.effective_price)*100/v.effective_compare_price)>50
-                   else true end)
+                 and (:discount='' or (v.promotion_id is not null and case :discount
+                   when 'any' then true
+                   when 'lt30' then round((v.price-v.effective_price)*100/v.price)<30
+                   when '30to50' then round((v.price-v.effective_price)*100/v.price) between 30 and 50
+                   when 'gt50' then round((v.price-v.effective_price)*100/v.price)>50
+                   else false end))
                 """;
 
     private static final String PUBLIC_FILTER = """
@@ -114,10 +113,10 @@ public class PublicCatalogRepository {
                        (select i.secure_url from product_images i where i.product_id=p.id
                          order by i.is_primary desc,i.sort_order,i.id limit 1) thumbnail,
                        card.min_price,card.max_price,card.effective_price sale_price,
-                       card.effective_compare_price compare_at_price,coalesce(card.available_quantity,0) available_quantity
+                       card.pre_promotion_price,coalesce(card.available_quantity,0) available_quantity
                   from products p left join categories c on c.id=p.category_id left join brands b on b.id=p.brand_id
                   left join lateral (
-                    select v.effective_price,v.effective_compare_price,
+                    select v.effective_price,case when v.promotion_id is not null then v.price end pre_promotion_price,
                            min(v.effective_price) over() min_price,max(v.effective_price) over() max_price,
                            sum(v.stock_quantity-v.reserved_quantity) over() available_quantity
                       from effective_variant_prices v where v.product_id=p.id and v.status='ACTIVE' and
@@ -250,15 +249,20 @@ public class PublicCatalogRepository {
     }
     @Transactional public void deleteProduct(UUID id){jdbc.sql("update products set status='INACTIVE',version=version+1,updated_at=current_timestamp where id=:id").param("id",id).update();}
     @Transactional public Map<String,Object> createVariant(UUID productId,Map<String,Object> body){UUID id=UUID.randomUUID();jdbc.sql("""
-            insert into product_variants(id,product_id,sku,size_label,color_label,price,compare_at_price,stock_quantity,status)
-            values(:id,:product,:sku,:size,:color,:price,:compare,:stock,:status)""").param("id",id).param("product",productId)
+            insert into product_variants(id,product_id,sku,size_label,color_label,price,stock_quantity,status)
+            values(:id,:product,:sku,:size,:color,:price,:stock,:status)""").param("id",id).param("product",productId)
             .param("sku",body.get("sku")).param("size",body.get("size")).param("color",body.get("color")).param("price",body.get("price"))
-            .param("compare",body.get("compareAtPrice")).param("stock",number(body.get("stockQuantity"),0)).param("status",body.getOrDefault("status","ACTIVE")).update();return variant(id);}
+            .param("stock",number(body.get("stockQuantity"),0)).param("status",body.getOrDefault("status","ACTIVE")).update();return variant(id);}
     @Transactional public Map<String,Object> updateVariant(UUID id,Map<String,Object> body){jdbc.sql("""
-            update product_variants set size_label=coalesce(:size,size_label),color_label=coalesce(:color,color_label),price=coalesce(:price,price),compare_at_price=coalesce(:compare,compare_at_price),status=coalesce(:status,status),version=version+1,updated_at=current_timestamp where id=:id
+            update product_variants set size_label=coalesce(:size,size_label),color_label=coalesce(:color,color_label),price=coalesce(:price,price),status=coalesce(:status,status),version=version+1,updated_at=current_timestamp where id=:id
             """)
-            .param("size",body.get("size")).param("color",body.get("color")).param("price",body.get("price")).param("compare",body.get("compareAtPrice")).param("status",body.get("status")).param("id",id).update();return variant(id);}
-    private Map<String,Object> variant(UUID id){return jdbc.sql("select id,sku,size_label,color_label,price,compare_at_price,stock_quantity-reserved_quantity available_quantity,status from product_variants where id=:id").param("id",id).query((rs,row)->map("id",uuid(rs,"id"),"sku",rs.getString("sku"),"size",rs.getString("size_label"),"color",rs.getString("color_label"),"price",rs.getBigDecimal("price"),"compareAtPrice",rs.getBigDecimal("compare_at_price"),"availableQuantity",rs.getInt("available_quantity"),"status",rs.getString("status"))).single();}
+            .param("size",body.get("size")).param("color",body.get("color")).param("price",body.get("price")).param("status",body.get("status")).param("id",id).update();return variant(id);}
+    private Map<String,Object> variant(UUID id) {
+        return jdbc.sql("""
+                select id,sku,size_label,color_label,price,stock_quantity-reserved_quantity available_quantity,status
+                  from product_variants where id=:id
+                """).param("id",id).query((rs,row)->variantDetails(rs)).single();
+    }
     @Transactional
     public Map<String, Object> addImage(UUID productId, Map<String, Object> body) {
         UUID id = UUID.randomUUID();
@@ -405,19 +409,28 @@ public class PublicCatalogRepository {
 
     private List<Map<String, Object>> variants(UUID productId, boolean publicPrice) {
         return jdbc.sql("""
-                select id,sku,size_label,color_label,
-                       case when :publicPrice then effective_price else price end price,
-                       case when :publicPrice then effective_compare_price else compare_at_price end compare_at_price,
-                       stock_quantity-reserved_quantity available_quantity,status,
-                       promotion_id,promotion_ends_at
-                  from effective_variant_prices where product_id=:id and status='ACTIVE' order by price,id
-                """).param("id", productId).param("publicPrice",publicPrice).query((rs, row) -> map(
+                select v.id,v.sku,v.size_label,v.color_label,
+                       case when :publicPrice then v.effective_price else v.price end price,
+                       case when v.promotion_id is not null then v.price end pre_promotion_price,
+                       v.stock_quantity-v.reserved_quantity available_quantity,v.status,
+                       v.promotion_id,v.promotion_ends_at
+                  from effective_variant_prices v where v.product_id=:id and v.status='ACTIVE' order by price,id
+                """).param("id", productId).param("publicPrice",publicPrice).query((rs, row) -> {
+            var variant = variantDetails(rs);
+            if (publicPrice) {
+                variant.put("compareAtPrice", rs.getBigDecimal("pre_promotion_price"));
+                variant.put("promotionId", uuid(rs,"promotion_id"));
+                variant.put("promotionEndsAt", rs.getObject("promotion_ends_at",java.time.OffsetDateTime.class));
+            }
+            return variant;
+        }).list();
+    }
+
+    private Map<String,Object> variantDetails(ResultSet rs) throws SQLException {
+        return map(
                 "id", uuid(rs, "id"), "sku", rs.getString("sku"), "size", rs.getString("size_label"),
                 "color", rs.getString("color_label"), "price", rs.getBigDecimal("price"),
-                "compareAtPrice", rs.getBigDecimal("compare_at_price"),
-                "promotionId",publicPrice?uuid(rs,"promotion_id"):null,
-                "promotionEndsAt",publicPrice?rs.getObject("promotion_ends_at",java.time.OffsetDateTime.class):null,
-                "availableQuantity", rs.getInt("available_quantity"), "status", rs.getString("status"))).list();
+                "availableQuantity", rs.getInt("available_quantity"), "status", rs.getString("status"));
     }
 
     private Map<String, Object> reviewSummary(UUID productId) {
@@ -438,7 +451,7 @@ public class PublicCatalogRepository {
 
     private Map<String, Object> productListItem(ResultSet rs) throws SQLException {
         BigDecimal sale = rs.getBigDecimal("sale_price");
-        BigDecimal compare = rs.getBigDecimal("compare_at_price");
+        BigDecimal compare = rs.getBigDecimal("pre_promotion_price");
         Integer discount = null;
         if (sale != null && compare != null && compare.signum() > 0 && compare.compareTo(sale) > 0) {
             discount = compare.subtract(sale).multiply(BigDecimal.valueOf(100)).divide(compare, 0, java.math.RoundingMode.HALF_UP).intValue();

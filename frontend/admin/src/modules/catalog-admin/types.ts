@@ -19,7 +19,6 @@ export type ProductVariantResponse = {
   size: string | null;
   color: string | null;
   price: number | null;
-  compareAtPrice: number | null;
   availableQuantity: number;
   status: string;
 };

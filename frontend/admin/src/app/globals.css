@@ -1457,9 +1457,8 @@ a {
 }
 
 .variant-size-table td:nth-child(1) .admin-input { width: 58px; }
-.variant-size-table td:nth-child(2) .admin-input,
-.variant-size-table td:nth-child(3) .admin-input { width: 96px; }
-.variant-size-table td:nth-child(4) .select { width: 116px; }
+.variant-size-table td:nth-child(2) .admin-input { width: 96px; }
+.variant-size-table td:nth-child(3) .select { width: 116px; }
 
 .variant-size-table .admin-btn {
   padding: 0 12px;

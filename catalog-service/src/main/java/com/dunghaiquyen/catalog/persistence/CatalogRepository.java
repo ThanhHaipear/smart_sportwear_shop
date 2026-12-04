@@ -35,12 +35,14 @@ public class CatalogRepository {
                   from effective_variant_prices v where v.id in (:ids)
                 """).param("ids",ids).query((rs,n)->{
             var endsAt = rs.getObject("promotion_ends_at",java.time.OffsetDateTime.class);
+            var promotionId = rs.getObject("promotion_id",UUID.class);
+            var basePrice = rs.getBigDecimal("price");
             return new PromotionSnapshot(rs.getObject("id",UUID.class),rs.getObject("product_id",UUID.class),
                     rs.getString("product_name"),rs.getString("sku"),rs.getString("size_label"),rs.getString("color_label"),
-                    rs.getBigDecimal("effective_price"),rs.getBigDecimal("price"),rs.getString("product_status"),
+                    rs.getBigDecimal("effective_price"),basePrice,rs.getString("product_status"),
                     rs.getString("status"),rs.getInt("stock_quantity")-rs.getInt("reserved_quantity"),
-                    rs.getLong("version"),rs.getString("thumbnail"),rs.getObject("promotion_id",UUID.class),
-                    rs.getString("promotion_name"),endsAt==null?null:endsAt.toInstant(),rs.getBigDecimal("effective_compare_price"));
+                    rs.getLong("version"),rs.getString("thumbnail"),promotionId,
+                    rs.getString("promotion_name"),endsAt==null?null:endsAt.toInstant(),promotionId==null?null:basePrice);
         }).list();
     }
 

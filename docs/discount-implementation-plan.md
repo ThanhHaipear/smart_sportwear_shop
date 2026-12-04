@@ -12,7 +12,7 @@ Smart Sportswear Shop sẽ có mục **Giảm giá** riêng trong Admin. Ngườ
 | Lịch | Chạy ngay, chạy cả ngày hoặc chạy trong khoảng ngày giờ. Cả ba đều có mốc kết thúc. Admin nhập giờ Việt Nam (UTC+7), backend lưu `timestamptz` và tính theo khoảng bắt đầu bao gồm, kết thúc loại trừ. Chương trình cả ngày kết thúc lúc 00:00 ngày kế tiếp theo giờ Việt Nam. |
 | Trùng lịch | Mỗi SKU nhận giá thấp nhất trong các chương trình hợp lệ. Nếu bằng giá, ưu tiên chương trình chọn sản phẩm trực tiếp, sau đó dùng mốc bắt đầu và ID để kết quả ổn định. |
 | Trạng thái | Lưu trạng thái nháp, đã bật hoặc tạm dừng. Từ chương trình đã bật, suy ra đã lên lịch, đang chạy hoặc đã kết thúc theo giờ server. Cho phép sửa và bật lại chương trình tạm dừng khi lịch còn hiệu lực. |
-| Giá so sánh | Khi có chương trình thắng, giá gạch ngang là giá bán SKU trước chương trình. Ngoài chương trình, tiếp tục hiển thị `compare_at_price` nếu cao hơn giá bán. Giá và phần trăm trên mỗi thẻ cùng lấy từ một SKU. |
+| Giá gạch ngang | Khi có chương trình thắng, giá gạch ngang là giá bán SKU trước chương trình. Giá và phần trăm trên mỗi thẻ cùng lấy từ một SKU. Bộ lọc chiết khấu chỉ nhận SKU có chương trình đang áp dụng. Cột `compare_at_price` cũ được giữ trong cơ sở dữ liệu để lưu giá trị lịch sử. |
 
 Ví dụ với SKU giá **399.000 ₫**, chương trình giảm **15%** cho danh mục Áo bóng đá chạy cả ngày 12/12. Chương trình đặt giá **299.000 ₫** cho một mẫu áo chạy từ 19:00 đến 22:00 cùng ngày. Các mốc giá lần lượt là **339.150 ₫**, **299.000 ₫**, **339.150 ₫**, rồi **399.000 ₫** vào 00:00 ngày 13/12.
 

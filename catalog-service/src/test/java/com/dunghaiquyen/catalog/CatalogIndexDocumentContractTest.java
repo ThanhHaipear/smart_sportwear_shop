@@ -68,9 +68,9 @@ class CatalogIndexDocumentContractTest {
                 .param("attributes", "{\"gender\":\"UNISEX\",\"productType\":\"SPORTS_SHOES\",\"sportType\":\"FOOTBALL\"}")
                 .update();
         jdbc.sql("""
-                insert into product_variants(id,product_id,sku,size_label,color_label,price,
+                insert into product_variants(id,product_id,sku,size_label,color_label,price,compare_at_price,
                     stock_quantity,reserved_quantity,status,version,updated_at)
-                values(:id,:product,'DEMO-42-BLACK','42','Black',1299000,9,2,'ACTIVE',1,current_timestamp)
+                values(:id,:product,'DEMO-42-BLACK','42','Black',1299000,1599000,9,2,'ACTIVE',1,current_timestamp)
                 """).param("id", VARIANT).param("product", PRODUCT).update();
         jdbc.sql("""
                 insert into product_images(id,product_id,secure_url,sort_order,is_primary,public_id,asset_version,
@@ -90,6 +90,8 @@ class CatalogIndexDocumentContractTest {
         mvc.perform(get("/internal/v1/variants/{id}/sale-snapshot", VARIANT)
                         .header("X-Internal-Service-Token", "test-token"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unitPrice").value(1299000))
+                .andExpect(jsonPath("$.compareAtPrice").doesNotExist())
                 .andExpect(jsonPath("$.thumbnail").value("https://res.cloudinary.com/demo/image/upload/v1/shoe.jpg"));
     }
 }

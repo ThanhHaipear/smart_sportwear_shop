@@ -154,7 +154,7 @@ components:
         color: {type: string}
         unitPrice: {type: number}
         basePrice: {type: number}
-        compareAtPrice: {type: number, nullable: true}
+        compareAtPrice: {type: number, nullable: true, description: Base SKU price when a scheduled discount applies}
         promotionId: {type: string, format: uuid, nullable: true}
         promotionName: {type: string, nullable: true}
         promotionEndsAt: {type: string, format: date-time, nullable: true}
