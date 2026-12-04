@@ -227,6 +227,30 @@ function Get-LocalPython {
     return $python.Source
 }
 
+function Initialize-LocalJava {
+    $pathJavac = Get-Command javac.exe -CommandType Application -ErrorAction SilentlyContinue
+    $candidates = @($env:JAVA_HOME, (Join-Path $script:ProjectRoot ".tools\jdk-21"))
+    if ($pathJavac) { $candidates += Split-Path -Parent (Split-Path -Parent $pathJavac.Source) }
+
+    foreach ($candidate in $candidates) {
+        if ([string]::IsNullOrWhiteSpace($candidate)) { continue }
+        $javaHome = $candidate.Trim().Trim('"')
+        if (-not $javaHome -or -not (Test-Path -LiteralPath $javaHome -PathType Container)) { continue }
+        $release = Join-Path $javaHome "release"
+        if ((Test-Path -LiteralPath (Join-Path $javaHome "bin\java.exe") -PathType Leaf) -and
+            (Test-Path -LiteralPath (Join-Path $javaHome "bin\javac.exe") -PathType Leaf) -and
+            (Test-Path -LiteralPath $release -PathType Leaf)) {
+            $version = Select-String -LiteralPath $release -Pattern '^JAVA_VERSION="(\d+)[.+\-"]' | Select-Object -First 1
+            if ($version -and [int]$version.Matches[0].Groups[1].Value -ge 21) {
+                $env:JAVA_HOME = (Resolve-Path -LiteralPath $javaHome).Path
+                return
+            }
+        }
+    }
+
+    throw 'JDK 21 or later is required. Run .\scripts\setup\setup-local-tools.cmd or set JAVA_HOME to a valid JDK directory.'
+}
+
 function Invoke-LoggedCommand {
     param(
         [Parameter(Mandatory = $true)][string]$Name,
@@ -237,7 +261,7 @@ function Invoke-LoggedCommand {
 
     $logFile = Join-Path $script:LocalLogDirectory "$Name.log"
     $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
-    "[$timestamp] Starting $Name" | Tee-Object -FilePath $logFile
+    "[$timestamp] Starting $Name" | Tee-Object -FilePath $logFile | Out-Host
     Push-Location $WorkingDirectory
     $previousErrorActionPreference = $ErrorActionPreference
     try {
@@ -246,7 +270,7 @@ function Invoke-LoggedCommand {
         $ErrorActionPreference = "Continue"
         & $Executable @Arguments 2>&1 |
             ForEach-Object { $_.ToString() } |
-            Tee-Object -FilePath $logFile -Append
+            Tee-Object -FilePath $logFile -Append | Out-Host
         return $LASTEXITCODE
     }
     finally {

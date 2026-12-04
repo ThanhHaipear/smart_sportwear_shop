@@ -1,6 +1,7 @@
 . (Join-Path $PSScriptRoot "common-local.ps1")
 $Host.UI.RawUI.WindowTitle = "Smart Sportswear - Identity :8093"
 Initialize-LocalServiceEnvironment -ServiceEnvFile (Join-Path $script:ProjectRoot "identity-service\.env")
+Initialize-LocalJava
 Assert-LocalPortAvailable -Port 8093 -ServiceName "Identity service"
 
 $maven = Join-Path $script:ProjectRoot "mvnw.cmd"

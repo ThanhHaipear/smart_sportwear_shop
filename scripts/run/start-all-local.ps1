@@ -8,6 +8,8 @@ param(
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "common-local.ps1")
 
+$localLaunchers = @{}
+
 function Start-LocalService {
     param(
         [Parameter(Mandatory = $true)][string]$Name,
@@ -16,6 +18,7 @@ function Start-LocalService {
     )
     $scriptPath = Join-Path $PSScriptRoot $ScriptName
     $process = Start-ManagedLocalProcess -Name $Name -ScriptPath $scriptPath -Arguments $Arguments -Visible:$VisibleTerminals
+    $localLaunchers[$Name] = $process
     Write-Host "$Name launcher started (PID $($process.Id))." -ForegroundColor DarkGray
 }
 
@@ -26,10 +29,14 @@ function Wait-LocalPort {
         [int]$TimeoutSeconds = 120
     )
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $launcher = $localLaunchers[$Name]
     while ((Get-Date) -lt $deadline) {
         if (Test-LocalTcpPort -Port $Port) {
             Write-Host "$Name is ready on port $Port." -ForegroundColor Green
             return
+        }
+        if ($launcher -and $launcher.HasExited) {
+            throw "$Name launcher exited (code $($launcher.ExitCode)) before port $Port was ready. Check logs/local/$Name.log."
         }
         Start-Sleep -Milliseconds 750
     }
