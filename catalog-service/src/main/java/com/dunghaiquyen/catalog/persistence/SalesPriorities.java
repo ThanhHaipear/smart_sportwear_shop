@@ -9,7 +9,10 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class SalesPriorities {
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     public enum Channel { PROMOTION, CHATBOT, RECOMMENDATION, VISUAL_SEARCH }
     public record Selection(@NotNull UUID productId, @NotEmpty Set<@NotNull Channel> channels) {}
     public record Update(@Positive int revision, @NotNull @Size(max=60) List<@NotNull @Valid Selection> selections) {}
@@ -62,7 +66,12 @@ public class SalesPriorities {
         return configuration();
     }
 
-    public Candidates candidates(String keyword, int page) {
+    public Candidates candidates(String keyword, int page, LocalDate from, LocalDate through) {
+        if (from != null && through != null && through.isBefore(from)) {
+            throw new ConflictException("Ngày kết thúc phải từ ngày bắt đầu trở đi.");
+        }
+        Timestamp start = from == null ? null : Timestamp.from(from.atStartOfDay(SHOP_ZONE).toInstant());
+        Timestamp end = through == null ? null : Timestamp.from(through.plusDays(1).atStartOfDay(SHOP_ZONE).toInstant());
         int pageSize = 24;
         int offset = (Math.clamp(page, 1, 10_000) - 1) * pageSize;
         String match = "%" + (keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT)) + "%";
@@ -78,12 +87,17 @@ public class SalesPriorities {
                       from product_variants v join inventory_batches b on b.variant_id=v.id
                      where v.product_id=p.id and v.status='ACTIVE' and v.stock_quantity>v.reserved_quantity
                        and b.remaining_quantity>0
+                       and (cast(:start as timestamptz) is null or b.received_at>=:start)
+                       and (cast(:end as timestamptz) is null or b.received_at<:end)
                   ) b
                  where p.status='ACTIVE' and s.available>0 and
                     (lower(p.name) like :match or exists(select 1 from product_variants v
                         where v.product_id=p.id and lower(v.sku) like :match))
+                   and (not :dateFiltered or b.oldest is not null)
                  order by b.oldest nulls last,p.name,p.id limit :limit offset :offset
-                """).param("match", match).param("limit", pageSize+1).param("offset", offset).query((rs, row) -> {
+                """).param("match", match).param("start", start).param("end", end)
+                .param("dateFiltered", from != null || through != null)
+                .param("limit", pageSize+1).param("offset", offset).query((rs, row) -> {
                     var oldest = rs.getTimestamp("oldest");
                     return new Candidate(rs.getObject("id", UUID.class), rs.getString("name"), rs.getLong("available"),
                             oldest == null ? null : oldest.toInstant());

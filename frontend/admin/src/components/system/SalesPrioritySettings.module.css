@@ -5,15 +5,28 @@
   gap: 24px;
 }
 
+.filters {
+  display: grid;
+  gap: 10px;
+}
+
 .search, .buttons, .channels {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 12px;
 }
 
-.search input {
-  flex: 1;
-  min-width: 145px;
+.search label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 132px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.search label > * {
+  min-width: 0;
+  width: 100%;
 }
 
 .selection {

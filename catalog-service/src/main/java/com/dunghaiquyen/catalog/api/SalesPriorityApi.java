@@ -2,6 +2,8 @@ package com.dunghaiquyen.catalog.api;
 
 import com.dunghaiquyen.catalog.persistence.SalesPriorities;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -24,8 +26,10 @@ public class SalesPriorityApi {
 
     @GetMapping("/api/v1/admin/inventory/sales-priorities/candidates")
     ApiResponse<SalesPriorities.Candidates> candidates(@RequestParam(required=false) String keyword,
-                                                       @RequestParam(defaultValue="1") int page) {
-        return ApiResponse.ok(priorities.candidates(keyword, page));
+            @RequestParam(defaultValue="1") int page,
+            @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate through) {
+        return ApiResponse.ok(priorities.candidates(keyword, page, from, through));
     }
 
 }

@@ -1,14 +1,13 @@
 ﻿import { AdminSystemCenterClient } from "@/components/system/AdminSystemCenterClient";
 import { listAdminSettings } from "@/modules/settings/api";
 import { SalesPrioritySettings } from "@/components/system/SalesPrioritySettings";
-import { apiRequest } from "@/modules/api/client";
-import { adminEndpoints } from "@/modules/api/endpoints";
-import type { PriorityConfiguration } from "@/modules/settings/sales-priorities";
+import { loadPriorityCandidates, loadPriorityConfiguration } from "./sales-priority-actions";
 
 export default async function SystemConfigPage() {
-  const [settings, priorities] = await Promise.all([
+  const [settings, priorities, candidates] = await Promise.all([
     listAdminSettings(),
-    apiRequest<PriorityConfiguration>(adminEndpoints.salesPriorities, { cache: "no-store" }).catch(() => null)
+    loadPriorityConfiguration(),
+    loadPriorityCandidates({ keyword: "", page: 1 })
   ]);
 
   return (
@@ -20,7 +19,8 @@ export default async function SystemConfigPage() {
         </div>
       </section>
 
-      <SalesPrioritySettings initial={priorities} />
+      <SalesPrioritySettings initial={priorities.data ?? null} initialCandidates={candidates.data ?? null}
+        initialSearchError={candidates.error ?? ""} />
       <AdminSystemCenterClient initialSettings={settings} />
     </main>
   );
