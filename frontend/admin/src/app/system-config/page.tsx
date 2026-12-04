@@ -1,8 +1,15 @@
 ﻿import { AdminSystemCenterClient } from "@/components/system/AdminSystemCenterClient";
 import { listAdminSettings } from "@/modules/settings/api";
+import { SalesPrioritySettings } from "@/components/system/SalesPrioritySettings";
+import { apiRequest } from "@/modules/api/client";
+import { adminEndpoints } from "@/modules/api/endpoints";
+import type { PriorityConfiguration } from "@/modules/settings/sales-priorities";
 
 export default async function SystemConfigPage() {
-  const settings = await listAdminSettings();
+  const [settings, priorities] = await Promise.all([
+    listAdminSettings(),
+    apiRequest<PriorityConfiguration>(adminEndpoints.salesPriorities, { cache: "no-store" }).catch(() => null)
+  ]);
 
   return (
     <main className="workspace">
@@ -13,6 +20,7 @@ export default async function SystemConfigPage() {
         </div>
       </section>
 
+      <SalesPrioritySettings initial={priorities} />
       <AdminSystemCenterClient initialSettings={settings} />
     </main>
   );

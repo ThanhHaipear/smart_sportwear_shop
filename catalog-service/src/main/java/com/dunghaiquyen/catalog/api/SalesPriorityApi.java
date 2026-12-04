@@ -1,0 +1,31 @@
+package com.dunghaiquyen.catalog.api;
+
+import com.dunghaiquyen.catalog.persistence.SalesPriorities;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+public class SalesPriorityApi {
+    private final SalesPriorities priorities;
+
+    public SalesPriorityApi(SalesPriorities priorities) {
+        this.priorities = priorities;
+    }
+
+    @GetMapping("/api/v1/admin/inventory/sales-priorities")
+    ApiResponse<SalesPriorities.Configuration> configuration() {
+        return ApiResponse.ok(priorities.configuration());
+    }
+
+    @PatchMapping("/api/v1/admin/inventory/sales-priorities")
+    ApiResponse<SalesPriorities.Configuration> update(@Valid @RequestBody SalesPriorities.Update input) {
+        return ApiResponse.ok(priorities.update(input));
+    }
+
+    @GetMapping("/api/v1/admin/inventory/sales-priorities/candidates")
+    ApiResponse<SalesPriorities.Candidates> candidates(@RequestParam(required=false) String keyword,
+                                                       @RequestParam(defaultValue="1") int page) {
+        return ApiResponse.ok(priorities.candidates(keyword, page));
+    }
+
+}
