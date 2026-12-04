@@ -1,0 +1,97 @@
+.layout {
+  max-width: 940px;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sheet {
+  color: #172123;
+  background: #fff;
+  border: 1px solid #cbd5d5;
+  padding: clamp(16px, 5vw, 40px);
+  overflow-x: auto;
+}
+
+.sheet header {
+  padding-block: 8px 18px;
+  border-bottom: 2px solid #243437;
+}
+
+.sheet h1 {
+  margin: 6px 0 0;
+  font-size: clamp(24px, 4vw, 36px);
+  line-height: 1.1;
+}
+
+.sheet header span, .sheet dt {
+  color: #445d61;
+}
+
+.sheet dl {
+  margin-block: 20px;
+  display: grid;
+  gap: 12px;
+}
+
+.online dl {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  padding: 16px;
+  background: #f0f5f6;
+  border-left: 4px solid #244e56;
+}
+
+.sheet dt {
+  font-size: 13px;
+}
+
+.sheet dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.sheet table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+
+.sheet th, .sheet td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #cad4d5;
+}
+
+.sheet tr {
+  break-inside: avoid;
+}
+
+.sheet footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 8px;
+}
+
+@media print {
+  :global(body):has(.sheet) *:not(:has(.sheet), .sheet, .sheet *) {
+    display: none !important;
+  }
+
+  :global(body) *:has(.sheet) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    width: auto !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .sheet {
+    border: none;
+    padding: 0;
+    overflow: visible;
+  }
+}

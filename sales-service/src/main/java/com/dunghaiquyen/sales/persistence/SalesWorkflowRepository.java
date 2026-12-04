@@ -36,6 +36,10 @@ public class SalesWorkflowRepository {
         if(payment.equals("PAID")||payment.equals("PARTIALLY_REFUNDED"))createCancellationRefund(orderId,userId,request);
         jdbc.sql("insert into integration_outbox(event_type,aggregate_type,aggregate_id,payload) values('sales.order.cancelled.v1','order',:id,jsonb_build_object('orderId',:id,'reason',:reason))")
                 .param("id",orderId).param("reason",request==null?null:request.reason()).update();
+        boolean alreadyShipped = status.equals("SHIPPING") || jdbc.sql("""
+                select exists(select 1 from order_status_history where order_id=:id and to_status in ('SHIPPING','DELIVERED'))
+                """).param("id", orderId).query(Boolean.class).single();
+        if (!alreadyShipped) queueInventoryRestore(orderId, orderId, null);
         return order(userId,orderId);
     }
 
@@ -103,12 +107,23 @@ public class SalesWorkflowRepository {
     }
 
     @Transactional public Map<String,Object> updateReturnStatus(UUID id,String next,List<Resolution> resolutions,UUID actor){
-        String current=jdbc.sql("select status from returns where id=:id for update").param("id",id).query(String.class).optional().orElseThrow(()->new IllegalArgumentException("Return not found"));
+        var currentReturn=jdbc.sql("select status,order_id from returns where id=:id for update").param("id",id)
+                .query().listOfRows().stream().findFirst().orElseThrow(()->new IllegalArgumentException("Return not found"));
+        String current=(String)currentReturn.get("status");
         Map<String,List<String>> allowed=Map.of("REQUESTED",List.of("APPROVED","REJECTED","CANCELLED"),"APPROVED",List.of("RECEIVED"),"RECEIVED",List.of("REFUNDED"));
         if(!allowed.getOrDefault(current,List.of()).contains(next))throw new IllegalStateException("Invalid return transition "+current+" -> "+next);
         if(next.equals("RECEIVED")){
             if(resolutions==null||resolutions.isEmpty())throw new IllegalArgumentException("Item resolutions are required when receiving a return");
+            var returnItems = jdbc.sql("select id from return_items where return_id=:id").param("id", id).query(UUID.class).list();
+            if (resolutions.size()!=returnItems.size()
+                    || !new java.util.HashSet<>(returnItems).equals(resolutions.stream().map(Resolution::returnItemId)
+                        .collect(java.util.stream.Collectors.toSet()))) {
+                throw new IllegalArgumentException("Record a condition for every returned item");
+            }
             for (Resolution item:resolutions) {
+                if (item.conditionStatus()==null || !List.of("UNOPENED","LIKE_NEW","USED","DAMAGED").contains(item.conditionStatus())) {
+                    throw new IllegalArgumentException("Invalid returned item condition");
+                }
                 BigDecimal maxRefund=jdbc.sql("""
                         select trunc(oi.net_line_amount*ri.quantity/oi.quantity,2)
                           from return_items ri join order_items oi on oi.id=ri.order_item_id
@@ -124,10 +139,20 @@ public class SalesWorkflowRepository {
                         .param("item",item.returnItemId()).param("return",id).update();
             }
             jdbc.sql("update order_items oi set return_pending_quantity=greatest(0,oi.return_pending_quantity-ri.quantity),returned_quantity=oi.returned_quantity+ri.quantity from return_items ri where ri.return_id=:id and oi.id=ri.order_item_id").param("id",id).update();
+            if (resolutions.stream().anyMatch(item -> List.of("UNOPENED","LIKE_NEW").contains(item.conditionStatus()))) {
+                queueInventoryRestore(id, (UUID)currentReturn.get("order_id"), id);
+            }
         } else if(next.equals("REJECTED")||next.equals("CANCELLED")) jdbc.sql("update order_items oi set return_pending_quantity=greatest(0,oi.return_pending_quantity-ri.quantity) from return_items ri where ri.return_id=:id and oi.id=ri.order_item_id").param("id",id).update();
         jdbc.sql("update returns set status=:status,handled_by_ref=:actor,approved_at=case when :status='APPROVED' then current_timestamp else approved_at end,received_at=case when :status='RECEIVED' then current_timestamp else received_at end,resolved_at=case when :status in ('REJECTED','CANCELLED','REFUNDED') then current_timestamp else resolved_at end,updated_at=current_timestamp where id=:id")
                 .param("status",next).param("actor",actor).param("id",id).update();
         return returnDetail(id,null,true);
+    }
+
+    private void queueInventoryRestore(UUID id, UUID orderId, UUID returnId) {
+        jdbc.sql("""
+                insert into inventory_restore_jobs(id,order_id,return_id)
+                values(:id,:order,:returnId) on conflict(id) do nothing
+                """).param("id",id).param("order",orderId).param("returnId",returnId).update();
     }
 
     @Transactional public Map<String,Object> createRefundForReturn(UUID returnId,String reason,UUID actor){

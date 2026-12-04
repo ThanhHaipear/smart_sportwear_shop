@@ -1,10 +1,12 @@
 package com.dunghaiquyen.catalog.persistence;
 
+import com.dunghaiquyen.catalog.api.ConflictException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,10 +22,12 @@ public class PublicCatalogRepository {
     private static final TypeReference<Map<String, Object>> JSON_MAP = new TypeReference<>() {};
     private final JdbcClient jdbc;
     private final ObjectMapper json;
+    private final InventoryLedger ledger;
 
-    public PublicCatalogRepository(JdbcClient jdbc, ObjectMapper json) {
+    public PublicCatalogRepository(JdbcClient jdbc, ObjectMapper json, InventoryLedger ledger) {
         this.jdbc = jdbc;
         this.json = json;
+        this.ledger = ledger;
     }
 
     public List<Map<String, Object>> categories() {
@@ -248,11 +252,16 @@ public class PublicCatalogRepository {
                 .param("attributes",jsonString(attrs)).param("id",id).update();return adminProduct(String.valueOf(id)).orElseThrow();
     }
     @Transactional public void deleteProduct(UUID id){jdbc.sql("update products set status='INACTIVE',version=version+1,updated_at=current_timestamp where id=:id").param("id",id).update();}
-    @Transactional public Map<String,Object> createVariant(UUID productId,Map<String,Object> body){UUID id=UUID.randomUUID();jdbc.sql("""
+    @Transactional public Map<String,Object> createVariant(UUID productId,Map<String,Object> body){
+        UUID id=UUID.randomUUID();
+        int stock=number(body.get("stockQuantity"),0);
+        jdbc.sql("""
             insert into product_variants(id,product_id,sku,size_label,color_label,price,stock_quantity,status)
             values(:id,:product,:sku,:size,:color,:price,:stock,:status)""").param("id",id).param("product",productId)
             .param("sku",body.get("sku")).param("size",body.get("size")).param("color",body.get("color")).param("price",body.get("price"))
-            .param("stock",number(body.get("stockQuantity"),0)).param("status",body.getOrDefault("status","ACTIVE")).update();return variant(id);}
+            .param("stock",stock).param("status",body.getOrDefault("status","ACTIVE")).update();
+        ledger.opening(id,stock);
+        return variant(id);}
     @Transactional public Map<String,Object> updateVariant(UUID id,Map<String,Object> body){jdbc.sql("""
             update product_variants set size_label=coalesce(:size,size_label),color_label=coalesce(:color,color_label),price=coalesce(:price,price),status=coalesce(:status,status),version=version+1,updated_at=current_timestamp where id=:id
             """)
@@ -351,14 +360,16 @@ public class PublicCatalogRepository {
 
     public long inventoryCount(String keyword){String q=clean(keyword);return jdbc.sql("""
             select count(*) from product_variants v join products p on p.id=v.product_id
-             where (:q='' or lower(v.sku) like lower(:like) or lower(p.name) like lower(:like))
+             where (:q='' or lower(v.sku) like lower(:like) or lower(p.name) like lower(:like)
+                    or lower(v.size_label) like lower(:like) or lower(v.color_label) like lower(:like))
             """).param("q",q).param("like","%"+q+"%").query(Long.class).single();}
     public List<Map<String,Object>> inventory(String keyword,int limit,int offset){String q=clean(keyword);return jdbc.sql("""
             select v.id variant_id,p.id product_id,p.name product_name,v.sku,v.size_label,v.color_label,
                    v.stock_quantity,v.reserved_quantity,v.stock_quantity-v.reserved_quantity available_quantity,
                    (select i.secure_url from product_images i where i.product_id=p.id order by i.is_primary desc,i.sort_order,i.id limit 1) thumbnail
               from product_variants v join products p on p.id=v.product_id
-             where (:q='' or lower(v.sku) like lower(:like) or lower(p.name) like lower(:like))
+             where (:q='' or lower(v.sku) like lower(:like) or lower(p.name) like lower(:like)
+                    or lower(v.size_label) like lower(:like) or lower(v.color_label) like lower(:like))
              order by p.name,v.sku limit :limit offset :offset
             """).param("q",q).param("like","%"+q+"%").param("limit",limit).param("offset",offset).query((rs,row)->map(
             "variantId",uuid(rs,"variant_id"),"productId",uuid(rs,"product_id"),"productName",rs.getString("product_name"),
@@ -379,16 +390,15 @@ public class PublicCatalogRepository {
             "createdAt",rs.getTimestamp("created_at").toInstant())).list();}
 
     @Transactional public Map<String,Object> changeStock(UUID requestId,UUID variantId,int quantity,String type,String note,UUID actor){
-        Map<String,Object> current=jdbc.sql("select stock_quantity,reserved_quantity from product_variants where id=:id for update")
-                .param("id",variantId).query().singleRow();int before=((Number)current.get("stock_quantity")).intValue();
-        int reserved=((Number)current.get("reserved_quantity")).intValue();int delta=switch(type){case "IMPORT","ADJUSTMENT_UP"->quantity;case "EXPORT","ADJUSTMENT_DOWN"->-quantity;default->throw new IllegalArgumentException("Unsupported inventory type");};
-        int after=before+delta;if(after<reserved)throw new IllegalStateException("Stock cannot be lower than reserved quantity");
-        String key="admin-stock:"+(requestId==null?UUID.randomUUID():requestId);int inserted=jdbc.sql("""
-                insert into inventory_transactions(id,variant_id,transaction_type,quantity,idempotency_key,before_stock_quantity,after_stock_quantity,before_reserved_quantity,after_reserved_quantity,actor_ref,reason)
-                values(:id,:variant,:type,:quantity,:key,:before,:after,:reserved,:reserved,:actor,:reason) on conflict(idempotency_key) do nothing
-                """).param("id",UUID.randomUUID()).param("variant",variantId).param("type",type).param("quantity",Math.abs(quantity))
-                .param("key",key).param("before",before).param("after",after).param("reserved",reserved).param("actor",actor).param("reason",note).update();
-        if(inserted>0)jdbc.sql("update product_variants set stock_quantity=:stock,version=version+1,updated_at=current_timestamp where id=:id").param("stock",after).param("id",variantId).update();
+        if (quantity<=0 || type==null) throw new ConflictException("Invalid inventory operation");
+        int delta=switch(type){
+            case "IMPORT","ADJUSTMENT_UP" -> quantity;
+            case "EXPORT","ADJUSTMENT_DOWN" -> -quantity;
+            default -> throw new ConflictException("Unsupported inventory type");
+        };
+        String key="admin-stock:"+(requestId==null?UUID.randomUUID():requestId);
+        ledger.record(ledger.lock(variantId),new InventoryLedger.Movement(key,type,delta,0,Instant.now(),
+                null,null,null,actor,note));
         return inventoryItem(variantId);
     }
     private Map<String,Object> inventoryItem(UUID variantId){return jdbc.sql("""

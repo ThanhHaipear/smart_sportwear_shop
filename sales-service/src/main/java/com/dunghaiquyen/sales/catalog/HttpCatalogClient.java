@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.*;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 @Component
@@ -49,11 +50,23 @@ public class HttpCatalogClient implements CatalogClient {
     @Override public Reservation reserve(UUID orderId,List<OrderLineRequest> items) {
         Map<String,Object> body=Map.of("orderId",orderId,"idempotencyKey","sales-order:"+orderId,
                 "items",items.stream().map(i->Map.of("variantId",i.variantId(),"quantity",i.quantity())).toList());
-        @SuppressWarnings("unchecked") Map<String,Object> r=client.post().uri("/internal/v1/inventory/reservations").contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(Map.class);
-        Map<String,Object> d=data(r); return new Reservation(uuid(d,"reservationId"),Instant.parse(str(d,"expiresAt")));
+        try {
+            @SuppressWarnings("unchecked") Map<String,Object> r=client.post().uri("/internal/v1/inventory/reservations")
+                    .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().body(Map.class);
+            Map<String,Object> d=data(r);
+            return new Reservation(uuid(d,"reservationId"),Instant.parse(str(d,"expiresAt")));
+        } catch (HttpClientErrorException.Conflict conflict) {
+            throw new IllegalArgumentException("Sản phẩm không còn đủ số lượng khả dụng", conflict);
+        }
     }
     @Override public void confirm(UUID id) { client.post().uri("/internal/v1/inventory/reservations/{id}/confirm",id).retrieve().toBodilessEntity(); }
     @Override public void release(UUID id) { client.delete().uri("/internal/v1/inventory/reservations/{id}",id).retrieve().toBodilessEntity(); }
+
+    public void restore(UUID orderId, UUID returnId, List<OrderLineRequest> lines) {
+        record RestoreRequest(UUID orderId, UUID returnId, List<OrderLineRequest> lines) {}
+        client.post().uri("/internal/v1/inventory/restorations").contentType(MediaType.APPLICATION_JSON)
+                .body(new RestoreRequest(orderId, returnId, lines)).retrieve().toBodilessEntity();
+    }
     @SuppressWarnings("unchecked") private Map<String,Object> data(Map<String,Object> r){Object d=r==null?null:r.get("data");return d instanceof Map? (Map<String,Object>)d:r;}
     private String str(Map<String,Object> m,String k){return Objects.toString(m.get(k),"");}
     private UUID uuid(Map<String,Object> m,String k){return UUID.fromString(str(m,k));}

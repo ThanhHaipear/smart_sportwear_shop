@@ -23,6 +23,82 @@ export type InventoryPage<T> = {
   meta: PageMeta;
 };
 
+export type DocumentKind = "IMPORT" | "STORE_SALE";
+export type InventoryDocumentHeader = {
+  id: string;
+  kind: DocumentKind;
+  documentCode: string;
+  salesCode: string | null;
+  occurredAt: string;
+  note: string | null;
+  createdBy: string;
+  createdAt: string;
+  postedBy: string | null;
+  postedAt: string | null;
+  revision: number;
+};
+export type InventoryDocumentLine = {
+  id: string;
+  variantId: string;
+  sku: string;
+  productName: string;
+  size: string | null;
+  color: string | null;
+  quantity: number;
+  occurredAt: string;
+};
+export type InventoryDocument = { header: InventoryDocumentHeader; lines: InventoryDocumentLine[] };
+export type InventoryDraft = {
+  id: string;
+  kind: DocumentKind;
+  occurredAt: string;
+  note: string;
+  lines: { variantId: string; quantity: number; occurredAt?: string }[];
+};
+
+export type LedgerFilters = { from?: string; through?: string; variant?: string; kind?: string; keyword?: string };
+export type LedgerEntry = {
+  id: string;
+  sku: string;
+  type: string;
+  quantity: number;
+  beforeStock: number | null;
+  afterStock: number | null;
+  afterReserved: number | null;
+  occurredAt: string | null;
+  recordedAt: string;
+  documentId: string | null;
+  documentCode: string | null;
+  orderId: string | null;
+  orderCode: string | null;
+  actorId: string | null;
+  note: string | null;
+};
+export type InventoryBalance = {
+  openedAt: string;
+  from: string;
+  until: string | null;
+  opening: number;
+  inbound: number;
+  storeSales: number;
+  onlineSales: number;
+  returned: number;
+  adjustments: number;
+  closing: number;
+};
+export type InventoryBatch = {
+  id: string;
+  sku: string;
+  productName: string;
+  receivedAt: string | null;
+  initial: number;
+  remaining: number;
+  documentId: string | null;
+  ageDays: number | null;
+  available: number;
+  soldLast30Days: number;
+};
+
 export type InventoryTransactionResponse = {
   id: string;
   variantId: string;

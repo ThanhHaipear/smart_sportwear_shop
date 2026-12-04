@@ -1,9 +1,174 @@
-import type { InventoryItemResponse, InventoryPage, InventoryTransactionResponse } from "@/modules/inventory/types";
-import { AdminInventoryClient } from "./AdminInventoryClient";
+"use client";
 
-export function InventoryWorkspace({ initialItemsPage, initialTransactionsPage }: {
-  initialItemsPage: InventoryPage<InventoryItemResponse>;
-  initialTransactionsPage: InventoryPage<InventoryTransactionResponse>;
-}) {
-  return <AdminInventoryClient initialItemsPage={initialItemsPage} initialTransactionsPage={initialTransactionsPage} />;
+import Link from "next/link";
+import { useCallback, useRef, useState } from "react";
+import { adjustStock, getInventoryDocument, listInventoryDocuments, listInventoryPage } from "@/modules/inventory/browser-api";
+import type { DocumentKind, InventoryDocument, InventoryItemResponse, InventoryPage } from "@/modules/inventory/types";
+import { InventoryDocumentForm } from "./InventoryDocumentForm";
+import { InventoryReports } from "./InventoryReports";
+import { VariantCombobox } from "./VariantCombobox";
+import { InventoryPager, inventoryError, stockTime, useInventoryData } from "./inventory-view";
+
+const tabs = [
+  { id: "stock", title: "Tồn hiện tại" },
+  { id: "documents", title: "Phiếu kho" },
+  { id: "ledger", title: "Sổ kho" },
+  { id: "batches", title: "Tuổi tồn" }
+] as const;
+
+type Tab = typeof tabs[number]["id"];
+
+export function InventoryWorkspace({ initialItemsPage }: { initialItemsPage: InventoryPage<InventoryItemResponse> }) {
+  const [tab, setTab] = useState<Tab>("stock");
+  const [version, setVersion] = useState(0);
+  const [form, setForm] = useState<{ key: string; id: string; kind: DocumentKind; document?: InventoryDocument } | null>(null);
+  const [loadingDocument, setLoadingDocument] = useState(false);
+  const [error, setError] = useState("");
+  const options = initialItemsPage.items;
+
+  async function openDocument(id: string) {
+    setError("");
+    setLoadingDocument(true);
+    try {
+      const document = await getInventoryDocument(id);
+      setForm({ key: crypto.randomUUID(), id, kind: document.header.kind, document });
+      setTab("documents");
+    } catch (failure) {
+      setError(inventoryError(failure));
+    } finally {
+      setLoadingDocument(false);
+    }
+  }
+
+  function start(kind: DocumentKind) {
+    const id = crypto.randomUUID();
+    setForm({ key: id, id, kind });
+    setError("");
+    setTab("documents");
+  }
+
+  return (
+    <>
+      <section id="inventory-action-form" className="card panel">
+        <div className="panel-header">
+          <div className="admin-inline-form wrap">
+            <button className="admin-btn" onClick={() => start("IMPORT")}>Tạo phiếu nhập</button>
+            <button className="admin-btn" onClick={() => start("STORE_SALE")}>Tạo phiếu xuất bán trực tiếp</button>
+          </div>
+        </div>
+        <nav className="admin-inline-form wrap" aria-label="Quản lý kho">
+          {tabs.map(({ id, title }) => <button key={id} type="button" aria-pressed={tab === id}
+            className={tab === id ? "admin-btn" : "admin-btn secondary"} onClick={() => setTab(id)}>{title}</button>)}
+        </nav>
+        {loadingDocument && <p role="status">Đang tải phiếu…</p>}
+        {error && <p role="alert" className="action-message">{error}</p>}
+      </section>
+      {tab === "stock" && <CurrentStock initial={initialItemsPage} />}
+      {tab === "documents" && <>
+        {form && <InventoryDocumentForm key={form.key} id={form.id} kind={form.kind} initial={form.document}
+          options={options} onSaved={() => setVersion((value) => value + 1)} onClose={() => setForm(null)} />}
+        <DocumentsList key={version} onOpen={openDocument} />
+      </>}
+      {(tab === "ledger" || tab === "batches") && <InventoryReports key={tab} mode={tab} options={options} onOpen={openDocument} />}
+    </>
+  );
+}
+
+function CurrentStock({ initial }: { initial: InventoryPage<InventoryItemResponse> }) {
+  const [page, setPage] = useState(1);
+  const [keyword, setKeyword] = useState("");
+  const [search, setSearch] = useState("");
+  const [version, setVersion] = useState(0);
+  const [adjusting, setAdjusting] = useState(false);
+  const fetchStock = useCallback(() => listInventoryPage(page, 25, keyword || undefined), [page, keyword]);
+  const { data, error } = useInventoryData(fetchStock, page === 1 && !keyword ? initial : null, version);
+  return (
+    <section className="card panel">
+      <div className="panel-header">
+        <h2>Tồn kho hiện tại</h2>
+        <button type="button" className="admin-btn secondary" onClick={() => setAdjusting(!adjusting)}>{adjusting ? "Đóng điều chỉnh" : "Điều chỉnh tồn"}</button>
+      </div>
+      {adjusting && <AdjustStock options={data?.items ?? []} onSaved={() => setVersion((value) => value + 1)} />}
+      <form className="admin-inline-form wrap" onSubmit={(event) => { event.preventDefault(); setPage(1); setKeyword(search.trim()); }}>
+        <input className="admin-input" aria-label="Tìm tồn kho" placeholder="SKU, sản phẩm, size hoặc màu" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <button className="admin-btn secondary">Tìm</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      <div className="table-scroll">
+        <table className="data-table">
+          <thead><tr><th>SKU</th><th>Sản phẩm</th><th>Size / màu</th><th>Tồn thực</th><th>Đang giữ</th><th>Khả dụng</th></tr></thead>
+          <tbody>{data?.items.map((item) => <tr key={item.variantId}>
+            <td>{item.sku}</td><td>{item.productName}</td><td>{item.size ?? "–"} / {item.color ?? "–"}</td>
+            <td>{item.stockQuantity}</td><td>{item.reservedQuantity}</td><td>{item.availableQuantity}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      {data?.items.length === 0 && <p>Không tìm thấy SKU.</p>}
+      {data && <InventoryPager meta={data.meta} onPage={setPage} />}
+    </section>
+  );
+}
+
+function AdjustStock({ options, onSaved }: { options: InventoryItemResponse[]; onSaved: () => void }) {
+  const [variant, setVariant] = useState<InventoryItemResponse | null>(null);
+  const [direction, setDirection] = useState("ADJUSTMENT_UP");
+  const [quantity, setQuantity] = useState(1);
+  const [note, setNote] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const request = useRef<{ key: string; id: string } | null>(null);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!variant || !note.trim() || busy) return;
+    const input = { variantId: variant.variantId, type: direction, quantity, note: note.trim() };
+    const key = JSON.stringify(input);
+    if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
+    setBusy(true);
+    try {
+      const updated = await adjustStock({ ...input, requestId: request.current.id });
+      request.current = null;
+      setVariant(updated);
+      setNote("");
+      setMessage("Đã ghi điều chỉnh vào sổ kho.");
+      onSaved();
+    } catch (failure) {
+      setMessage(inventoryError(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <form className="admin-inline-form wrap" onSubmit={submit}>
+    <VariantCombobox options={options} value={variant?.variantId ?? ""} onChange={setVariant} />
+    <select className="select" aria-label="Loại điều chỉnh" value={direction} onChange={(event) => setDirection(event.target.value)}>
+      <option value="ADJUSTMENT_UP">Tăng tồn</option><option value="ADJUSTMENT_DOWN">Giảm tồn</option>
+    </select>
+    <input className="admin-input" aria-label="Số lượng điều chỉnh" type="number" min={1} max={2147483647} required value={quantity} onChange={(event) => setQuantity(event.target.valueAsNumber || 0)} />
+    <input className="admin-input" aria-label="Lý do điều chỉnh" required maxLength={1000} placeholder="Lý do và mã phiếu gốc (nếu có)" value={note} onChange={(event) => setNote(event.target.value)} />
+    <button className="admin-btn" disabled={busy || !variant}>Ghi điều chỉnh</button>
+    {message && <span role="status">{message}</span>}
+  </form>;
+}
+
+function DocumentsList({ onOpen }: { onOpen: (id: string) => void }) {
+  const [page, setPage] = useState(1);
+  const load = useCallback(() => listInventoryDocuments(page), [page]);
+  const { data, error, loading } = useInventoryData(load);
+  return <section className="card panel">
+    <div className="panel-header"><h2>Phiếu kho</h2></div>
+    {loading && <p role="status">Đang tải phiếu kho…</p>}
+    {error && <p role="alert">{error}</p>}
+    {data?.items.length === 0 && <p>Chưa có phiếu kho.</p>}
+    {!!data?.items.length && <div className="table-scroll"><table className="data-table">
+      <thead><tr><th>Mã phiếu</th><th>Loại phiếu</th><th>Ngày giờ nhập / bán</th><th>Trạng thái</th><th>Phiếu bán hàng</th></tr></thead>
+      <tbody>{data.items.map((header) => <tr key={header.id}>
+        <td><button type="button" className="admin-btn secondary" onClick={() => onOpen(header.id)}>{header.documentCode}</button></td>
+        <td>{header.kind === "IMPORT" ? "Nhập kho" : "Xuất bán trực tiếp"}</td>
+        <td>{stockTime.format(new Date(header.occurredAt))}</td><td>{header.postedAt ? "Đã chốt" : "Nháp"}</td>
+        <td>{header.salesCode ? <Link href={`/inventory/documents/${header.id}/print?kind=sale`}>{header.salesCode}</Link> : "–"}</td>
+      </tr>)}</tbody>
+    </table></div>}
+    {data && <InventoryPager meta={data.meta} onPage={setPage} />}
+  </section>;
 }

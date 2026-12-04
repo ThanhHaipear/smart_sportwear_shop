@@ -2,6 +2,7 @@
 
 import { Fragment, memo, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiRequestError } from "@/modules/api/common";
 import { cancelOrderByStaff, confirmManualRefund, fetchOrderDetail, fetchOrderRefunds, updateOrderStatus } from "@/modules/orders/browser-api";
@@ -172,6 +173,7 @@ const OrderRow = memo(function OrderRow({
               <div><span>Số điện thoại</span><strong>{detail.customerPhone ?? "Chưa có"}</strong></div>
               <div><span>Ghi chú khách</span><strong>{detail.note ?? "Không có"}</strong></div>
               <div><span>Ghi chú nội bộ</span><strong>{detail.internalNote ?? "Không có"}</strong></div>
+              <Link className="admin-btn secondary" href={`/orders/${detail.id}/sales-slip`}>Phiếu bán hàng online</Link>
             </section>
           </div>
         </td>

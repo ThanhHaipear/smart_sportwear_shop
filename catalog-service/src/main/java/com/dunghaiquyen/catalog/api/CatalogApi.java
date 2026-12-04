@@ -4,7 +4,9 @@ import com.dunghaiquyen.catalog.domain.InventoryReservationService;
 import com.dunghaiquyen.catalog.domain.InventoryReservationService.ReservationRequest;
 import com.dunghaiquyen.catalog.domain.InventoryReservationService.ReservationResponse;
 import com.dunghaiquyen.catalog.persistence.CatalogRepository;
+import com.dunghaiquyen.catalog.persistence.InventoryLedger.ReturnLine;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
@@ -63,4 +65,13 @@ public class CatalogApi {
     @DeleteMapping("/inventory/reservations/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void release(@PathVariable UUID id) { reservations.release(id); }
+
+    public record StockReturnRequest(@NotNull UUID orderId, UUID returnId,
+                                     @NotNull List<@NotNull @Valid ReturnLine> lines) {}
+
+    @PostMapping("/inventory/restorations")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void restore(@Valid @RequestBody StockReturnRequest request) {
+        reservations.restore(request.orderId(), request.returnId(), request.lines());
+    }
 }

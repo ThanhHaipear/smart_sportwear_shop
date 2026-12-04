@@ -1,0 +1,157 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { postInventoryDocument, saveInventoryDraft } from "@/modules/inventory/browser-api";
+import type { DocumentKind, InventoryDocument, InventoryDocumentLine, InventoryItemResponse } from "@/modules/inventory/types";
+import { inventoryError, stockTime } from "./inventory-view";
+import { VariantCombobox } from "./VariantCombobox";
+
+const inputTime = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short"
+});
+
+function localDateTime(at: string | Date) {
+  return inputTime.format(new Date(at)).replace(" ", "T");
+}
+
+function toInstant(at: string) {
+  return new Date(`${at}:00+07:00`).toISOString();
+}
+
+type FormLine = { key: string; variantId: string; quantity: number; time: string; selected?: InventoryItemResponse };
+
+function fromDocumentLine(line: InventoryDocumentLine, initial: InventoryDocument): FormLine {
+  return {
+    key: line.id, variantId: line.variantId, quantity: line.quantity,
+    time: line.occurredAt === initial.header.occurredAt ? "" : localDateTime(line.occurredAt),
+    selected: { variantId: line.variantId, sku: line.sku, productName: line.productName, size: line.size, color: line.color,
+      productId: "", thumbnail: null, stockQuantity: 0, reservedQuantity: 0, availableQuantity: 0 }
+  };
+}
+
+export function InventoryDocumentForm({ id, kind, initial, options, onSaved, onClose }: {
+  id: string;
+  kind: DocumentKind;
+  initial?: InventoryDocument;
+  options: InventoryItemResponse[];
+  onSaved: () => void;
+  onClose: () => void;
+}) {
+  const [document, setDocument] = useState(initial);
+  const [time, setTime] = useState(() => localDateTime(initial?.header.occurredAt ?? new Date()));
+  const [note, setNote] = useState(initial?.header.note ?? "");
+  const [lines, setLines] = useState<FormLine[]>(() => initial
+    ? initial.lines.map((line) => fromDocumentLine(line, initial))
+    : [{ key: id, variantId: "", quantity: 1, time: "" }]);
+  const [dirty, setDirty] = useState(!initial);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
+  const inbound = kind === "IMPORT";
+  const posted = document?.header.postedAt;
+
+  function changeLine(key: string, updates: Partial<FormLine>) {
+    setDirty(true);
+    setLines((current) => current.map((line) => line.key === key ? { ...line, ...updates } : line));
+  }
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (lines.some((line) => !line.variantId || !Number.isInteger(line.quantity) || line.quantity < 1)) {
+      setFailed(true);
+      setMessage("Hãy chọn SKU và nhập số lượng dương cho từng dòng.");
+      return;
+    }
+    await run(async () => {
+      const draft = { id, kind, occurredAt: toInstant(time), note: note.trim(),
+        lines: lines.map((line) => ({ variantId: line.variantId, quantity: line.quantity,
+          occurredAt: inbound && line.time ? toInstant(line.time) : undefined })) };
+      let saved = await saveInventoryDraft(draft, document?.header.revision);
+      // A lost response from draft creation may replay the original draft after the form was edited.
+      if (!document && !saved.header.postedAt && (
+        Date.parse(saved.header.occurredAt) !== Date.parse(draft.occurredAt) || (saved.header.note ?? "") !== draft.note
+        || saved.lines.length !== draft.lines.length || saved.lines.some((line, index) => {
+          const input = draft.lines[index];
+          return !input || line.variantId !== input.variantId || line.quantity !== input.quantity ||
+            Date.parse(line.occurredAt) !== Date.parse(input.occurredAt ?? draft.occurredAt);
+        })
+      )) saved = await saveInventoryDraft(draft, saved.header.revision);
+      return saved;
+    }, "Đã lưu phiếu nháp.");
+  }
+
+  async function run(operation: () => Promise<InventoryDocument>, success: string) {
+    setBusy(true);
+    setMessage("");
+    setFailed(false);
+    try {
+      const updated = await operation();
+      setDocument(updated);
+      setLines(updated.lines.map((line) => fromDocumentLine(line, updated)));
+      setTime(localDateTime(updated.header.occurredAt));
+      setNote(updated.header.note ?? "");
+      setDirty(false);
+      setMessage(success);
+      onSaved();
+    } catch (failure) {
+      setMessage(inventoryError(failure));
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="card panel">
+    <div className="panel-header">
+      <h2>{inbound ? "Phiếu nhập kho" : "Phiếu xuất bán trực tiếp"}{document && ` · ${document.header.documentCode}`}</h2>
+      <button type="button" className="admin-btn secondary" onClick={onClose}>Đóng</button>
+    </div>
+    {message && <p className="action-message" role={failed ? "alert" : "status"}>{message}</p>}
+    {posted && document ? <>
+      <p>Đã chốt lúc {stockTime.format(new Date(posted))} · {document.header.postedBy}</p>
+      <p>{inbound ? "Nhận hàng" : "Bán tại quầy"} lúc {stockTime.format(new Date(document.header.occurredAt))}</p>
+      {document.header.note && <p>{document.header.note}</p>}
+      <div className="table-scroll"><table className="data-table">
+        <thead><tr><th>SKU</th><th>Sản phẩm</th><th>Size / màu</th><th>Số lượng</th>{inbound && <th>Thực nhận</th>}</tr></thead>
+        <tbody>{document.lines.map((line) => <tr key={line.id}><td>{line.sku}</td><td>{line.productName}</td>
+          <td>{line.size ?? "–"} / {line.color ?? "–"}</td><td>{line.quantity}</td>
+          {inbound && <td>{stockTime.format(new Date(line.occurredAt))}</td>}
+        </tr>)}</tbody>
+      </table></div>
+      <div className="admin-inline-form wrap">
+        <Link className="admin-btn secondary" href={`/inventory/documents/${id}/print`}>Xem / in phiếu kho</Link>
+        {document.header.salesCode && <Link className="admin-btn" href={`/inventory/documents/${id}/print?kind=sale`}>Xem / in phiếu bán hàng</Link>}
+      </div>
+    </> : <form onSubmit={save}>
+      <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
+        <div className="admin-inline-form wrap">
+          <label>{inbound ? "Ngày giờ nhập (VN)" : "Ngày giờ bán (VN)"} <input className="admin-input" type="datetime-local" required value={time} onChange={(event) => { setTime(event.target.value); setDirty(true); }} /></label>
+          <label>Ghi chú <input className="admin-input" maxLength={1000} value={note} onChange={(event) => { setNote(event.target.value); setDirty(true); }} /></label>
+        </div>
+        {lines.map((line, index) => <div className="admin-inline-form wrap" key={line.key}>
+          <span>Dòng {index + 1}</span>
+          <VariantCombobox options={line.selected ? [line.selected, ...options] : options} value={line.variantId}
+            onChange={(item) => changeLine(line.key, { variantId: item.variantId, selected: item })} />
+          <label>Số lượng <input className="admin-input" type="number" min={1} max={2147483647} required value={line.quantity}
+            onChange={(event) => changeLine(line.key, { quantity: event.target.valueAsNumber || 0 })} /></label>
+          {inbound && <label>Giờ nhận riêng (nếu có) <input className="admin-input" type="datetime-local" value={line.time}
+            onChange={(event) => changeLine(line.key, { time: event.target.value })} /></label>}
+          <button type="button" className="admin-btn secondary" disabled={lines.length <= 1} onClick={() => {
+            setLines((current) => current.filter((item) => item.key !== line.key)); setDirty(true);
+          }}>Bỏ dòng</button>
+        </div>)}
+        <div className="admin-inline-form wrap">
+          <button type="button" className="admin-btn secondary" disabled={lines.length >= 100} onClick={() => {
+            setLines((current) => [...current, { key: crypto.randomUUID(), variantId: "", quantity: 1, time: "" }]); setDirty(true);
+          }}>Thêm SKU</button>
+          <button className="admin-btn secondary" disabled={!dirty}>Lưu nháp</button>
+          <button type="button" className="admin-btn" disabled={!document || dirty} onClick={() => {
+            if (document && !busy) void run(() => postInventoryDocument(id, document.header.revision), "Đã chốt phiếu và cập nhật tồn kho.");
+          }}>Chốt phiếu</button>
+        </div>
+      </fieldset>
+    </form>}
+  </section>;
+}

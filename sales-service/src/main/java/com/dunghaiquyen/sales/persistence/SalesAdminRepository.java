@@ -34,7 +34,9 @@ public class SalesAdminRepository {
         return result;
     }
     @Transactional public Map<String,Object> status(UUID id,String status,String reason,UUID actor){
+        if ("CANCELLED".equals(status)) throw new IllegalArgumentException("Use the order cancellation action");
         String before=jdbc.sql("select order_status from orders where id=:id for update").param("id",id).query(String.class).single();
+        if ("CANCELLED".equals(before)) throw new IllegalArgumentException("Cancelled orders cannot change status");
         jdbc.sql("update orders set order_status=:status,updated_at=current_timestamp where id=:id").param("status",status).param("id",id).update();
         jdbc.sql("insert into order_status_history(order_id,from_status,to_status,reason,actor_ref) values(:id,:before,:after,:reason,:actor)")
                 .param("id",id).param("before",before).param("after",status).param("reason",reason).param("actor",actor).update();return order(id);}

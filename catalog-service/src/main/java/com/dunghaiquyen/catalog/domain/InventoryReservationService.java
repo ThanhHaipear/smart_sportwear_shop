@@ -2,6 +2,7 @@ package com.dunghaiquyen.catalog.domain;
 
 import com.dunghaiquyen.catalog.api.ConflictException;
 import com.dunghaiquyen.catalog.persistence.CatalogRepository;
+import com.dunghaiquyen.catalog.persistence.InventoryLedger;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -23,8 +24,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class InventoryReservationService {
     private final JdbcClient jdbc;
     private final CatalogRepository catalog;
+    private final InventoryLedger ledger;
 
-    public InventoryReservationService(JdbcClient jdbc, CatalogRepository catalog) { this.jdbc = jdbc; this.catalog = catalog; }
+    public InventoryReservationService(JdbcClient jdbc, CatalogRepository catalog, InventoryLedger ledger) {
+        this.jdbc = jdbc;
+        this.catalog = catalog;
+        this.ledger = ledger;
+    }
 
     public record ReservationLine(@NotNull UUID variantId, @Positive int quantity) {}
     public record ReservationRequest(@NotNull UUID orderId, @NotBlank String idempotencyKey,
@@ -78,11 +84,26 @@ public class InventoryReservationService {
         String status = row.get("status").toString();
         if (target.equals(status)) return response(row, items);
         if (!"ACTIVE".equals(status)) throw new ConflictException("Reservation is already " + status);
-        catalog.lockVariants(items.stream().map(ReservationLine::variantId).sorted().toList());
-        items.forEach(item -> { if (confirm) catalog.confirm(item.variantId(), item.quantity()); else catalog.release(item.variantId(), item.quantity()); });
+        var locked = catalog.lockVariants(items.stream().map(ReservationLine::variantId).toList()).stream()
+                .collect(Collectors.toMap(CatalogRepository.LockedVariant::id, Function.identity()));
+        UUID orderId = (UUID) row.get("order_ref");
+        for (ReservationLine item : items) {
+            if (confirm) {
+                var variant = locked.get(item.variantId());
+                ledger.record(new InventoryLedger.Balance(variant.id(), variant.stock(), variant.reserved()),
+                        new InventoryLedger.Movement("online:" + id + ":" + variant.id(), "ONLINE_SALE",
+                                -item.quantity(), -item.quantity(), Instant.now(), null, orderId, null, null, null));
+            } else {
+                catalog.release(item.variantId(), item.quantity());
+            }
+        }
         jdbc.sql("update inventory_reservations set status=:status,updated_at=current_timestamp where id=:id")
                 .param("status", target).param("id", id).update();
-        return new ReservationResponse(id, (UUID) row.get("order_ref"), target, toInstant(row.get("expires_at")), items);
+        return new ReservationResponse(id, orderId, target, toInstant(row.get("expires_at")), items);
+    }
+
+    public void restore(UUID orderId, UUID returnId, List<InventoryLedger.ReturnLine> lines) {
+        ledger.restoreOrder(orderId, returnId, lines);
     }
 
     private ReservationResponse findByKey(String key) {

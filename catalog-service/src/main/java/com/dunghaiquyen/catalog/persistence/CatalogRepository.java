@@ -170,10 +170,6 @@ public class CatalogRepository {
         jdbc.sql("update product_variants set reserved_quantity=reserved_quantity+:q,version=version+1,updated_at=current_timestamp where id=:id")
                 .param("q", quantity).param("id", variantId).update();
     }
-    public void confirm(UUID variantId, int quantity) {
-        jdbc.sql("update product_variants set stock_quantity=stock_quantity-:q,reserved_quantity=reserved_quantity-:q,version=version+1,updated_at=current_timestamp where id=:id")
-                .param("q", quantity).param("id", variantId).update();
-    }
     public void release(UUID variantId, int quantity) {
         jdbc.sql("update product_variants set reserved_quantity=reserved_quantity-:q,version=version+1,updated_at=current_timestamp where id=:id")
                 .param("q", quantity).param("id", variantId).update();
