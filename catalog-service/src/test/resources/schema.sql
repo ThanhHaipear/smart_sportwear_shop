@@ -7,7 +7,8 @@ alter table product_variants add column compare_at_price numeric(14,2);
 create view effective_variant_prices as
 select v.*,p.status product_status,p.name product_name,v.price effective_price,
        v.compare_at_price effective_compare_price,cast(null as uuid) promotion_id,
-       cast(null as varchar(200)) promotion_name,cast(null as timestamp with time zone) promotion_ends_at
+       cast(null as varchar(200)) promotion_name,cast(null as timestamp with time zone) promotion_ends_at,
+       cast(null as uuid array) promotion_ids
 from product_variants v join products p on p.id=v.product_id;
 create table product_images(id uuid primary key,product_id uuid not null,secure_url varchar(1000),
     alt_text varchar(255),sort_order integer,is_primary boolean,public_id varchar(500),asset_version varchar(50),

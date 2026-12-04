@@ -140,6 +140,7 @@ components:
         startsAt: {type: string, format: date-time}
         endsAt: {type: string, format: date-time}
         flashSale: {type: boolean}
+        stackable: {type: boolean, default: false, description: Join other opted-in percentage and amount rules}
         includeChildren: {type: boolean}
         version: {type: integer, format: int64, description: Required when editing an existing discount}
     SaleSnapshot:
@@ -156,6 +157,7 @@ components:
         basePrice: {type: number}
         compareAtPrice: {type: number, nullable: true, description: Base SKU price when a scheduled discount applies}
         promotionId: {type: string, format: uuid, nullable: true}
+        promotionIds: {type: array, items: {type: string, format: uuid}}
         promotionName: {type: string, nullable: true}
         promotionEndsAt: {type: string, format: date-time, nullable: true}
         availableQuantity: {type: integer}

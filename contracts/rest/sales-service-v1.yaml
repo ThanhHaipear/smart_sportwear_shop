@@ -92,6 +92,7 @@ components:
               discountAmount: {type: number}
               lineTotal: {type: number}
               promotionName: {type: string, nullable: true}
+              promotionIds: {type: array, items: {type: string, format: uuid}}
               valid: {type: boolean}
         subtotal: {type: number}
         discountAmount: {type: number}

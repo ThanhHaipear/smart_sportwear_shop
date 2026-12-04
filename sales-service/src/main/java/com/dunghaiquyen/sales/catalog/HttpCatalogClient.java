@@ -21,14 +21,17 @@ public class HttpCatalogClient implements CatalogClient {
     }
     private VariantSnapshot fromSnapshot(UUID id,Map<String,Object> d) {
         BigDecimal price = new BigDecimal(String.valueOf(d.get("unitPrice")));
+        UUID promotionId=d.get("promotionId")==null?null:uuid(d,"promotionId");
+        List<UUID> promotionIds=d.get("promotionIds") instanceof List<?> ids
+                ? ids.stream().map(Object::toString).map(UUID::fromString).toList()
+                : promotionId==null?List.of():List.of(promotionId);
         return new VariantSnapshot(id,uuid(d,"productId"),str(d,"sku"),str(d,"productName"),
                 str(d,"size"),str(d,"color"),price,
                 "ACTIVE".equalsIgnoreCase(str(d,"productStatus")) && "ACTIVE".equalsIgnoreCase(str(d,"variantStatus")),
                 Integer.parseInt(String.valueOf(d.getOrDefault("availableQuantity",0))),
                 d.get("thumbnail") instanceof String thumbnail && !thumbnail.isBlank() ? thumbnail : null,
                 d.get("basePrice")==null?price:new BigDecimal(String.valueOf(d.get("basePrice"))),
-                d.get("promotionId")==null?null:uuid(d,"promotionId"),
-                d.get("promotionName")==null?null:str(d,"promotionName"));
+                promotionId,d.get("promotionName")==null?null:str(d,"promotionName"),promotionIds);
     }
     @Override public Map<UUID,VariantSnapshot> snapshots(List<UUID> ids) {
         if (ids.isEmpty()) return Map.of();

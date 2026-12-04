@@ -20,10 +20,10 @@ public class DiscountRepository {
     public enum Kind { PERCENT, AMOUNT, FIXED_PRICE }
     public record Draft(String name, Scope scope, Kind type, BigDecimal value, List<UUID> targetIds,
                         boolean includeChildren, boolean flashSale, OffsetDateTime startsAt,
-                        OffsetDateTime endsAt, Long version) {}
+                        OffsetDateTime endsAt, Long version, boolean stackable) {}
 
     private static final String DETAILS = """
-            select p.id,p.name,p.slug,p.type,p.scope,p.version,p.flash_sale "flashSale",
+            select p.id,p.name,p.slug,p.type,p.scope,p.version,p.flash_sale "flashSale",p.stackable,
                    p.starts_at "startsAt",p.ends_at "endsAt",
                    case p.type when 'PERCENT' then discount_percent when 'AMOUNT' then discount_amount else fixed_price end value,
                    case when p.status in ('DRAFT','DELETED') then p.status
@@ -75,8 +75,8 @@ public class DiscountRepository {
         if (id == null) {
             jdbc.sql("""
                     insert into promotions(id,name,slug,type,scope,discount_percent,discount_amount,fixed_price,
-                                           starts_at,ends_at,flash_sale,scheduled_pricing,created_by,updated_by)
-                    values(:id,:name,:slug,:type,:scope,:percent,:amount,:fixed,:start,:end,:flash,true,:actor,:actor)
+                                           starts_at,ends_at,flash_sale,stackable,scheduled_pricing,created_by,updated_by)
+                    values(:id,:name,:slug,:type,:scope,:percent,:amount,:fixed,:start,:end,:flash,:stackable,true,:actor,:actor)
                     """).param("slug","discount-"+promotionId)
                     .params(values(promotionId,actor,draft)).update();
         } else {
@@ -90,7 +90,7 @@ public class DiscountRepository {
             jdbc.sql("""
                     update promotions set name=:name,type=:type,scope=:scope,discount_percent=:percent,
                       discount_amount=:amount,fixed_price=:fixed,starts_at=:start,ends_at=:end,
-                      flash_sale=:flash,version=version+1,updated_by=:actor,updated_at=statement_timestamp()
+                      flash_sale=:flash,stackable=:stackable,version=version+1,updated_by=:actor,updated_at=statement_timestamp()
                     where id=:id
                     """).params(values(promotionId,actor,draft)).update();
             jdbc.sql("delete from promotion_products where promotion_id=:id").param("id",id).update();
@@ -125,6 +125,7 @@ public class DiscountRepository {
         values.put("start",draft.startsAt());
         values.put("end",draft.endsAt());
         values.put("flash",draft.flashSale());
+        values.put("stackable",draft.stackable());
         return values;
     }
 
@@ -144,7 +145,8 @@ public class DiscountRepository {
             Integer invalid = (Integer) preview(id,new Draft((String)stored.get("name"),
                     Scope.valueOf((String)stored.get("scope")), Kind.valueOf((String)stored.get("type")),
                     (BigDecimal)stored.get("value"),targets,(boolean)stored.get("includeChildren"),
-                    (boolean)stored.get("flashSale"),schedule.get(0),schedule.get(1),version)).get("invalidCount");
+                    (boolean)stored.get("flashSale"),schedule.get(0),schedule.get(1),version,
+                    (boolean)stored.get("stackable"))).get("invalidCount");
             if (invalid > 0) throw new ConflictException("Some SKUs would cost less than 1 VND");
         }
         updateStatus(id,actor,enable?"ACTIVE":"PAUSED",enable?"ENABLE":"PAUSE");
@@ -184,15 +186,27 @@ public class DiscountRepository {
 
     public Map<String,Object> preview(UUID id, Draft draft) {
         validate(draft);
+        UUID candidateId=id==null?new UUID(0,0):id;
+        OffsetDateTime now=OffsetDateTime.now(java.time.ZoneOffset.UTC);
+        OffsetDateTime previewAt=now.isBefore(draft.startsAt()) || !now.isBefore(draft.endsAt())?draft.startsAt():now;
         String target = draft.scope()==Scope.PRODUCT ? "p.id in (:targets)" :
                 "exists(select 1 from categories c where c.id in (:targets) and category_matches(p.category_id,c.id,:children))";
         var query = jdbc.sql("""
                 select p.id "productId",p.name "productName",v.sku,v.price "basePrice",
-                       promotion_price(v.price,:type,:value) "proposedPrice"
+                       promotion_price(v.price,:type,:value) "proposedPrice",
+                       coalesce(result.price,v.price) "effectivePrice",
+                       coalesce(cardinality(result.ids),0) "appliedCount",
+                       coalesce(:id=any(result.ids),false) "draftApplied"
                   from products p join product_variants v on v.product_id=p.id
+                  left join lateral resolve_scheduled_price(v.price,array_append(array(
+                    select r from scheduled_price_rules(p.id,p.category_id,:previewAt) r where r.id<>:id
+                  ),row(:id,:name,:type,:scope,:value,:start,:end,:stackable)::scheduled_price_rule)) result on true
                  where p.status='ACTIVE' and v.status='ACTIVE' and
                 """ + target + " order by p.name,v.sku")
-                .param("targets",draft.targetIds()).param("type",draft.type().name()).param("value",draft.value());
+                .param("targets",draft.targetIds()).param("type",draft.type().name()).param("value",draft.value())
+                .param("id",candidateId).param("name",draft.name()).param("scope",draft.scope().name())
+                .param("start",draft.startsAt()).param("end",draft.endsAt()).param("stackable",draft.stackable())
+                .param("previewAt",previewAt);
         if (draft.scope()==Scope.CATEGORY) query.param("children",draft.includeChildren());
         var rows = query.query().listOfRows();
         var affected = rows.stream().filter(row->{
@@ -201,7 +215,7 @@ public class DiscountRepository {
         }).toList();
         int invalid = (int)rows.stream().filter(row->((BigDecimal)row.get("proposedPrice")).compareTo(BigDecimal.ONE)<0).count();
         var conflicts = jdbc.sql("""
-                select distinct r.id,r.name from promotions r
+                select distinct r.id,r.name,(r.stackable and :stackable) "canStack" from promotions r
                  where r.scheduled_pricing and r.status='ACTIVE'
                    and r.id<>:excluded and r.starts_at<:end and r.ends_at>:start
                    and exists(select 1 from products p where p.status='ACTIVE' and
@@ -210,12 +224,12 @@ public class DiscountRepository {
                         or exists(select 1 from promotion_categories t where t.promotion_id=r.id
                                   and category_matches(p.category_id,t.category_id,t.include_children))))
                  order by r.name,r.id
-                """).param("targets",draft.targetIds()).param("excluded",id==null?new UUID(0,0):id)
+                """).param("targets",draft.targetIds()).param("excluded",candidateId).param("stackable",draft.stackable())
                 .param("start",draft.startsAt()).param("end",draft.endsAt());
         if (draft.scope()==Scope.CATEGORY) conflicts.param("children",draft.includeChildren());
         return Map.of("productCount",affected.stream().map(row->row.get("productId")).distinct().count(),
                 "variantCount",affected.size(),"invalidCount",invalid,"rows",rows.stream().limit(100).toList(),
-                "conflicts",conflicts.query().listOfRows());
+                "conflicts",conflicts.query().listOfRows(),"previewAt",previewAt);
     }
 
     private void validate(Draft draft) {
@@ -227,6 +241,9 @@ public class DiscountRepository {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid discount details, schedule or targets");
         }
         BigDecimal value = draft.value().stripTrailingZeros();
+        if (draft.stackable() && draft.type()==Kind.FIXED_PRICE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Fixed price discounts cannot stack");
+        }
         if (value.signum()<=0 || (draft.type()==Kind.PERCENT
                 ? value.scale()>2 || value.compareTo(BigDecimal.valueOf(100))>=0
                 : value.scale()>0 || value.compareTo(new BigDecimal("999999999999"))>0)) {

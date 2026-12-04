@@ -43,7 +43,8 @@ public class SalesQueryRepository {
     public List<Map<String, Object>> orderItems(UUID orderId) {
         return jdbc.sql("""
                 select id,product_ref,variant_ref,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,
-                       unit_price_snapshot,quantity,line_total,discount_allocated,net_line_amount,promotion_name_snapshot
+                       unit_price_snapshot,quantity,line_total,discount_allocated,net_line_amount,promotion_name_snapshot,
+                       promotion_refs
                   from order_items where order_id=:id order by id
                 """).param("id", orderId).query((rs, row) -> map(
                 "id", uuid(rs,"id"), "productId", uuid(rs,"product_ref"), "variantId", uuid(rs,"variant_ref"),
@@ -51,7 +52,17 @@ public class SalesQueryRepository {
                 "size", rs.getString("size_snapshot"), "color", rs.getString("color_snapshot"), "thumbnail", null,
                 "unitPrice", rs.getBigDecimal("unit_price_snapshot"), "quantity", rs.getInt("quantity"),
                 "lineTotal", rs.getBigDecimal("line_total"), "discountAmount", rs.getBigDecimal("discount_allocated"),
-                "netLineAmount",rs.getBigDecimal("net_line_amount"),"promotionName",rs.getString("promotion_name_snapshot"))).list();
+                "netLineAmount",rs.getBigDecimal("net_line_amount"),"promotionName",rs.getString("promotion_name_snapshot"),
+                "promotionIds",promotionIds(rs))).list();
+    }
+
+    private List<UUID> promotionIds(ResultSet rs) throws SQLException {
+        var array=rs.getArray("promotion_refs");
+        try {
+            return List.of((UUID[])array.getArray());
+        } finally {
+            array.free();
+        }
     }
 
     public List<Map<String, Object>> payments(UUID userId, UUID orderId, boolean staff) {

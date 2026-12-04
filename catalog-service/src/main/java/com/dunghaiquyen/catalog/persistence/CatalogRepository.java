@@ -24,7 +24,7 @@ public class CatalogRepository {
                                    String color, BigDecimal unitPrice, BigDecimal basePrice, String productStatus,
                                    String variantStatus, int availableQuantity, long version, String thumbnail,
                                    UUID promotionId, String promotionName, java.time.Instant promotionEndsAt,
-                                   BigDecimal compareAtPrice) {}
+                                   BigDecimal compareAtPrice, List<UUID> promotionIds) {}
 
     public List<PromotionSnapshot> promotionSnapshots(Collection<UUID> ids) {
         if (ids.isEmpty()) return List.of();
@@ -37,12 +37,19 @@ public class CatalogRepository {
             var endsAt = rs.getObject("promotion_ends_at",java.time.OffsetDateTime.class);
             var promotionId = rs.getObject("promotion_id",UUID.class);
             var basePrice = rs.getBigDecimal("price");
+            var applied = rs.getArray("promotion_ids");
+            List<UUID> promotionIds;
+            try {
+                promotionIds = applied==null?List.of():List.of((UUID[])applied.getArray());
+            } finally {
+                if (applied!=null) applied.free();
+            }
             return new PromotionSnapshot(rs.getObject("id",UUID.class),rs.getObject("product_id",UUID.class),
                     rs.getString("product_name"),rs.getString("sku"),rs.getString("size_label"),rs.getString("color_label"),
                     rs.getBigDecimal("effective_price"),basePrice,rs.getString("product_status"),
                     rs.getString("status"),rs.getInt("stock_quantity")-rs.getInt("reserved_quantity"),
                     rs.getLong("version"),rs.getString("thumbnail"),promotionId,
-                    rs.getString("promotion_name"),endsAt==null?null:endsAt.toInstant(),promotionId==null?null:basePrice);
+                    rs.getString("promotion_name"),endsAt==null?null:endsAt.toInstant(),promotionId==null?null:basePrice,promotionIds);
         }).list();
     }
 

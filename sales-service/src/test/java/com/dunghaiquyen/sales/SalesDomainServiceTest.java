@@ -20,9 +20,10 @@ class SalesDomainServiceTest {
  @Test void changedScheduleRequiresConfirmationAndPersistsDiscountSnapshot() {
   var request=request();
   var promotion=UUID.randomUUID();
+  var additionalPromotion=UUID.randomUUID();
   when(catalog.snapshots(List.of(variant))).thenReturn(Map.of(variant,new VariantSnapshot(
           variant,UUID.randomUUID(),"SKU","Jersey","M","Blue",new BigDecimal("75000"),true,5,null,
-          new BigDecimal("100000"),promotion,"Weekend")));
+          new BigDecimal("100000"),promotion,"Weekend + Extra",List.of(promotion,additionalPromotion))));
   CheckoutPriceChanged changed=catchThrowableOfType(CheckoutPriceChanged.class,()->service.createOrder(request,"old-price"));
   assertThat(changed.preview().get("totalAmount")).isEqualTo(new BigDecimal("75000"));
   verify(catalog,never()).reserve(any(),any());
@@ -31,6 +32,7 @@ class SalesDomainServiceTest {
   verify(repo).createOrder(aggregate.capture());
   assertThat(aggregate.getValue().discount()).isEqualByComparingTo("25000");
   assertThat(aggregate.getValue().items().getFirst().promotionId()).isEqualTo(promotion);
+  assertThat(aggregate.getValue().items().getFirst().promotionIds()).containsExactly(promotion,additionalPromotion);
  }
  @Test void failedOrderReleasesReservation(){doThrow(new RuntimeException("db")).when(repo).createOrder(any());assertThatThrownBy(()->service.createOrder(request())).isInstanceOf(RuntimeException.class);verify(catalog).release(any());}
  @Test void failedReservationConfirmationCancelsCommittedOrder(){doThrow(new RuntimeException("catalog")).when(catalog).confirm(any());assertThatThrownBy(()->service.createOrder(request())).isInstanceOf(RuntimeException.class);verify(repo).cancelOrderAfterReservationFailure(any(),any(),eq("CATALOG_RESERVATION_CONFIRM_FAILED"));verify(catalog).release(any());}

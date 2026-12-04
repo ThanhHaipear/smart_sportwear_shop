@@ -32,6 +32,7 @@ public class CheckoutApplicationService {
             item.put("unitPrice",snapshot.price());item.put("lineTotal",line.total());item.put("valid",line.available());
             item.put("baseUnitPrice",snapshot.basePrice());item.put("discountAmount",line.discount());
             item.put("promotionName",snapshot.promotionName());
+            item.put("promotionIds",snapshot.promotionIds());
             item.put("errorMessage",line.available()?null:"Sản phẩm không còn đủ tồn kho");items.add(item);
         }
         Map<String,Object> response=new LinkedHashMap<>();response.put("items",items);response.put("subtotal",quote.subtotal());

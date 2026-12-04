@@ -11,7 +11,6 @@ import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -23,7 +22,7 @@ record CheckoutQuote(List<Line> lines, BigDecimal shipping) {
         OrderLine toOrderLine() {
             return new OrderLine(UUID.randomUUID(),variant.productId(),variant.variantId(),variant.sku(),
                     variant.productName(),variant.size(),variant.color(),variant.basePrice(),request.quantity(),
-                    variant.price(),variant.promotionId(),variant.promotionName());
+                    variant.price(),variant.promotionId(),variant.promotionName(),variant.promotionIds());
         }
     }
 
@@ -50,7 +49,8 @@ record CheckoutQuote(List<Line> lines, BigDecimal shipping) {
     String version() {
         String payload = lines.stream().map(line->String.join(":",line.request().variantId().toString(),
                 Integer.toString(line.request().quantity()),money(line.variant().basePrice()),
-                money(line.variant().price()),Objects.toString(line.variant().promotionId(),"")))
+                money(line.variant().price()),line.variant().promotionIds().stream()
+                        .map(UUID::toString).collect(Collectors.joining(","))))
                 .sorted(Comparator.naturalOrder()).collect(Collectors.joining("|"))+"#"+money(shipping);
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(payload.getBytes(StandardCharsets.UTF_8)));

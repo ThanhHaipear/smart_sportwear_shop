@@ -11,15 +11,17 @@ type Status = "DRAFT" | "SCHEDULED" | "RUNNING" | "ENDED" | "PAUSED" | "DELETED"
 type Schedule = "NOW" | "DAY" | "RANGE";
 type Discount = {
   id: string; name: string; scope: Scope; type: Kind; value: number; startsAt: string; endsAt: string;
-  status: Status; version: number; flashSale: boolean; includeChildren: boolean; targetIds: string[];
+  status: Status; version: number; flashSale: boolean; stackable: boolean; includeChildren: boolean; targetIds: string[];
 };
 type Form = {
   name: string; scope: Scope; type: Kind; value: string; targetIds: string[];
-  includeChildren: boolean; flashSale: boolean; schedule: Schedule; day: string; start: string; end: string;
+  includeChildren: boolean; flashSale: boolean; stackable: boolean; schedule: Schedule; day: string; start: string; end: string;
 };
 type Preview = {
-  productCount: number; variantCount: number; invalidCount: number; conflicts: Target[];
-  rows: { productId: string; productName: string; sku: string; basePrice: number; proposedPrice: number }[];
+  productCount: number; variantCount: number; invalidCount: number; previewAt: string;
+  conflicts: (Target & { canStack: boolean })[];
+  rows: { productId: string; productName: string; sku: string; basePrice: number; proposedPrice: number;
+    effectivePrice: number; draftApplied: boolean; appliedCount: number }[];
 };
 type HistoryEntry = { version: number; occurredAt: string; action: string };
 
@@ -36,7 +38,7 @@ const timestamp = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh
 const localDateTime = (date: Date) => new Date(date.getTime() + 7 * 3_600_000).toISOString().slice(0, 16);
 const emptyForm = (): Form => ({
   name: "", scope: "CATEGORY", type: "PERCENT", value: "", targetIds: [], includeChildren: false,
-  flashSale: false, schedule: "RANGE", day: localDateTime(new Date()).slice(0, 10),
+  flashSale: false, stackable: false, schedule: "RANGE", day: localDateTime(new Date()).slice(0, 10),
   start: localDateTime(new Date()), end: localDateTime(new Date(Date.now() + 86_400_000)),
 });
 const isActive = (status?: Status) => status === "RUNNING" || status === "SCHEDULED";
@@ -116,7 +118,7 @@ export function AdminDiscounts({ categories, products }: { categories: Target[];
     const newSchedule = emptyForm();
     setForm(discount ? {
       name: discount.name, scope: discount.scope, type: discount.type, value: String(discount.value),
-      targetIds: discount.targetIds, includeChildren: discount.includeChildren, flashSale: discount.flashSale,
+      targetIds: discount.targetIds, includeChildren: discount.includeChildren, flashSale: discount.flashSale, stackable: discount.stackable,
       schedule: copy ? "NOW" : "RANGE",
       day: copy ? newSchedule.day : localDateTime(new Date(discount.startsAt)).slice(0, 10),
       start: copy ? newSchedule.start : localDateTime(new Date(discount.startsAt)),
@@ -155,7 +157,7 @@ export function AdminDiscounts({ categories, products }: { categories: Target[];
     }
     return {
       name: form.name, scope: form.scope, type: form.type, value: Number(form.value), targetIds: form.targetIds,
-      includeChildren: form.includeChildren, flashSale: form.flashSale, startsAt: startsAt.toISOString(),
+      includeChildren: form.includeChildren, flashSale: form.flashSale, stackable: form.stackable, startsAt: startsAt.toISOString(),
       endsAt: endsAt.toISOString(), version: selected?.version,
     };
   };
@@ -196,7 +198,8 @@ export function AdminDiscounts({ categories, products }: { categories: Target[];
             <thead><tr><th>Tên</th><th>Phạm vi</th><th>Mức giảm</th><th>Giờ chạy (UTC+7)</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
             <tbody>{visibleDiscounts.map((item) => (
               <tr key={item.id}><td>{item.name}</td><td>{item.scope === "CATEGORY" ? "Danh mục" : "Sản phẩm"}</td>
-                <td>{item.type === "PERCENT" ? `Giảm ${item.value}%` : `${item.type === "AMOUNT" ? "Giảm" : "Giá"} ${money.format(item.value)}`}</td>
+                <td>{item.type === "PERCENT" ? `Giảm ${item.value}%` : `${item.type === "AMOUNT" ? "Giảm" : "Giá"} ${money.format(item.value)}`}
+                  {item.stackable && <div className="table-subtle">Cho phép cộng dồn</div>}</td>
                 <td>{timestamp.format(new Date(item.startsAt))} – {timestamp.format(new Date(item.endsAt))}</td>
                 <td>{labels[item.status]}</td>
                 <td><button type="button" className="admin-btn secondary" disabled={busy}
@@ -249,7 +252,10 @@ export function AdminDiscounts({ categories, products }: { categories: Target[];
               </label>)}
             </div>
             <span>Đã chọn {form.targetIds.length} mục</span>
-            <label>Cách giảm <select className="admin-input" value={form.type} onChange={(e) => update({ type: e.target.value as Kind })}>
+            <label>Cách giảm <select className="admin-input" value={form.type} onChange={(e) => {
+              const type = e.target.value as Kind;
+              update({ type, stackable: type === "FIXED_PRICE" ? false : form.stackable });
+            }}>
               <option value="PERCENT">Giảm theo phần trăm</option><option value="AMOUNT">Trừ tiền trên mỗi sản phẩm</option>
               <option value="FIXED_PRICE">Đặt giá bán cố định</option>
             </select></label>
@@ -257,6 +263,11 @@ export function AdminDiscounts({ categories, products }: { categories: Target[];
               min={form.type === "PERCENT" ? 0.01 : 1} max={form.type === "PERCENT" ? 99.99 : 999999999999}
               step={form.type === "PERCENT" ? 0.01 : 1}
               value={form.value} onChange={(e) => update({ value: e.target.value })} /></label>
+            <div>
+              <label><input type="checkbox" checked={form.stackable} disabled={form.type === "FIXED_PRICE"}
+                onChange={(e) => update({ stackable: e.target.checked })} /> Cho phép cộng dồn</label>
+              <p className="table-subtle">Bật ở mỗi chương trình muốn kết hợp. Hệ thống giảm theo phần trăm trước, rồi trừ tiền. Giá bán cố định áp dụng riêng.</p>
+            </div>
             <label>Lịch theo giờ Việt Nam (UTC+7) <select className="admin-input" value={form.schedule} onChange={(e) => update({ schedule: e.target.value as Schedule })}>
               <option value="RANGE">Khoảng ngày giờ</option><option value="DAY">Cả ngày</option><option value="NOW">Bắt đầu ngay</option>
             </select></label>
@@ -334,12 +345,16 @@ export function AdminDiscounts({ categories, products }: { categories: Target[];
       {editing && preview && <section ref={previewRef} className="card panel" aria-live="polite" style={{ scrollMarginTop: "5rem" }}>
         <h2>Xem trước</h2>
         <p>{preview.productCount} sản phẩm · {preview.variantCount} SKU giảm giá · {preview.invalidCount} SKU có giá dưới 1 ₫</p>
-        {preview.conflicts.length > 0 && <p>Chương trình trùng lịch và phạm vi gồm {preview.conflicts.map((item) => item.name).join(", ")}.</p>}
+        <p>Giá hiệu lực dự kiến lúc {timestamp.format(new Date(preview.previewAt))} (UTC+7).</p>
+        {preview.conflicts.length > 0 && <p>Trùng lịch và phạm vi với {preview.conflicts.map((item) =>
+          item.canStack ? `${item.name} (có thể cộng dồn)` : item.name).join(", ")}.</p>}
         <div style={{ overflowX: "auto" }}><table className="data-table">
-          <thead><tr><th>Sản phẩm</th><th>SKU</th><th>Giá trước</th><th>Giá dự kiến</th></tr></thead>
+          <thead><tr><th>Sản phẩm</th><th>SKU</th><th>Giá trước</th><th>Giá nếu áp dụng riêng</th><th>Giá hiệu lực dự kiến</th></tr></thead>
           <tbody>{preview.rows.map((row) => <tr key={`${row.productId}-${row.sku}`}>
             <td>{row.productName}</td><td>{row.sku}</td><td>{money.format(row.basePrice)}</td>
             <td>{row.proposedPrice < 1 ? "Mức giảm không hợp lệ" : row.proposedPrice >= row.basePrice ? "Giữ giá hiện tại" : money.format(row.proposedPrice)}</td>
+            <td>{money.format(row.effectivePrice)}{row.appliedCount > 1 && ` · Cộng dồn ${row.appliedCount} chương trình`}
+              {!row.draftApplied && row.appliedCount > 0 && " · Ưu đãi hiện có tốt hơn hoặc bằng"}</td>
           </tr>)}</tbody>
         </table></div>
       </section>}

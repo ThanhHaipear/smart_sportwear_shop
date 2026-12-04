@@ -61,7 +61,7 @@ public class PublicCatalogRepository {
                   from promotions r
                  where r.scheduled_pricing and r.status='ACTIVE'
                    and r.starts_at<=statement_timestamp() and r.ends_at>statement_timestamp()
-                   and exists(select 1 from effective_variant_prices v where v.promotion_id=r.id and v.stock_quantity>v.reserved_quantity)
+                   and exists(select 1 from effective_variant_prices v where r.id=any(v.promotion_ids) and v.stock_quantity>v.reserved_quantity)
                  order by r.flash_sale desc,r.ends_at,r.id
                 """).query().listOfRows();
     }
@@ -81,7 +81,7 @@ public class PublicCatalogRepository {
     }
 
     private static final String MATCHING_VARIANT = """
-                 (cast(:promotion as uuid) is null or (v.promotion_id=cast(:promotion as uuid) and v.stock_quantity>v.reserved_quantity))
+                 (cast(:promotion as uuid) is null or (cast(:promotion as uuid)=any(v.promotion_ids) and v.stock_quantity>v.reserved_quantity))
                  and (:discount='' or (v.promotion_id is not null and case :discount
                    when 'any' then true
                    when 'lt30' then round((v.price-v.effective_price)*100/v.price)<30

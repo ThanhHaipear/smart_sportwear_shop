@@ -10,7 +10,7 @@ Smart Sportswear Shop sẽ có mục **Giảm giá** riêng trong Admin. Ngườ
 | Mức giảm | Giảm theo phần trăm, trừ số tiền trên mỗi đơn vị hoặc đặt giá bán ưu đãi cố định. Dùng `product_variants.price` làm giá trước chương trình. Nếu giá tính ra bằng hoặc cao hơn giá này, SKU giữ giá hiện tại. |
 | Giá hợp lệ | Tiền VND dùng số nguyên đồng cho mức giảm cố định và giá bán cố định. Giảm phần trăm dùng số thập phân và làm tròn giá sau giảm đến đồng gần nhất theo quy tắc half-up. Backend bác cấu hình sai và xem trước phải chỉ ra SKU cho kết quả dưới 1 ₫. Chặn kích hoạt khi có SKU như vậy tại thời điểm kiểm tra. Nếu giá hoặc phạm vi đổi sau đó, bỏ qua quy tắc không hợp lệ cho SKU bị ảnh hưởng. |
 | Lịch | Chạy ngay, chạy cả ngày hoặc chạy trong khoảng ngày giờ. Cả ba đều có mốc kết thúc. Admin nhập giờ Việt Nam (UTC+7), backend lưu `timestamptz` và tính theo khoảng bắt đầu bao gồm, kết thúc loại trừ. Chương trình cả ngày kết thúc lúc 00:00 ngày kế tiếp theo giờ Việt Nam. |
-| Trùng lịch | Mỗi SKU nhận giá thấp nhất trong các chương trình hợp lệ. Nếu bằng giá, ưu tiên chương trình chọn sản phẩm trực tiếp, sau đó dùng mốc bắt đầu và ID để kết quả ổn định. |
+| Trùng lịch | Nếu bật **Cho phép cộng dồn** ở nhiều chương trình đủ điều kiện, áp lần lượt các mức giảm phần trăm rồi trừ tiền, với giá tối thiểu 1 ₫. So sánh kết quả cộng dồn với từng giá riêng và lấy mức thấp nhất. Giá bán cố định áp dụng riêng. Khi hai giá bằng nhau, chọn ít chương trình hơn, rồi ưu tiên chương trình chọn sản phẩm trực tiếp. |
 | Trạng thái | Lưu trạng thái nháp, đã bật hoặc tạm dừng. Từ chương trình đã bật, suy ra đã lên lịch, đang chạy hoặc đã kết thúc theo giờ server. Cho phép sửa và bật lại chương trình tạm dừng khi lịch còn hiệu lực. |
 | Giá gạch ngang | Khi có chương trình thắng, giá gạch ngang là giá bán SKU trước chương trình. Giá và phần trăm trên mỗi thẻ cùng lấy từ một SKU. Bộ lọc chiết khấu chỉ nhận SKU có chương trình đang áp dụng. Cột `compare_at_price` cũ được giữ trong cơ sở dữ liệu để lưu giá trị lịch sử. |
 
@@ -70,7 +70,7 @@ Giả định bản đầu dùng danh mục Catalog cho các nhóm sản phẩm.
 
 ## 4. Triển khai và vận hành
 
-Môi trường dùng `.env.phase10.local` đang tắt Flyway cho Catalog và Sales. Trước khi đổi sang phiên bản mới, chạy [Catalog V7](../catalog-service/src/main/resources/db/migration/V7__scheduled_product_discounts.sql) và [Sales V4](../sales-service/src/main/resources/db/migration/V4__order_promotion_snapshot.sql) qua quy trình migration hiện hành bằng vai trò triển khai có quyền tương ứng. Sau khi cập nhật các service và frontend, mở **Admin → Giảm giá → Tạo chương trình**, lưu bản nháp, xem trước phạm vi rồi bật chương trình.
+Môi trường dùng `.env.phase10.local` đang tắt Flyway cho Catalog và Sales. Áp dụng các migration chưa chạy theo thứ tự của từng service, đến [Catalog V9](../catalog-service/src/main/resources/db/migration/V9__stack_scheduled_discounts.sql) và [Sales V5](../sales-service/src/main/resources/db/migration/V5__snapshot_stacked_discounts.sql), trước khi cập nhật ứng dụng. Trong **Admin → Giảm giá**, bật **Cho phép cộng dồn** ở từng chương trình muốn kết hợp và xem trước giá. Các chương trình hiện có mặc định áp dụng riêng.
 
 - [ ] Chạy migration và luồng nghiệm thu trên môi trường thử nghiệm. Giữ bằng chứng của GG-01 đến GG-08 cùng cấu hình chương trình đã dùng.
 - [ ] Triển khai migration tương thích trước, rồi Catalog, Sales, Gateway và hai frontend. Chỉ kích hoạt chương trình sau khi kiểm tra các phiên bản đang triển khai dùng cùng hợp đồng báo giá.
