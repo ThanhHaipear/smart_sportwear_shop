@@ -26,7 +26,7 @@ public class DiscountRepository {
             select p.id,p.name,p.slug,p.type,p.scope,p.version,p.flash_sale "flashSale",
                    p.starts_at "startsAt",p.ends_at "endsAt",
                    case p.type when 'PERCENT' then discount_percent when 'AMOUNT' then discount_amount else fixed_price end value,
-                   case when p.status='DRAFT' then 'DRAFT'
+                   case when p.status in ('DRAFT','DELETED') then p.status
                         when p.ends_at<=statement_timestamp() then 'ENDED'
                         when p.status='PAUSED' then 'PAUSED'
                         when p.starts_at>statement_timestamp() then 'SCHEDULED' else 'RUNNING' end status,
@@ -52,6 +52,22 @@ public class DiscountRepository {
         return row;
     }
 
+    public List<Map<String,Object>> history(UUID id) {
+        get(id);
+        return jdbc.sql("""
+                select version, actor_id "actorId", action, occurred_at "occurredAt"
+                  from promotion_audit where promotion_id=:id order by version desc
+                """).param("id",id).query().listOfRows();
+    }
+
+    @Transactional
+    public Map<String,Object> delete(UUID id, UUID actor, Long version) {
+        String status = lock(id,version);
+        if ("DELETED".equals(status)) return get(id);
+        updateStatus(id,actor,"DELETED","DELETE");
+        return get(id);
+    }
+
     @Transactional
     public Map<String,Object> save(UUID id, UUID actor, Draft draft) {
         validate(draft);
@@ -65,7 +81,10 @@ public class DiscountRepository {
                     .params(values(promotionId,actor,draft)).update();
         } else {
             String status = lock(id,draft.version());
-            if ("ACTIVE".equals(status) || "ENDED".equals(status)) {
+            if ("DELETED".equals(status) || "ENDED".equals(status)) {
+                throw new ConflictException("Create a new draft to reuse this discount");
+            }
+            if ("ACTIVE".equals(status)) {
                 throw new ConflictException("Pause the discount before editing it");
             }
             jdbc.sql("""
@@ -112,7 +131,9 @@ public class DiscountRepository {
     @Transactional
     public Map<String,Object> changeStatus(UUID id, UUID actor, Long version, boolean enable) {
         String status = lock(id,version);
-        if ("ENDED".equals(status)) throw new ConflictException("Discount has ended");
+        if ("DELETED".equals(status) || "ENDED".equals(status)) {
+            throw new ConflictException("Create a new draft to reuse this discount");
+        }
         if (enable == "ACTIVE".equals(status)) return get(id);
         if (enable) {
             Map<String,Object> stored = get(id);
@@ -126,17 +147,21 @@ public class DiscountRepository {
                     (boolean)stored.get("flashSale"),schedule.get(0),schedule.get(1),version)).get("invalidCount");
             if (invalid > 0) throw new ConflictException("Some SKUs would cost less than 1 VND");
         }
+        updateStatus(id,actor,enable?"ACTIVE":"PAUSED",enable?"ENABLE":"PAUSE");
+        return get(id);
+    }
+
+    private void updateStatus(UUID id, UUID actor, String status, String action) {
         jdbc.sql("""
                 update promotions set status=:status,version=version+1,updated_by=:actor,updated_at=statement_timestamp()
                  where id=:id
-                """).param("status",enable?"ACTIVE":"PAUSED").param("actor",actor).param("id",id).update();
-        audit(id,actor,enable?"ENABLE":"PAUSE");
-        return get(id);
+                """).param("status",status).param("actor",actor).param("id",id).update();
+        audit(id,actor,action);
     }
 
     private String lock(UUID id, Long version) {
         return jdbc.sql("""
-                select version,case when status<>'DRAFT' and ends_at<=statement_timestamp()
+                select version,case when status not in ('DRAFT','DELETED') and ends_at<=statement_timestamp()
                      then 'ENDED' else status end status
                   from promotions where id=:id and scheduled_pricing for update
                 """).param("id",id).query((rs,n)->{

@@ -55,6 +55,15 @@ paths:
       security: [{adminToken: []}]
       requestBody: {$ref: '#/components/requestBodies/DiscountDraft'}
       responses: {'200': {description: Updated discount}, '409': {description: Version conflict or discount must be paused first}}
+    delete:
+      security: [{adminToken: []}]
+      parameters: [{name: version, in: query, required: true, schema: {type: integer, format: int64}}]
+      responses: {'200': {description: Discount removed from active use and retained in history}, '409': {description: Version conflict}}
+  /api/v1/admin/discounts/{id}/history:
+    get:
+      security: [{adminToken: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {description: Audit entries in descending version order}, '404': {description: Discount not found}}
   /api/v1/admin/discounts/{id}/status:
     post:
       security: [{adminToken: []}]

@@ -27,6 +27,19 @@ public class DiscountApi {
         return ApiResponse.ok(discounts.get(id));
     }
 
+    @GetMapping("/{id}/history")
+    public ApiResponse<List<Map<String,Object>>> history(@RequestHeader("X-User-Role") String role, @PathVariable UUID id) {
+        requireAdmin(role);
+        return ApiResponse.ok(discounts.history(id));
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Map<String,Object>> delete(@RequestHeader("X-User-Role") String role,
+            @RequestHeader("X-User-Id") UUID actor, @PathVariable UUID id, @RequestParam Long version) {
+        requireAdmin(role);
+        return ApiResponse.ok(discounts.delete(id,actor,version));
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<Map<String,Object>> create(@RequestHeader("X-User-Role") String role,
