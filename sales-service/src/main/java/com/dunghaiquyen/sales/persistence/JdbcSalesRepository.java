@@ -36,14 +36,6 @@ public class JdbcSalesRepository implements SalesRepository {
                 "items",o.items().stream().map(OrderLine::variantId).toList()));
         return new OrderResponse(o.id(),o.orderCode(),"PENDING_CONFIRMATION",status,o.paymentMethod(),o.total(),o.transactionRef(),o.paymentExpiresAt());
     }
-    @Override @Transactional public void cancelOrderAfterReservationFailure(UUID orderId,UUID paymentId,String reason){
-        int cancelled = jdbc.update("update orders set order_status='CANCELLED',payment_status='CANCELLED',cancellation_requested_by='SYSTEM',cancellation_reason=?,cancellation_requested_at=now(),updated_at=now() where id=? and order_status='PENDING_CONFIRMATION'",reason,orderId);
-        if (cancelled == 0) return;
-        jdbc.update("update payments set status='CANCELLED',updated_at=now() where id=? and status in ('UNPAID','PENDING')",paymentId);
-        jdbc.update("insert into order_status_history(order_id,from_status,to_status,reason) values(?,'PENDING_CONFIRMATION','CANCELLED',?)",orderId,reason);
-        jdbc.update("insert into inventory_restore_jobs(id,order_id) values(?,?) on conflict(id) do nothing",orderId,orderId);
-        outbox("sales.order.cancelled.v1","Order",orderId,Map.of("eventId",UUID.randomUUID(),"orderId",orderId,"reason",reason,"occurredAt",Instant.now().toString()));
-    }
     @Override public Optional<IngestionResult> findIngestion(String externalId){
         jdbc.execute((ConnectionCallback<Void>) connection->{try(PreparedStatement statement=connection.prepareStatement("select pg_advisory_xact_lock(hashtextextended(?,0))")){statement.setString(1,"SEPAY:WEBHOOK:"+externalId);statement.execute();}return null;});
         List<IngestionResult> rows=jdbc.query("select id,match_status from bank_transactions where source='SEPAY' and external_transaction_id=?",(rs,n)->new IngestionResult(rs.getObject(1,UUID.class),MatchStatus.valueOf(rs.getString(2)),true),externalId);

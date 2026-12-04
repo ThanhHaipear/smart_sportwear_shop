@@ -15,10 +15,18 @@ export async function fetchOrderDetail(id: string) {
   });
 }
 
-export async function updateOrderStatus(id: string, input: { status: string; note?: string }) {
+export async function updateOrderStatus(id: string, input: { status: string; reason?: string; handoverConfirmed?: boolean }) {
   return browserApiRequest<AdminOrderResponse>(adminEndpoints.orderStatus(id), {
     method: "PATCH",
     body: JSON.stringify(input)
+  });
+}
+
+export function receiveReturnedShipment(id: string, input: {
+  requestId: string; note?: string; items: { orderItemId: string; quantity: number; conditionStatus: string }[];
+}) {
+  return browserApiRequest<{ returnCode: string }>(adminEndpoints.orderWarehouseReturn(id), {
+    method: "POST", body: JSON.stringify(input)
   });
 }
 

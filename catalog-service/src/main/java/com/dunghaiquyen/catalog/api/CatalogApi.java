@@ -60,7 +60,11 @@ public class CatalogApi {
     }
 
     @PostMapping("/inventory/reservations/{id}/confirm")
-    public ReservationResponse confirm(@PathVariable UUID id) { return reservations.confirm(id); }
+    public ReservationResponse confirm(@PathVariable UUID id, @RequestBody(required=false) ReservationConfirmation input) {
+        return reservations.confirm(id, input == null ? null : input.actor());
+    }
+
+    public record ReservationConfirmation(UUID actor) {}
 
     @DeleteMapping("/inventory/reservations/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

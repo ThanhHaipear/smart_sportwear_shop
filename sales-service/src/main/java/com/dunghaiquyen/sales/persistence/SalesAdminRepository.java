@@ -16,7 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class SalesAdminRepository {
     private final JdbcClient jdbc; private final SalesQueryRepository queries; private final SalesWorkflowRepository workflows; private final IdentityClient identity;
-    public SalesAdminRepository(JdbcClient jdbc,SalesQueryRepository queries,SalesWorkflowRepository workflows,IdentityClient identity){this.jdbc=jdbc;this.queries=queries;this.workflows=workflows;this.identity=identity;}
+    private final OrderWarehouse warehouse;
+    public SalesAdminRepository(JdbcClient jdbc,SalesQueryRepository queries,SalesWorkflowRepository workflows,IdentityClient identity,OrderWarehouse warehouse){this.jdbc=jdbc;this.queries=queries;this.workflows=workflows;this.identity=identity;this.warehouse=warehouse;}
     public long orderCount(String keyword,String status,UUID customerId,LocalDate dateFrom,LocalDate dateTo,UUID productId){
         return bindOrderFilters(jdbc.sql("select count(*) from orders o where "+orderFilters(keyword,status,customerId,dateFrom,dateTo,productId)),keyword,status,customerId,dateFrom,dateTo,productId).query(Long.class).single();
     }
@@ -33,13 +34,10 @@ public class SalesAdminRepository {
         result.put("customerPhone",first(profile.get("phone"),address.get("phone"),null));
         return result;
     }
-    @Transactional public Map<String,Object> status(UUID id,String status,String reason,UUID actor){
-        if ("CANCELLED".equals(status)) throw new IllegalArgumentException("Use the order cancellation action");
-        String before=jdbc.sql("select order_status from orders where id=:id for update").param("id",id).query(String.class).single();
-        if ("CANCELLED".equals(before)) throw new IllegalArgumentException("Cancelled orders cannot change status");
-        jdbc.sql("update orders set order_status=:status,updated_at=current_timestamp where id=:id").param("status",status).param("id",id).update();
-        jdbc.sql("insert into order_status_history(order_id,from_status,to_status,reason,actor_ref) values(:id,:before,:after,:reason,:actor)")
-                .param("id",id).param("before",before).param("after",status).param("reason",reason).param("actor",actor).update();return order(id);}
+    public Map<String,Object> status(UUID id,String status,String reason,UUID actor,boolean handoverConfirmed){
+        warehouse.updateStatus(id,status,reason,actor,handoverConfirmed);
+        return order(id);
+    }
     public Map<String,Object> overview(){return jdbc.sql("""
             select count(*) orders,
                    count(*) filter(where order_status not in ('DELIVERED','CANCELLED')) active_orders,

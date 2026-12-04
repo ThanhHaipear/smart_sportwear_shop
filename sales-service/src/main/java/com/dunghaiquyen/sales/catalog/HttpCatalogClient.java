@@ -59,7 +59,10 @@ public class HttpCatalogClient implements CatalogClient {
             throw new IllegalArgumentException("Sản phẩm không còn đủ số lượng khả dụng", conflict);
         }
     }
-    @Override public void confirm(UUID id) { client.post().uri("/internal/v1/inventory/reservations/{id}/confirm",id).retrieve().toBodilessEntity(); }
+    @Override public void confirm(UUID id, UUID actor) {
+        client.post().uri("/internal/v1/inventory/reservations/{id}/confirm",id)
+                .contentType(MediaType.APPLICATION_JSON).body(Map.of("actor", actor)).retrieve().toBodilessEntity();
+    }
     @Override public void release(UUID id) { client.delete().uri("/internal/v1/inventory/reservations/{id}",id).retrieve().toBodilessEntity(); }
 
     public void restore(UUID orderId, UUID returnId, List<OrderLineRequest> lines) {

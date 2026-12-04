@@ -19,6 +19,7 @@ public class SalesWorkflowApi {
 
     @PostMapping("/orders/{id}/cancel") public ApiResponse<Map<String,Object>> cancel(@RequestHeader("X-User-Id")UUID user,@PathVariable UUID id,@RequestBody(required=false)CancelRequest body){return ApiResponse.ok(repository.cancelOrder(id,user,body));}
     @PostMapping("/admin/orders/{id}/cancel") public ApiResponse<Map<String,Object>> adminCancel(@RequestHeader("X-User-Id")UUID actor,@PathVariable UUID id,@RequestBody(required=false)CancelRequest body){return ApiResponse.ok(repository.cancelOrderByStaff(id,actor,body));}
+    @PostMapping("/admin/orders/{id}/warehouse-return") public ApiResponse<Map<String,Object>> receiveShipment(@RequestHeader("X-User-Id")UUID actor,@PathVariable UUID id,@RequestBody WarehouseReceipt body){return ApiResponse.ok(repository.receiveShipment(id,actor,body));}
     @PutMapping("/orders/{id}/refund-destination") public ApiResponse<Map<String,Object>> destination(@RequestHeader("X-User-Id")UUID user,@PathVariable UUID id,@RequestBody RefundDestination body){return ApiResponse.ok(repository.updateRefundDestination(id,user,body));}
     @PostMapping("/returns") @ResponseStatus(HttpStatus.CREATED) public ApiResponse<Map<String,Object>> createReturn(@RequestHeader("X-User-Id")UUID user,@RequestBody CreateReturnRequest body){return ApiResponse.ok(repository.createReturn(user,body));}
     @GetMapping("/returns/me") public ApiResponse<List<Map<String,Object>>> myReturns(@RequestHeader("X-User-Id")UUID user){return ApiResponse.ok(repository.myReturns(user));}

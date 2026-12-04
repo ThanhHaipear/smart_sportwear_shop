@@ -9,6 +9,7 @@ import { cancelOrderByStaff, confirmManualRefund, fetchOrderDetail, fetchOrderRe
 import type { OrderRefundResponse } from "@/modules/orders/browser-api";
 import type { AdminOrderResponse, PageMeta } from "@/modules/orders/types";
 import { PackingSlipQueueModal } from "@/components/orders/PackingSlipQueueModal";
+import { WarehouseReturnForm } from "@/components/orders/WarehouseReturnForm";
 
 const orderStatuses = [
   "PENDING_CONFIRMATION",
@@ -88,17 +89,20 @@ const OrderRow = memo(function OrderRow({
           {!isTerminal ? <div className="order-action-fields">
             <select className="select" aria-label="Trạng thái đơn hàng" value={statusDraft} onChange={(event) => onStatusChange(event.target.value)}>
               {Array.from(new Set([order.orderStatus, ...editableOrderStatuses])).map((status) => (
-                <option value={status} key={status}>{orderStatusLabels[status] ?? status}</option>
+                <option value={status} key={status} disabled={status === "DELIVERED" && !order.warehouseHandedOverAt}>
+                  {orderStatusLabels[status] ?? status}
+                </option>
               ))}
             </select>
             <input className="admin-input" placeholder="Ghi chú nội bộ / lý do hủy" value={noteDraft} onChange={(event) => onNoteChange(event.target.value)} />
           </div> : null}
           <div className="order-action-buttons">
-          {!isTerminal ? <button className="admin-btn" type="button" onClick={onSaveStatus} disabled={savingId === order.id || statusDraft === order.orderStatus}>
-            {savingId === order.id ? "Đang lưu..." : "Lưu trạng thái"}
+          {!isTerminal ? <button className="admin-btn" type="button" onClick={onSaveStatus} disabled={savingId === order.id || order.warehouseHandoverPending || statusDraft === order.orderStatus}>
+            {savingId === order.id ? "Đang lưu..." : order.warehouseHandoverPending ? "Đang ghi phiếu xuất..."
+              : statusDraft === "SHIPPING" && !order.warehouseHandedOverAt ? "Xác nhận bàn giao" : "Lưu trạng thái"}
           </button> : null}
           {!isTerminal ? (
-            <button className="admin-btn" style={{ background: "var(--admin-danger)", color: "white" }} type="button" onClick={onStaffCancel} disabled={savingId === `staff-cancel:${order.id}`}>
+            <button className="admin-btn" style={{ background: "var(--admin-danger)", color: "white" }} type="button" onClick={onStaffCancel} disabled={order.warehouseHandoverPending || savingId === `staff-cancel:${order.id}`}>
               {savingId === `staff-cancel:${order.id}` ? "Đang xử lý..." : "Hủy đơn"}
             </button>
           ) : null}
@@ -174,6 +178,7 @@ const OrderRow = memo(function OrderRow({
               <div><span>Số điện thoại</span><strong>{detail.customerPhone ?? "Chưa có"}</strong></div>
               <div><span>Ghi chú khách</span><strong>{detail.note ?? "Không có"}</strong></div>
               <div><span>Ghi chú nội bộ</span><strong>{detail.internalNote ?? "Không có"}</strong></div>
+              {order.warehouseHandedOverAt && ["SHIPPING", "CANCELLED"].includes(order.orderStatus) && <WarehouseReturnForm order={detail} />}
             </section>
           </div>
         </td>
@@ -251,25 +256,40 @@ export function AdminOrdersClient({
 
   async function handleUpdate(id: string) {
     const currentOrder = orders.find((item) => item.id === id);
-    if (!currentOrder || (statusDrafts[id] ?? currentOrder.orderStatus) === currentOrder.orderStatus) {
+    const next = statusDrafts[id] ?? currentOrder?.orderStatus;
+    if (!currentOrder || !next || next === currentOrder.orderStatus) {
       setMessage("Hãy chọn trạng thái tiếp theo trước khi lưu.");
       return;
     }
     try {
       setSavingId(id);
       setMessage(null);
-      const updated = await updateOrderStatus(id, { status: statusDrafts[id] ?? "PENDING_CONFIRMATION", note: noteDrafts[id]?.trim() || undefined });
+      const firstHandover = next === "SHIPPING" && !currentOrder.warehouseHandedOverAt;
+      if (firstHandover) {
+        const fullOrder = currentOrder.items.length ? currentOrder : await fetchOrderDetail(id);
+        const items = fullOrder.items.map((item) => `${item.sku}: ${item.quantity}`).join("\n");
+        if (!window.confirm(`Xác nhận đã bàn giao đơn ${currentOrder.orderCode} cho đơn vị giao hàng?\n\n${items}\n\nSau khi xác nhận, kho sẽ ghi phiếu xuất.`)) return;
+      }
+      const updated = await updateOrderStatus(id, { status: next, reason: noteDrafts[id]?.trim() || undefined, handoverConfirmed: firstHandover });
       orderDetailCacheRef.current[id] = updated;
       setOrders((current) => current.map((item) => (item.id === id ? updated : item)));
       setOrderDetails((current) => ({ ...current, [id]: updated }));
       setStatusDrafts((current) => ({ ...current, [id]: updated.orderStatus }));
-      setMessage(`Đã cập nhật trạng thái đơn ${updated.orderCode}.`);
+      setMessage(updated.warehouseHandoverPending ? `Kho đang xử lý phiếu xuất cho đơn ${updated.orderCode}.`
+        : firstHandover ? `Đã xác nhận bàn giao đơn ${updated.orderCode}.` : `Đã cập nhật trạng thái đơn ${updated.orderCode}.`);
     } catch (error) {
       setMessage(extractError(error, "Không cập nhật được trạng thái đơn hàng"));
     } finally {
       setSavingId(null);
     }
   }
+
+  const pendingHandover = orders.some((order) => order.warehouseHandoverPending);
+  useEffect(() => {
+    if (!pendingHandover) return;
+    const timer = window.setInterval(() => router.refresh(), 5_000);
+    return () => window.clearInterval(timer);
+  }, [pendingHandover, router]);
 
   async function handleStaffCancel(id: string) {
     const order = orders.find((item) => item.id === id);

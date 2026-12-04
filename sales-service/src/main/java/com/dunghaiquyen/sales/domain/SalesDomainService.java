@@ -35,13 +35,7 @@ public class SalesDomainService {
             Instant expires=request.paymentMethod()==PaymentMethod.VIETQR?clock.instant().plusSeconds(properties.vietqr().paymentTtlSeconds()):null;
             OrderAggregate aggregate=new OrderAggregate(orderId,"ORD-"+orderId.toString().substring(0,8).toUpperCase(),request.userId(),reservation.id(),
                     request.paymentMethod(),quote.subtotal(),quote.shipping(),quote.total(),lines,paymentId,ref,expires,request.address(),request.note());
-            OrderResponse response=repository.createOrder(aggregate);
-            try { catalog.confirm(reservation.id()); }
-            catch (RuntimeException confirmationFailure) {
-                repository.cancelOrderAfterReservationFailure(orderId,paymentId,"CATALOG_RESERVATION_CONFIRM_FAILED");
-                throw confirmationFailure;
-            }
-            return response;
+            return repository.createOrder(aggregate);
         }catch(RuntimeException e){try{catalog.release(reservation.id());}catch(RuntimeException ignored){} throw e;}
     }
 

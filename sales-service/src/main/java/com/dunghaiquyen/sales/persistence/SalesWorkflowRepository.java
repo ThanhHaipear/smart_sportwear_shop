@@ -21,6 +21,58 @@ public class SalesWorkflowRepository {
     public record ReturnItemRequest(UUID orderItemId,int quantity,String reason){}
     public record CreateReturnRequest(UUID orderId,String reason,String description,List<ReturnItemRequest> items){}
     public record Resolution(UUID returnItemId,String conditionStatus,String resolution,BigDecimal refundAmount){}
+    public record WarehouseItem(UUID orderItemId, int quantity, String conditionStatus) {}
+    public record WarehouseReceipt(UUID requestId, List<WarehouseItem> items, String note) {}
+
+    @Transactional
+    public Map<String,Object> receiveShipment(UUID orderId, UUID actor, WarehouseReceipt receipt) {
+        if (receipt.requestId() == null || receipt.items() == null || receipt.items().isEmpty()) {
+            throw new IllegalArgumentException("Nhập ít nhất một mặt hàng thực nhận.");
+        }
+        var order = jdbc.sql("""
+                select user_ref,order_status,reservation_ref,warehouse_handed_over_at from orders where id=:id for update
+                """).param("id", orderId).query().listOfRows().stream().findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng."));
+        UUID receiptId = receipt.requestId();
+        var existing = jdbc.sql("select order_id from returns where id=:id").param("id", receiptId).query(UUID.class).optional();
+        if (existing.isPresent()) {
+            if (!existing.get().equals(orderId)) throw new IllegalArgumentException("Mã phiếu nhận đã được sử dụng.");
+            return returnDetail(receiptId,null,true);
+        }
+        if (order.get("warehouse_handed_over_at")==null || !List.of("SHIPPING","CANCELLED").contains(order.get("order_status"))) {
+            throw new IllegalArgumentException("Chỉ nhận kiện hoàn của đơn đã bàn giao đang giao hoặc đã hủy.");
+        }
+        if (order.get("reservation_ref")==null) {
+            throw new IllegalArgumentException("Đơn cũ thiếu lượt xuất đối chiếu. Ghi nhận số hàng thực nhận bằng Điều chỉnh tồn.");
+        }
+        var used = new java.util.HashSet<UUID>();
+        jdbc.sql("""
+                insert into returns(id,order_id,user_ref,return_code,status,reason,description,approved_at,received_at,handled_by_ref)
+                values(:id,:order,:user,:code,'RECEIVED','CARRIER_RETURN',:note,current_timestamp,current_timestamp,:actor)
+                """).param("id", receiptId).param("order", orderId).param("user", order.get("user_ref"))
+                .param("code", "RET"+receiptId.toString().replace("-","").substring(0,12).toUpperCase(java.util.Locale.ROOT))
+                .param("note", receipt.note()).param("actor", actor).update();
+        boolean restock = false;
+        for (WarehouseItem item : receipt.items()) {
+            if (item == null || item.orderItemId()==null || !used.add(item.orderItemId()) || item.quantity()<1
+                    || item.conditionStatus()==null || !List.of("UNOPENED","LIKE_NEW","USED","DAMAGED").contains(item.conditionStatus())) {
+                throw new IllegalArgumentException("Kiểm tra SKU, số lượng và tình trạng của từng mặt hàng nhận lại.");
+            }
+            int updated = jdbc.sql("""
+                    update order_items set returned_quantity=returned_quantity+:quantity
+                    where id=:item and order_id=:order and quantity-returned_quantity-return_pending_quantity>=:quantity
+                    """).param("quantity", item.quantity()).param("item", item.orderItemId()).param("order", orderId).update();
+            if (updated != 1) throw new IllegalArgumentException("Số lượng nhận lại vượt số lượng còn đối chiếu của đơn.");
+            jdbc.sql("""
+                    insert into return_items(id,return_id,order_id,order_item_id,quantity,condition_status,resolution)
+                    values(:id,:returnId,:order,:item,:quantity,:condition,'WAREHOUSE_RECEIPT')
+                    """).param("id", UUID.randomUUID()).param("returnId", receiptId).param("order", orderId)
+                    .param("item", item.orderItemId()).param("quantity", item.quantity()).param("condition", item.conditionStatus()).update();
+            restock |= List.of("UNOPENED","LIKE_NEW").contains(item.conditionStatus());
+        }
+        if (restock) queueInventoryRestore(receiptId,orderId,receiptId);
+        return returnDetail(receiptId,null,true);
+    }
 
     @Transactional
     public Map<String,Object> cancelOrder(UUID orderId,UUID userId,CancelRequest request){
@@ -28,6 +80,9 @@ public class SalesWorkflowRepository {
                 .param("id",orderId).param("user",userId).query().listOfRows().stream().findFirst().orElseThrow(()->new IllegalArgumentException("Order not found"));
         String status=String.valueOf(order.get("order_status"));
         if(status.equals("DELIVERED")||status.equals("CANCELLED"))throw new IllegalStateException("Order cannot be cancelled in status "+status);
+        if (order.get("warehouse_handover_requested_at") != null) {
+            throw new IllegalArgumentException("Kho đang xử lý bàn giao. Chờ xác nhận xong trước khi hủy đơn.");
+        }
         String payment=String.valueOf(order.get("payment_status"));
         jdbc.sql("update orders set order_status='CANCELLED',payment_status=case when payment_status in ('UNPAID','PENDING') then 'CANCELLED' else payment_status end,cancellation_requested_by='CUSTOMER',cancellation_reason=:reason,cancellation_requested_at=current_timestamp,updated_at=current_timestamp where id=:id")
                 .param("reason",request==null?null:request.reason()).param("id",orderId).update();
@@ -36,9 +91,7 @@ public class SalesWorkflowRepository {
         if(payment.equals("PAID")||payment.equals("PARTIALLY_REFUNDED"))createCancellationRefund(orderId,userId,request);
         jdbc.sql("insert into integration_outbox(event_type,aggregate_type,aggregate_id,payload) values('sales.order.cancelled.v1','order',:id,jsonb_build_object('orderId',:id,'reason',:reason))")
                 .param("id",orderId).param("reason",request==null?null:request.reason()).update();
-        boolean alreadyShipped = status.equals("SHIPPING") || jdbc.sql("""
-                select exists(select 1 from order_status_history where order_id=:id and to_status in ('SHIPPING','DELIVERED'))
-                """).param("id", orderId).query(Boolean.class).single();
+        boolean alreadyShipped = order.get("warehouse_handed_over_at") != null;
         if (!alreadyShipped) queueInventoryRestore(orderId, orderId, null);
         return order(userId,orderId);
     }

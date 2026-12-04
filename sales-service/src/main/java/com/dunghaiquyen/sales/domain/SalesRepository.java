@@ -9,7 +9,6 @@ import java.util.UUID;
 
 public interface SalesRepository {
     OrderResponse createOrder(OrderAggregate order);
-    void cancelOrderAfterReservationFailure(UUID orderId, UUID paymentId, String reason);
     Optional<IngestionResult> findIngestion(String externalId);
     UUID insertBankTransaction(String externalId, String bankReference, String accountNumber, BigDecimal amount,
                                String description, Instant transactionTime, BigDecimal balance, Map<String,Object> payload);

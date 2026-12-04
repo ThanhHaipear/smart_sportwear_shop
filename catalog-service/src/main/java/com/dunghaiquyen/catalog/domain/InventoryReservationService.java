@@ -72,11 +72,11 @@ public class InventoryReservationService {
     }
 
     @Transactional
-    public ReservationResponse confirm(UUID id) { return transition(id, "CONFIRMED", true); }
+    public ReservationResponse confirm(UUID id, UUID actor) { return transition(id, "CONFIRMED", true, actor); }
     @Transactional
-    public void release(UUID id) { transition(id, "RELEASED", false); }
+    public void release(UUID id) { transition(id, "RELEASED", false, null); }
 
-    private ReservationResponse transition(UUID id, String target, boolean confirm) {
+    private ReservationResponse transition(UUID id, String target, boolean confirm, UUID actor) {
         var row = jdbc.sql("select id,order_ref,status,expires_at from inventory_reservations where id=:id for update")
                 .param("id", id).query().listOfRows().stream().findFirst()
                 .orElseThrow(() -> new ConflictException("Reservation not found"));
@@ -92,7 +92,7 @@ public class InventoryReservationService {
                 var variant = locked.get(item.variantId());
                 ledger.record(new InventoryLedger.Balance(variant.id(), variant.stock(), variant.reserved()),
                         new InventoryLedger.Movement("online:" + id + ":" + variant.id(), "ONLINE_SALE",
-                                -item.quantity(), -item.quantity(), Instant.now(), null, orderId, null, null, null));
+                                -item.quantity(), -item.quantity(), Instant.now(), null, orderId, null, actor, null));
             } else {
                 catalog.release(item.variantId(), item.quantity());
             }

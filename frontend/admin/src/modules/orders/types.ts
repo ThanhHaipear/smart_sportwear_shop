@@ -28,6 +28,8 @@ export type AdminOrderResponse = {
   customerName: string;
   customerPhone: string | null;
   orderStatus: string;
+  warehouseHandedOverAt?: string | null;
+  warehouseHandoverPending?: boolean;
   paymentStatus: string;
   paymentMethod: string;
   subtotalAmount: number;

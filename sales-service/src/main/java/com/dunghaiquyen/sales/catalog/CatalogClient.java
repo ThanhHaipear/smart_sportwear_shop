@@ -14,6 +14,6 @@ public interface CatalogClient {
                 .collect(Collectors.toMap(VariantSnapshot::variantId,Function.identity()));
     }
     Reservation reserve(UUID orderId, List<OrderLineRequest> items);
-    void confirm(UUID reservationId);
+    void confirm(UUID reservationId, UUID actor);
     void release(UUID reservationId);
 }
