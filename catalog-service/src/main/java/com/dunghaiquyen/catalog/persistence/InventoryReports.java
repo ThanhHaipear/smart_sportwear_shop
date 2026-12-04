@@ -24,6 +24,7 @@ public class InventoryReports {
                  or (d.id is not null and lower(concat(case when d.kind='IMPORT' then 'PN-' else 'PX-' end,d.document_no)) like :match)
                  or (d.kind='STORE_SALE' and d.posted_at is not null and lower(concat('BH-TT-',d.document_no)) like :match)
                  or (t.order_ref is not null and (lower(concat('ORD-',left(cast(t.order_ref as text),8))) like :match
+                     or lower(concat('PX-ON-',left(cast(t.order_ref as text),8))) like :match
                      or lower(concat('BH-ON-',left(cast(t.order_ref as text),8))) like :match)))
             """;
     private final JdbcClient jdbc;

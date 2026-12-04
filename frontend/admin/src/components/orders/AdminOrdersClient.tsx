@@ -105,6 +105,7 @@ const OrderRow = memo(function OrderRow({
           <button className="admin-btn secondary" type="button" onClick={onLoadDetail} disabled={savingId === `detail:${order.id}`}>
             {savingId === `detail:${order.id}` ? "Đang tải..." : detail ? "Ẩn chi tiết" : "Chi tiết"}
           </button>
+          <Link className="admin-btn secondary" href={`/orders/${order.id}/packing-slip`}>Phiếu giao hàng</Link>
           {isTerminal ? <span className="table-subtle">{order.orderStatus === "DELIVERED" ? "Đơn đã giao" : "Đơn đã hủy"} — vòng đời đã kết thúc, không thể cập nhật hoặc hủy.</span> : null}
           </div>
         </div>
@@ -173,7 +174,6 @@ const OrderRow = memo(function OrderRow({
               <div><span>Số điện thoại</span><strong>{detail.customerPhone ?? "Chưa có"}</strong></div>
               <div><span>Ghi chú khách</span><strong>{detail.note ?? "Không có"}</strong></div>
               <div><span>Ghi chú nội bộ</span><strong>{detail.internalNote ?? "Không có"}</strong></div>
-              <Link className="admin-btn secondary" href={`/orders/${detail.id}/sales-slip`}>Phiếu bán hàng online</Link>
             </section>
           </div>
         </td>

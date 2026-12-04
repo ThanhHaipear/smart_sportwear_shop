@@ -48,6 +48,10 @@ export type InventoryDocumentLine = {
   occurredAt: string;
 };
 export type InventoryDocument = { header: InventoryDocumentHeader; lines: InventoryDocumentLine[] };
+export type InventoryRegisterEntry = Pick<InventoryDocumentHeader, "id" | "documentCode" | "occurredAt" | "postedAt" | "salesCode"> & {
+  kind: DocumentKind | "ONLINE_SALE";
+  orderCode: string | null;
+};
 export type InventoryDraft = {
   id: string;
   kind: DocumentKind;

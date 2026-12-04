@@ -32,6 +32,8 @@ public class InventoryDocuments {
         @JsonProperty public String salesCode() { return kind == Kind.STORE_SALE && postedAt != null ? "BH-TT-" + number : null; }
     }
     public record Document(Header header, List<Line> lines) {}
+    public record RegisterEntry(UUID id, String kind, String documentCode, Instant occurredAt,
+                                Instant postedAt, String salesCode, String orderCode) {}
 
     private final JdbcClient jdbc;
     private final InventoryLedger ledger;
@@ -105,6 +107,39 @@ public class InventoryDocuments {
     public List<Header> list(int limit, int offset) {
         return jdbc.sql("select * from inventory_documents order by created_at desc,document_no desc limit :limit offset :offset")
                 .param("limit", limit).param("offset", offset).query((rs, row) -> readHeader(rs)).list();
+    }
+
+    public long registerCount() {
+        return jdbc.sql("""
+                select (select count(*) from inventory_documents) +
+                       (select count(distinct order_ref) from inventory_transactions
+                         where ledger_entry and transaction_type='ONLINE_SALE')
+                """).query(Long.class).single();
+    }
+
+    public List<RegisterEntry> register(int limit, int offset) {
+        return jdbc.sql("""
+                select * from (
+                    select id,kind,occurred_at,posted_at,created_at,
+                           concat(case when kind='IMPORT' then 'PN-' else 'PX-' end, documented.document_no) document_code,
+                           case when kind='STORE_SALE' and posted_at is not null then concat('BH-TT-',documented.document_no) end sales_code,
+                           cast(null as text) order_code
+                      from inventory_documents documented
+                    union all
+                    select order_ref,'ONLINE_SALE',coalesce(min(occurred_at), min(created_at)),min(created_at),min(created_at),
+                           concat('PX-ON-',upper(left(cast(order_ref as text),8))),null,
+                           concat('ORD-',upper(left(cast(order_ref as text),8)))
+                      from inventory_transactions
+                     where ledger_entry and transaction_type='ONLINE_SALE' and order_ref is not null
+                     group by order_ref
+                ) register
+                order by created_at desc, id desc limit :limit offset :offset
+                """).param("limit", limit).param("offset", offset).query((rs, row) -> {
+                    Timestamp posted = rs.getTimestamp("posted_at");
+                    return new RegisterEntry(rs.getObject("id", UUID.class), rs.getString("kind"),
+                            rs.getString("document_code"), rs.getTimestamp("occurred_at").toInstant(),
+                            posted == null ? null : posted.toInstant(), rs.getString("sales_code"), rs.getString("order_code"));
+                }).list();
     }
 
     private void requireDraft(Header header, int revision) {

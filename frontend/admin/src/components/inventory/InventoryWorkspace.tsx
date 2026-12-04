@@ -8,6 +8,7 @@ import { InventoryDocumentForm } from "./InventoryDocumentForm";
 import { InventoryReports } from "./InventoryReports";
 import { VariantCombobox } from "./VariantCombobox";
 import { InventoryPager, inventoryError, stockTime, useInventoryData } from "./inventory-view";
+import styles from "./InventoryWorkspace.module.css";
 
 const tabs = [
   { id: "stock", title: "Tồn hiện tại" },
@@ -49,17 +50,25 @@ export function InventoryWorkspace({ initialItemsPage }: { initialItemsPage: Inv
 
   return (
     <>
-      <section id="inventory-action-form" className="card panel">
-        <div className="panel-header">
-          <div className="admin-inline-form wrap">
-            <button className="admin-btn" onClick={() => start("IMPORT")}>Tạo phiếu nhập</button>
-            <button className="admin-btn" onClick={() => start("STORE_SALE")}>Tạo phiếu xuất bán trực tiếp</button>
+      <section id="inventory-action-form" className={`card panel ${styles.toolbarPanel}`}>
+        <div className={styles.toolbar}>
+          <nav className={styles.sections} aria-label="Quản lý kho">
+            {tabs.map(({ id, title }) => (
+              <button key={id} type="button" className={styles.sectionButton}
+                aria-pressed={tab === id} onClick={() => setTab(id)}>
+                {title}
+              </button>
+            ))}
+          </nav>
+          <div className={styles.actions}>
+            <button type="button" className="admin-btn secondary" onClick={() => start("STORE_SALE")}>
+              Tạo phiếu xuất bán trực tiếp
+            </button>
+            <button type="button" className="admin-btn" onClick={() => start("IMPORT")}>
+              Tạo phiếu nhập
+            </button>
           </div>
         </div>
-        <nav className="admin-inline-form wrap" aria-label="Quản lý kho">
-          {tabs.map(({ id, title }) => <button key={id} type="button" aria-pressed={tab === id}
-            className={tab === id ? "admin-btn" : "admin-btn secondary"} onClick={() => setTab(id)}>{title}</button>)}
-        </nav>
         {loadingDocument && <p role="status">Đang tải phiếu…</p>}
         {error && <p role="alert" className="action-message">{error}</p>}
       </section>
@@ -161,12 +170,16 @@ function DocumentsList({ onOpen }: { onOpen: (id: string) => void }) {
     {error && <p role="alert">{error}</p>}
     {data?.items.length === 0 && <p>Chưa có phiếu kho.</p>}
     {!!data?.items.length && <div className="table-scroll"><table className="data-table">
-      <thead><tr><th>Mã phiếu</th><th>Loại phiếu</th><th>Ngày giờ nhập / bán</th><th>Trạng thái</th><th>Phiếu bán hàng</th></tr></thead>
-      <tbody>{data.items.map((header) => <tr key={header.id}>
-        <td><button type="button" className="admin-btn secondary" onClick={() => onOpen(header.id)}>{header.documentCode}</button></td>
-        <td>{header.kind === "IMPORT" ? "Nhập kho" : "Xuất bán trực tiếp"}</td>
+      <thead><tr><th>Mã phiếu</th><th>Loại phiếu</th><th>Ngày giờ nhập / xuất</th><th>Trạng thái kho</th><th>Chứng từ bán hàng</th></tr></thead>
+      <tbody>{data.items.map((header) => <tr key={`${header.kind}:${header.id}`}>
+        <td>{header.kind === "ONLINE_SALE" ? <>
+          <strong>{header.documentCode}</strong>
+          <div className="table-subtle">{header.orderCode}</div>
+        </> : <button type="button" className="admin-btn secondary" onClick={() => onOpen(header.id)}>{header.documentCode}</button>}</td>
+        <td>{header.kind === "ONLINE_SALE" ? "Xuất bán online" : header.kind === "IMPORT" ? "Nhập kho" : "Xuất bán trực tiếp"}</td>
         <td>{stockTime.format(new Date(header.occurredAt))}</td><td>{header.postedAt ? "Đã chốt" : "Nháp"}</td>
-        <td>{header.salesCode ? <Link href={`/inventory/documents/${header.id}/print?kind=sale`}>{header.salesCode}</Link> : "–"}</td>
+        <td>{header.kind === "ONLINE_SALE" ? <Link className="admin-btn secondary" href={`/orders/${header.id}/packing-slip`}>Phiếu giao hàng</Link>
+          : header.salesCode ? <Link href={`/inventory/documents/${header.id}/print?kind=sale`}>{header.salesCode}</Link> : "–"}</td>
       </tr>)}</tbody>
     </table></div>}
     {data && <InventoryPager meta={data.meta} onPage={setPage} />}

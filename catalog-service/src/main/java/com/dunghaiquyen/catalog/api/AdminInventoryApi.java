@@ -28,6 +28,12 @@ public class AdminInventoryApi {
         return ApiResponse.ok(documents.list(PAGE_SIZE, offset(current)), meta(current, documents.count()));
     }
 
+    @GetMapping("/document-register")
+    ApiResponse<List<InventoryDocuments.RegisterEntry>> documentRegister(@RequestParam(defaultValue="1") int page) {
+        int current = page(page);
+        return ApiResponse.ok(documents.register(PAGE_SIZE, offset(current)), meta(current, documents.registerCount()));
+    }
+
     @GetMapping("/documents/{id}")
     ApiResponse<InventoryDocuments.Document> document(@PathVariable UUID id) {
         return ApiResponse.ok(documents.get(id));

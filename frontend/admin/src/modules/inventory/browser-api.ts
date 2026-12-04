@@ -1,6 +1,6 @@
 import { browserApiRequest, browserApiRequestEnvelope } from "@/modules/api/browser-client";
 import { adminEndpoints } from "@/modules/api/endpoints";
-import type { InventoryBalance, InventoryBatch, InventoryDocument, InventoryDocumentHeader, InventoryDraft, InventoryItemResponse, InventoryPage, InventoryTransactionResponse, LedgerEntry, LedgerFilters, PageMeta } from "@/modules/inventory/types";
+import type { InventoryBalance, InventoryBatch, InventoryDocument, InventoryDraft, InventoryItemResponse, InventoryPage, InventoryRegisterEntry, InventoryTransactionResponse, LedgerEntry, LedgerFilters, PageMeta } from "@/modules/inventory/types";
 
 function toPage<T>(data: T[], meta: Record<string, unknown> | undefined): InventoryPage<T> {
   return { items: data, meta: { page: 1, limit: 0, total: 0, totalPages: 0, ...(meta as Partial<PageMeta> | undefined) } };
@@ -42,7 +42,7 @@ export async function listInventoryTransactionPage(page = 1, limit = 20) {
 }
 
 export async function listInventoryDocuments(page: number) {
-  const response = await browserApiRequestEnvelope<InventoryDocumentHeader[]>(adminEndpoints.inventoryDocuments, { query: { page } });
+  const response = await browserApiRequestEnvelope<InventoryRegisterEntry[]>(adminEndpoints.inventoryDocumentRegister, { query: { page }, cache: "no-store" });
   return toPage(response.data, response.meta);
 }
 

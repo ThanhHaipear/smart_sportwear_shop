@@ -13,14 +13,13 @@ type PrintLine = {
   receivedAt?: string;
 };
 
-export function InventoryPrint({ title, code, backHref, lines, fields, note, online = false, inbound = false }: {
+export function InventoryPrint({ title, code, backHref, lines, fields, note, inbound = false }: {
   title: string;
   code: string;
   backHref: string;
   lines: PrintLine[];
   fields: { label: string; value: string }[];
   note?: string | null;
-  online?: boolean;
   inbound?: boolean;
 }) {
   return <main className={`workspace ${styles.layout}`}>
@@ -28,7 +27,7 @@ export function InventoryPrint({ title, code, backHref, lines, fields, note, onl
       <Link className="admin-btn secondary" href={backHref}>Quay lại</Link>
       <button className="admin-btn" onClick={() => window.print()}>In phiếu</button>
     </div>
-    <article className={`${styles.sheet} ${online ? styles.online : ""}`}>
+    <article className={styles.sheet}>
       <header>
         <span>{code}</span>
         <h1>{title}</h1>

@@ -37,13 +37,6 @@
   gap: 12px;
 }
 
-.online dl {
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  padding: 16px;
-  background: #f0f5f6;
-  border-left: 4px solid #244e56;
-}
-
 .sheet dt {
   font-size: 13px;
 }
