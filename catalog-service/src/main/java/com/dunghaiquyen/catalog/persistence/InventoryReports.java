@@ -21,6 +21,7 @@ public class InventoryReports {
             and (cast(:variant as uuid) is null or v.id=:variant)
             and (:kind='' or t.transaction_type=:kind)
             and (:keyword='' or lower(v.sku) like :match or lower(p.name) like :match
+                 or lower(d.title) like :match or lower(d.related_order_code) like :match
                  or (d.id is not null and lower(concat(case when d.kind='IMPORT' then 'PN-' else 'PX-' end,d.document_no)) like :match)
                  or (d.kind='STORE_SALE' and d.posted_at is not null and lower(concat('BH-TT-',d.document_no)) like :match)
                  or (t.order_ref is not null and (lower(concat('ORD-',left(cast(t.order_ref as text),8))) like :match
@@ -38,7 +39,7 @@ public class InventoryReports {
                         Integer afterStock, Integer afterReserved, Instant occurredAt, Instant recordedAt, UUID documentId,
                         String documentCode, UUID orderId, String orderCode, UUID actorId, String note, boolean ledgerEntry) {}
     public record Summary(Instant openedAt, Instant from, Instant until, long opening, long inbound, long storeSales,
-                          long onlineSales, long returned, long adjustments, long closing) {}
+                          long onlineSales, long resends, long returned, long adjustments, long closing) {}
     public record Batch(UUID id, String sku, String productName, Instant receivedAt, int initial, int remaining,
                         UUID documentId, Integer ageDays, int available, long soldLast30Days) {}
 
@@ -57,7 +58,8 @@ public class InventoryReports {
         return query("""
                 select t.*,v.sku,d.document_no,d.kind,
                        case when d.id is not null then concat(case when d.kind='IMPORT' then 'PN-' else 'PX-' end,d.document_no) end document_code,
-                       case when t.order_ref is not null then upper(concat('ORD-',left(cast(t.order_ref as text),8))) end order_code
+                       case when t.order_ref is not null then upper(concat('ORD-',left(cast(t.order_ref as text),8)))
+                            else d.related_order_code end order_code
                 """ + FROM + " order by t.created_at desc,t.id desc limit :limit offset :offset", filter)
                 .param("limit", limit).param("offset", offset).query((rs, row) -> new Entry(
                         rs.getObject("id", UUID.class), rs.getObject("variant_id", UUID.class), rs.getString("sku"),
@@ -85,8 +87,9 @@ public class InventoryReports {
                   coalesce(sum(delta) filter(where in_period and kind='IMPORT'),0) inbound,
                   -coalesce(sum(delta) filter(where in_period and kind='STORE_SALE'),0) store_sales,
                   -coalesce(sum(delta) filter(where in_period and kind='ONLINE_SALE'),0) online_sales,
+                  -coalesce(sum(delta) filter(where in_period and kind='RESEND'),0) resends,
                   coalesce(sum(delta) filter(where in_period and kind='ONLINE_RESTOCK'),0) returned,
-                  coalesce(sum(delta) filter(where in_period and kind not in ('IMPORT','STORE_SALE','ONLINE_SALE','ONLINE_RESTOCK')
+                  coalesce(sum(delta) filter(where in_period and kind not in ('IMPORT','STORE_SALE','ONLINE_SALE','RESEND','ONLINE_RESTOCK')
                     and not (created_at=:opened and kind='OPENING')),0) adjustments,
                   coalesce(sum(delta),0) closing
                 from (
@@ -99,7 +102,7 @@ public class InventoryReports {
                 """).param("from", lower).param("until", upper).param("opened", cutoff).param("variant", filter.variant())
                 .query((rs, row) -> new Summary(openedAt, periodStart.toInstant(), periodEnd == null ? null : periodEnd.toInstant(),
                         rs.getLong("opening"), rs.getLong("inbound"), rs.getLong("store_sales"), rs.getLong("online_sales"),
-                        rs.getLong("returned"), rs.getLong("adjustments"), rs.getLong("closing"))).single();
+                        rs.getLong("resends"), rs.getLong("returned"), rs.getLong("adjustments"), rs.getLong("closing"))).single();
     }
 
     private static final String BATCHES = """

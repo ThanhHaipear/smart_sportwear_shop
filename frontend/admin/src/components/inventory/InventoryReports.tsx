@@ -8,7 +8,7 @@ import { InventoryPager, stockTime, useInventoryData } from "./inventory-view";
 import { VariantCombobox } from "./VariantCombobox";
 
 const labels: Record<string, string> = {
-  IMPORT: "Nhập kho", STORE_SALE: "Bán trực tiếp", ONLINE_SALE: "Bán online", ONLINE_RESTOCK: "Hoàn hàng online",
+  IMPORT: "Nhập kho", STORE_SALE: "Bán trực tiếp", ONLINE_SALE: "Bán online", RESEND: "Xuất giao lại", ONLINE_RESTOCK: "Hoàn hàng online",
   OPENING: "Tồn mở sổ", ADJUSTMENT_UP: "Điều chỉnh tăng", ADJUSTMENT_DOWN: "Điều chỉnh giảm", EXPORT: "Xuất kho"
 };
 
@@ -61,9 +61,9 @@ function Ledger({ options, onOpen }: { options: InventoryItemResponse[]; onOpen:
     {summary && summary.until !== summary.from && <>
       <p className="table-subtle">Đối chiếu từ {formatTime(summary.from)}{summary.until ? " đến hết ngày đã chọn" : " đến hiện tại"} theo ngày ghi sổ. Tổng hợp tính mọi biến động của phạm vi SKU đang chọn.</p>
       <div className="table-scroll"><table className="data-table">
-        <thead><tr><th>Tồn đầu</th><th>Nhập</th><th>Bán trực tiếp</th><th>Bán online</th><th>Hoàn</th><th>Điều chỉnh</th><th>Tồn cuối</th></tr></thead>
+        <thead><tr><th>Tồn đầu</th><th>Nhập</th><th>Bán trực tiếp</th><th>Bán online</th><th>Giao lại</th><th>Hoàn</th><th>Điều chỉnh</th><th>Tồn cuối</th></tr></thead>
         <tbody><tr><td>{summary.opening}</td><td>{summary.inbound}</td><td>{summary.storeSales}</td><td>{summary.onlineSales}</td>
-          <td>{summary.returned}</td><td>{summary.adjustments}</td><td><strong>{summary.closing}</strong></td></tr></tbody>
+          <td>{summary.resends}</td><td>{summary.returned}</td><td>{summary.adjustments}</td><td><strong>{summary.closing}</strong></td></tr></tbody>
       </table></div>
     </>}
     {ledger.data?.items.length === 0 && <p>Không có biến động phù hợp.</p>}
@@ -79,6 +79,7 @@ function Ledger({ options, onOpen }: { options: InventoryItemResponse[]; onOpen:
             {entry.orderId && (["ONLINE_SALE", "ONLINE_RESTOCK"].includes(entry.type)
               ? <Link href={`/orders/${entry.orderId}/packing-slip`}>{entry.orderCode}</Link>
               : <Link href={`/orders?keyword=${encodeURIComponent(entry.orderCode ?? "")}`}>{entry.orderCode}</Link>)}
+            {!entry.orderId && entry.orderCode && <div className="table-subtle">{entry.orderCode}</div>}
             {!entry.documentId && !entry.orderId && "–"}</td>
           <td title={entry.actorId ?? undefined}>{entry.actorId?.slice(0, 8) ?? "–"}</td><td>{entry.note || "–"}</td>
         </tr>;

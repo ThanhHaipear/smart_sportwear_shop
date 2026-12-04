@@ -25,11 +25,14 @@ export default async function PrintStockDocumentPage({ params, searchParams }: {
   const inbound = header.kind === "IMPORT";
   const sale = kind === "sale";
   return <InventoryPrint
-    title={sale ? "PHIẾU BÁN HÀNG TẠI CỬA HÀNG" : inbound ? "PHIẾU NHẬP KHO" : "PHIẾU XUẤT KHO"}
+    title={sale ? "PHIẾU BÁN HÀNG TẠI CỬA HÀNG" : inbound ? "PHIẾU NHẬP KHO"
+      : header.kind === "RESEND" ? "PHIẾU XUẤT GIAO LẠI" : "PHIẾU XUẤT KHO"}
     code={sale ? header.salesCode! : header.documentCode} backHref="/inventory" inbound={inbound}
     fields={[
       ...(sale ? [{ label: "Mã phiếu xuất", value: header.documentCode }] : []),
-      { label: inbound ? "Ngày giờ nhận" : "Ngày giờ bán", value: dateTime.format(new Date(header.occurredAt)) },
+      ...(header.title ? [{ label: "Tên phiếu", value: header.title }] : []),
+      ...(header.relatedOrderCode ? [{ label: "Mã đơn gốc", value: header.relatedOrderCode }] : []),
+      { label: inbound ? "Ngày giờ nhận" : "Ngày giờ xuất", value: dateTime.format(new Date(header.occurredAt)) },
       { label: "Ngày giờ chốt", value: dateTime.format(new Date(document.header.postedAt)) },
       { label: "Người chốt", value: employee?.fullName || header.postedBy || "–" }
     ]}

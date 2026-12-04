@@ -30,7 +30,7 @@ function fromDocumentLine(line: InventoryDocumentLine, initial: InventoryDocumen
   };
 }
 
-export function InventoryDocumentForm({ id, kind, initial, options, onSaved, onClose }: {
+export function InventoryDocumentForm({ id, kind: initialKind, initial, options, onSaved, onClose }: {
   id: string;
   kind: DocumentKind;
   initial?: InventoryDocument;
@@ -39,8 +39,11 @@ export function InventoryDocumentForm({ id, kind, initial, options, onSaved, onC
   onClose: () => void;
 }) {
   const [document, setDocument] = useState(initial);
+  const [kind, setKind] = useState(initialKind);
   const [time, setTime] = useState(() => localDateTime(initial?.header.occurredAt ?? new Date()));
   const [note, setNote] = useState(initial?.header.note ?? "");
+  const [title, setTitle] = useState(initial?.header.title ?? "");
+  const [relatedOrderCode, setRelatedOrderCode] = useState(initial?.header.relatedOrderCode ?? "");
   const [lines, setLines] = useState<FormLine[]>(() => initial
     ? initial.lines.map((line) => fromDocumentLine(line, initial))
     : [{ key: id, variantId: "", quantity: 1, time: "" }]);
@@ -49,6 +52,7 @@ export function InventoryDocumentForm({ id, kind, initial, options, onSaved, onC
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const inbound = kind === "IMPORT";
+  const resend = kind === "RESEND";
   const posted = document?.header.postedAt;
 
   function changeLine(key: string, updates: Partial<FormLine>) {
@@ -65,13 +69,15 @@ export function InventoryDocumentForm({ id, kind, initial, options, onSaved, onC
       return;
     }
     await run(async () => {
-      const draft = { id, kind, occurredAt: toInstant(time), note: note.trim(),
+      const draft = { id, kind, occurredAt: toInstant(time), note: note.trim(), title: title.trim(),
+        relatedOrderCode: resend ? relatedOrderCode.trim() : "",
         lines: lines.map((line) => ({ variantId: line.variantId, quantity: line.quantity,
           occurredAt: inbound && line.time ? toInstant(line.time) : undefined })) };
       let saved = await saveInventoryDraft(draft, document?.header.revision);
       // A lost response from draft creation may replay the original draft after the form was edited.
       if (!document && !saved.header.postedAt && (
         Date.parse(saved.header.occurredAt) !== Date.parse(draft.occurredAt) || (saved.header.note ?? "") !== draft.note
+        || (saved.header.title ?? "") !== draft.title || (saved.header.relatedOrderCode ?? "") !== draft.relatedOrderCode
         || saved.lines.length !== draft.lines.length || saved.lines.some((line, index) => {
           const input = draft.lines[index];
           return !input || line.variantId !== input.variantId || line.quantity !== input.quantity ||
@@ -89,9 +95,12 @@ export function InventoryDocumentForm({ id, kind, initial, options, onSaved, onC
     try {
       const updated = await operation();
       setDocument(updated);
+      setKind(updated.header.kind);
       setLines(updated.lines.map((line) => fromDocumentLine(line, updated)));
       setTime(localDateTime(updated.header.occurredAt));
       setNote(updated.header.note ?? "");
+      setTitle(updated.header.title ?? "");
+      setRelatedOrderCode(updated.header.relatedOrderCode ?? "");
       setDirty(false);
       setMessage(success);
       onSaved();
@@ -105,13 +114,15 @@ export function InventoryDocumentForm({ id, kind, initial, options, onSaved, onC
 
   return <section className="card panel">
     <div className="panel-header">
-      <h2>{inbound ? "Phiếu nhập kho" : "Phiếu xuất bán trực tiếp"}{document && ` · ${document.header.documentCode}`}</h2>
+      <h2>{inbound ? "Phiếu nhập kho" : resend ? "Phiếu xuất giao lại" : "Phiếu xuất kho"}{document && ` · ${document.header.documentCode}`}</h2>
       <button type="button" className="admin-btn secondary" onClick={onClose}>Đóng</button>
     </div>
     {message && <p className="action-message" role={failed ? "alert" : "status"}>{message}</p>}
     {posted && document ? <>
       <p>Đã chốt lúc {stockTime.format(new Date(posted))} · {document.header.postedBy}</p>
-      <p>{inbound ? "Nhận hàng" : "Bán tại quầy"} lúc {stockTime.format(new Date(document.header.occurredAt))}</p>
+      <p>{inbound ? "Nhận hàng" : resend ? "Xuất giao lại" : "Bán tại quầy"} lúc {stockTime.format(new Date(document.header.occurredAt))}</p>
+      {document.header.title && <p><strong>Tên phiếu</strong> · {document.header.title}</p>}
+      {document.header.relatedOrderCode && <p><strong>Mã đơn gốc</strong> · <Link href={`/orders?keyword=${encodeURIComponent(document.header.relatedOrderCode)}`}>{document.header.relatedOrderCode}</Link></p>}
       {document.header.note && <p>{document.header.note}</p>}
       <div className="table-scroll"><table className="data-table">
         <thead><tr><th>SKU</th><th>Sản phẩm</th><th>Size / màu</th><th>Số lượng</th>{inbound && <th>Thực nhận</th>}</tr></thead>
@@ -127,7 +138,16 @@ export function InventoryDocumentForm({ id, kind, initial, options, onSaved, onC
     </> : <form onSubmit={save}>
       <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className="admin-inline-form wrap">
-          <label>{inbound ? "Ngày giờ nhập (VN)" : "Ngày giờ bán (VN)"} <input className="admin-input" type="datetime-local" required value={time} onChange={(event) => { setTime(event.target.value); setDirty(true); }} /></label>
+          {!inbound && <label>Loại xuất <select className="select" value={kind} disabled={!!document} onChange={(event) => {
+            setKind(event.target.value === "RESEND" ? "RESEND" : "STORE_SALE"); setDirty(true);
+          }}>
+            <option value="STORE_SALE">Bán trực tiếp</option><option value="RESEND">Giao lại đơn online</option>
+          </select></label>}
+          <label>Tên phiếu <input className="admin-input" maxLength={160} placeholder={resend ? "Ví dụ: Giao lại lần 2 – H01" : "Nhập tên để dễ tra cứu"}
+            value={title} onChange={(event) => { setTitle(event.target.value); setDirty(true); }} /></label>
+          {resend && <label>Mã đơn gốc <input className="admin-input" required maxLength={100} placeholder="Ví dụ: ORD-A6603660"
+            value={relatedOrderCode} onChange={(event) => { setRelatedOrderCode(event.target.value); setDirty(true); }} /></label>}
+          <label>{inbound ? "Ngày giờ nhập (VN)" : "Ngày giờ xuất (VN)"} <input className="admin-input" type="datetime-local" required value={time} onChange={(event) => { setTime(event.target.value); setDirty(true); }} /></label>
           <label>Ghi chú <input className="admin-input" maxLength={1000} value={note} onChange={(event) => { setNote(event.target.value); setDirty(true); }} /></label>
         </div>
         {lines.map((line, index) => <div className="admin-inline-form wrap" key={line.key}>

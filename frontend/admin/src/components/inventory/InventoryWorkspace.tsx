@@ -62,7 +62,7 @@ export function InventoryWorkspace({ initialItemsPage }: { initialItemsPage: Inv
           </nav>
           <div className={styles.actions}>
             <button type="button" className="admin-btn secondary" onClick={() => start("STORE_SALE")}>
-              Tạo phiếu xuất bán trực tiếp
+              Tạo phiếu xuất kho
             </button>
             <button type="button" className="admin-btn" onClick={() => start("IMPORT")}>
               Tạo phiếu nhập
@@ -175,11 +175,17 @@ function DocumentsList({ onOpen }: { onOpen: (id: string) => void }) {
         <td>{header.kind === "ONLINE_SALE" ? <>
           <strong>{header.documentCode}</strong>
           <div className="table-subtle">{header.orderCode}</div>
-        </> : <button type="button" className="admin-btn secondary" onClick={() => onOpen(header.id)}>{header.documentCode}</button>}</td>
-        <td>{header.kind === "ONLINE_SALE" ? "Xuất bán online" : header.kind === "IMPORT" ? "Nhập kho" : "Xuất bán trực tiếp"}</td>
+        </> : <>
+          <button type="button" className="admin-btn secondary" onClick={() => onOpen(header.id)}>{header.documentCode}</button>
+          {header.title && <div>{header.title}</div>}
+          {header.orderCode && <div className="table-subtle">{header.orderCode}</div>}
+        </>}</td>
+        <td>{header.kind === "ONLINE_SALE" ? "Xuất bán online" : header.kind === "IMPORT" ? "Nhập kho"
+          : header.kind === "RESEND" ? "Xuất giao lại" : "Xuất bán trực tiếp"}</td>
         <td>{stockTime.format(new Date(header.occurredAt))}</td><td>{header.postedAt ? "Đã chốt" : "Nháp"}</td>
         <td>{header.kind === "ONLINE_SALE" ? <Link className="admin-btn secondary" href={`/orders/${header.id}/packing-slip`}>Phiếu giao hàng</Link>
-          : header.salesCode ? <Link href={`/inventory/documents/${header.id}/print?kind=sale`}>{header.salesCode}</Link> : "–"}</td>
+          : header.salesCode ? <Link href={`/inventory/documents/${header.id}/print?kind=sale`}>{header.salesCode}</Link>
+          : header.kind === "RESEND" && header.postedAt ? <Link href={`/inventory/documents/${header.id}/print`}>Phiếu xuất giao lại</Link> : "–"}</td>
       </tr>)}</tbody>
     </table></div>}
     {data && <InventoryPager meta={data.meta} onPage={setPage} />}

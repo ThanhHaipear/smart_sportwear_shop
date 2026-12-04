@@ -23,10 +23,12 @@ export type InventoryPage<T> = {
   meta: PageMeta;
 };
 
-export type DocumentKind = "IMPORT" | "STORE_SALE";
+export type DocumentKind = "IMPORT" | "STORE_SALE" | "RESEND";
 export type InventoryDocumentHeader = {
   id: string;
   kind: DocumentKind;
+  title: string | null;
+  relatedOrderCode: string | null;
   documentCode: string;
   salesCode: string | null;
   occurredAt: string;
@@ -48,13 +50,15 @@ export type InventoryDocumentLine = {
   occurredAt: string;
 };
 export type InventoryDocument = { header: InventoryDocumentHeader; lines: InventoryDocumentLine[] };
-export type InventoryRegisterEntry = Pick<InventoryDocumentHeader, "id" | "documentCode" | "occurredAt" | "postedAt" | "salesCode"> & {
+export type InventoryRegisterEntry = Pick<InventoryDocumentHeader, "id" | "documentCode" | "occurredAt" | "postedAt" | "salesCode" | "title"> & {
   kind: DocumentKind | "ONLINE_SALE";
   orderCode: string | null;
 };
 export type InventoryDraft = {
   id: string;
   kind: DocumentKind;
+  title?: string;
+  relatedOrderCode?: string;
   occurredAt: string;
   note: string;
   lines: { variantId: string; quantity: number; occurredAt?: string }[];
@@ -86,6 +90,7 @@ export type InventoryBalance = {
   inbound: number;
   storeSales: number;
   onlineSales: number;
+  resends: number;
   returned: number;
   adjustments: number;
   closing: number;
