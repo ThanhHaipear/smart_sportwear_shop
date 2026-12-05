@@ -2,6 +2,7 @@
 import { listAdminSettings } from "@/modules/settings/api";
 import { SalesPrioritySettings } from "@/components/system/SalesPrioritySettings";
 import { InventoryUnitSettings } from "@/components/system/InventoryUnitSettings";
+import { SystemConfigSections } from "@/components/system/SystemConfigSections";
 import { loadPriorityCandidates, loadPriorityConfiguration } from "./sales-priority-actions";
 
 export default async function SystemConfigPage() {
@@ -15,15 +16,16 @@ export default async function SystemConfigPage() {
     <main className="workspace">
       <section className="page-title">
         <div>
-          <h1>Hệ thống</h1>
-          <p>Quản lý cấu hình sản phẩm và các tham số vận hành.</p>
+          <h1>Cấu hình</h1>
         </div>
       </section>
 
-      <InventoryUnitSettings />
-      <SalesPrioritySettings initial={priorities.data ?? null} initialCandidates={candidates.data ?? null}
-        initialSearchError={candidates.error ?? ""} />
-      <AdminSystemCenterClient initialSettings={settings} />
+      <SystemConfigSections
+        quantity={<InventoryUnitSettings />}
+        priority={<SalesPrioritySettings initial={priorities.data ?? null} initialCandidates={candidates.data ?? null}
+          initialSearchError={candidates.error ?? ""} />}
+        settings={<AdminSystemCenterClient initialSettings={settings} />}
+      />
     </main>
   );
 }

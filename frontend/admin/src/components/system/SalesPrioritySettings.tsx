@@ -138,16 +138,18 @@ export function SalesPrioritySettings({ initial, initialCandidates, initialSearc
     <section className="card panel">
       <div className="panel-header">
         <div>
-          <h2>Ưu tiên bán sản phẩm</h2>
-          <p className="panel-copy">Chọn sản phẩm còn hàng theo ngày nhập và lưu các kênh dự kiến để kết nối sau.</p>
+          <h2>Ưu tiên theo kênh bán</h2>
+          <p className="panel-copy">Lọc sản phẩm còn hàng, rồi chọn kênh ưu tiên cho từng sản phẩm.</p>
         </div>
       </div>
       <div className={styles.layout}>
         <section aria-label="Sản phẩm còn hàng">
           <form className={styles.filters} onSubmit={applyFilters}>
-            <input className="admin-input" aria-label="Tên sản phẩm hoặc SKU" placeholder="Tìm tên sản phẩm hoặc SKU"
-              value={typedKeyword} onChange={(event) => setTypedKeyword(event.target.value)} />
             <div className={styles.search}>
+              <label className={styles.keyword}>Tìm sản phẩm
+                <input className="admin-input" placeholder="Tên sản phẩm hoặc SKU"
+                  value={typedKeyword} onChange={(event) => setTypedKeyword(event.target.value)} />
+              </label>
               <label>Ngày nhập
                 <select className="select" value={dateMode} onChange={(event) => setDateMode(event.target.value as DateMode)}>
                   <option value="all">Tất cả ngày</option>
@@ -197,7 +199,7 @@ export function SalesPrioritySettings({ initial, initialCandidates, initialSearc
           </div>}
         </section>
         <section className={styles.selection} aria-label="Kênh ưu tiên">
-          <h3>Sản phẩm đã chọn</h3>
+          <h3>Sản phẩm đã chọn{selected.length > 0 ? ` (${selected.length})` : ""}</h3>
           {configuration && selected.length === 0 && <p className="table-subtle">Chọn sản phẩm rồi đánh dấu ít nhất một kênh.</p>}
           {!configuration && <p>Không tải được cấu hình ưu tiên bán.</p>}
           <ul className={styles.selected}>

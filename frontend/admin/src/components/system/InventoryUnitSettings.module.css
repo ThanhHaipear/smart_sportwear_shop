@@ -1,0 +1,91 @@
+.workspace {
+  display: grid;
+  gap: 16px;
+  max-width: 920px;
+}
+
+.sku {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sku legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.stock, .editor {
+  padding: 14px 16px;
+  border: 1px solid var(--admin-line);
+  border-radius: 12px;
+  background: #f8faff;
+}
+
+.stock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stock p, .status {
+  margin: 0;
+}
+
+.stock p + p {
+  margin-top: 4px;
+}
+
+.fields {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.quantities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 12px;
+}
+
+.quantities label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.quantities input {
+  width: 100%;
+}
+
+.conversion {
+  margin: 0;
+  color: var(--admin-accent-dark);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.confirmation {
+  display: grid;
+  gap: 8px;
+}
+
+.confirmation p {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
