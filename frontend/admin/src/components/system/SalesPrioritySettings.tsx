@@ -34,6 +34,7 @@ export function SalesPrioritySettings({ initial, initialCandidates, initialSearc
   const request = useRef(0);
   const dirty = JSON.stringify(selected) !== JSON.stringify(configuration?.selections ?? []);
   const selectionBusy = saving || selectingAll;
+  const withoutChannels = selected.filter((item) => item.channels.length === 0).length;
 
   async function find(query: PrioritySearch) {
     const attempt = ++request.current;
@@ -93,7 +94,7 @@ export function SalesPrioritySettings({ initial, initialCandidates, initialSearc
       }
       const additions = result.data;
       setSelected((current) => [...current, ...additions]);
-      setMessage(additions.length ? `Đã chọn thêm ${additions.length} sản phẩm. Hãy chọn kênh cho các sản phẩm mới.`
+      setMessage(additions.length ? `Đã chọn thêm ${additions.length} sản phẩm.`
         : "Đã chọn mọi sản phẩm khớp bộ lọc.");
     } catch {
       setError("Không chọn được tất cả sản phẩm. Vui lòng thử lại.");
@@ -102,10 +103,13 @@ export function SalesPrioritySettings({ initial, initialCandidates, initialSearc
     }
   }
 
-  function toggle(productId: string, channel: PriorityChannel) {
-    setSelected((current) => current.map((item) => item.productId !== productId ? item : {
-      ...item,
-      channels: item.channels.includes(channel) ? item.channels.filter((value) => value !== channel) : [...item.channels, channel]
+  function toggleChannel(channel: PriorityChannel, enabled: boolean) {
+    setSelected((current) => current.map((item) => {
+      if (item.channels.includes(channel) === enabled) return item;
+      return {
+        ...item,
+        channels: enabled ? [...item.channels, channel] : item.channels.filter((value) => value !== channel)
+      };
     }));
     setMessage("");
   }
@@ -139,7 +143,7 @@ export function SalesPrioritySettings({ initial, initialCandidates, initialSearc
       <div className="panel-header">
         <div>
           <h2>Ưu tiên theo kênh bán</h2>
-          <p className="panel-copy">Lọc sản phẩm còn hàng, rồi chọn kênh ưu tiên cho từng sản phẩm.</p>
+          <p className="panel-copy">Chọn sản phẩm còn hàng, rồi dùng thanh kênh chung để áp dụng cho cả nhóm.</p>
         </div>
       </div>
       <div className={styles.layout}>
@@ -198,28 +202,42 @@ export function SalesPrioritySettings({ initial, initialCandidates, initialSearc
             <button type="button" className="admin-btn secondary" disabled={selectingAll || !results?.hasMore} onClick={() => void find({ ...search, page: search.page + 1 })}>Sau</button>
           </div>}
         </section>
-        <section className={styles.selection} aria-label="Kênh ưu tiên">
+        <section className={styles.selection} aria-label="Sản phẩm đã chọn">
           <h3>Sản phẩm đã chọn{selected.length > 0 ? ` (${selected.length})` : ""}</h3>
-          {configuration && selected.length === 0 && <p className="table-subtle">Chọn sản phẩm rồi đánh dấu ít nhất một kênh.</p>}
+          {configuration && selected.length === 0 && <p className="table-subtle">Chọn sản phẩm để thiết lập kênh ưu tiên.</p>}
           {!configuration && <p>Không tải được cấu hình ưu tiên bán.</p>}
+          {selected.length > 0 && <fieldset className={styles.channelBar} disabled={selectionBusy || !configuration}>
+            <legend>Kênh áp dụng cho cả nhóm</legend>
+            <div className={styles.channels}>
+              {channels.map((channel) => {
+                const activeCount = selected.filter((item) => item.channels.includes(channel)).length;
+                const checked = activeCount === selected.length;
+                const mixed = activeCount > 0 && !checked;
+                return <label className="admin-check" key={channel}>
+                  <input type="checkbox" checked={checked}
+                    ref={(input) => { if (input) input.indeterminate = mixed; }}
+                    onChange={(event) => toggleChannel(channel, event.target.checked)} />
+                  {priorityChannels[channel]}
+                </label>;
+              })}
+            </div>
+            {withoutChannels > 0 && <p className="table-subtle">{withoutChannels} sản phẩm chưa có kênh ưu tiên.</p>}
+          </fieldset>}
           <ul className={styles.selected}>
             {selected.map((item) => <li key={item.productId}>
-              <div className={styles.selectionHead}>
+              <div>
                 <strong>{item.name}</strong>
-                <button type="button" className="admin-btn secondary" disabled={selectionBusy} aria-label={`Bỏ chọn ${item.name}`}
-                  onClick={() => { setSelected((current) => current.filter((row) => row.productId !== item.productId)); setMessage(""); }}>Bỏ</button>
+                <p className="table-subtle">{item.channels.length
+                  ? item.channels.map((channel) => priorityChannels[channel]).join(" · ")
+                  : "Chưa có kênh"}</p>
               </div>
-              <div className={styles.channels}>
-                {channels.map((channel) => <label className="admin-check" key={channel}>
-                  <input type="checkbox" checked={item.channels.includes(channel)} disabled={selectionBusy} onChange={() => toggle(item.productId, channel)} />
-                  {priorityChannels[channel]}
-                </label>)}
-              </div>
+              <button type="button" className="admin-btn secondary" disabled={selectionBusy} aria-label={`Bỏ chọn ${item.name}`}
+                onClick={() => { setSelected((current) => current.filter((row) => row.productId !== item.productId)); setMessage(""); }}>Bỏ</button>
             </li>)}
           </ul>
           <div className={styles.buttons}>
             <button type="button" className="admin-btn secondary" disabled={selectionBusy} onClick={() => void loadOrSave(false)}>Tải lại</button>
-            <button type="button" className="admin-btn" disabled={!configuration || !dirty || selectionBusy || selected.some((item) => !item.channels.length)}
+            <button type="button" className="admin-btn" disabled={!configuration || !dirty || selectionBusy || withoutChannels > 0}
               onClick={() => void loadOrSave(true)}>{saving ? "Đang xử lý…" : "Lưu ưu tiên"}</button>
           </div>
           {error && <p role="alert">{error}</p>}

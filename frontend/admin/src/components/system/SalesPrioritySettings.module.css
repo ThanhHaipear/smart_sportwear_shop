@@ -33,7 +33,7 @@
   flex-basis: 200px;
 }
 
-.filters .buttons button, .candidates button, .selectionHead button {
+.filters .buttons button, .candidates button, .selected button {
   min-height: 38px;
   padding-inline: 12px;
 }
@@ -67,19 +67,34 @@
   padding: 10px 4px;
 }
 
-.candidates li, .selectionHead {
+.candidates li, .selected li {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
 }
 
-.candidates p {
+.candidates p, .selected p {
   margin: 4px 0 0;
 }
 
-.channels {
-  margin-top: 8px;
+.channelBar {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--admin-line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.channelBar legend {
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.channelBar p {
+  margin: 8px 0 0;
 }
 
 @media (max-width: 1030px) {
