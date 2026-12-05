@@ -130,7 +130,7 @@ public class InventoryReports {
                          and exists(select 1 from inventory_transactions s where s.order_ref=r.order_ref
                               and s.variant_id=r.variant_id and s.transaction_type='ONLINE_SALE' and s.ledger_entry
                               and s.created_at>=:recent)),0) recent_sales
-                """ + BATCHES + " order by b.received_at nulls last,b.recorded_at,b.id limit :limit offset :offset", filter)
+                """ + BATCHES + " order by b.received_at desc nulls last,b.recorded_at desc,b.id limit :limit offset :offset", filter)
                 .param("recent", start(today.minusDays(29))).param("limit", limit).param("offset", offset)
                 .query((rs, row) -> {
                     Timestamp stamp = rs.getTimestamp("received_at");

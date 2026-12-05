@@ -18,8 +18,18 @@ export function InventoryPager({ meta, onPage }: { meta: PageMeta; onPage: (page
   return (
     <div className="admin-pager">
       <span className="admin-pager-info">{meta.total} kết quả · Trang {meta.page}/{Math.max(1, meta.totalPages)}</span>
-      <button type="button" className="admin-btn secondary" disabled={meta.page <= 1} onClick={() => onPage(meta.page - 1)}>Trước</button>
-      <button type="button" className="admin-btn secondary" disabled={meta.page >= meta.totalPages} onClick={() => onPage(meta.page + 1)}>Sau</button>
+      <div className="admin-pager-controls">
+        <button type="button" className="admin-btn secondary" disabled={meta.page <= 1} onClick={() => onPage(meta.page - 1)}>Trước</button>
+        {meta.totalPages > 1 && (
+          <select className="select" aria-label="Chọn trang" value={meta.page} onChange={(event) => onPage(Number(event.target.value))}>
+            {Array.from({ length: meta.totalPages }, (_, index) => {
+              const page = index + 1;
+              return <option key={page} value={page}>Trang {page}</option>;
+            })}
+          </select>
+        )}
+        <button type="button" className="admin-btn secondary" disabled={meta.page >= meta.totalPages} onClick={() => onPage(meta.page + 1)}>Sau</button>
+      </div>
     </div>
   );
 }
