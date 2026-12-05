@@ -389,7 +389,7 @@ public class PublicCatalogRepository {
             "note",rs.getString("reason"),"createdById",uuid(rs,"actor_ref"),"createdByName",null,
             "createdAt",rs.getTimestamp("created_at").toInstant())).list();}
 
-    @Transactional public Map<String,Object> changeStock(UUID requestId,UUID variantId,int quantity,String type,String note,UUID actor){
+    @Transactional public Map<String,Object> changeStock(UUID requestId,UUID variantId,int quantity,String type,String note,UUID actor,UUID batchId){
         if (quantity<=0 || type==null) throw new ConflictException("Invalid inventory operation");
         int delta=switch(type){
             case "IMPORT","ADJUSTMENT_UP" -> quantity;
@@ -398,7 +398,7 @@ public class PublicCatalogRepository {
         };
         String key="admin-stock:"+(requestId==null?UUID.randomUUID():requestId);
         ledger.record(ledger.lock(variantId),new InventoryLedger.Movement(key,type,delta,0,Instant.now(),
-                null,null,null,actor,note));
+                null,null,null,actor,note),batchId);
         return inventoryItem(variantId);
     }
     private Map<String,Object> inventoryItem(UUID variantId){return jdbc.sql("""

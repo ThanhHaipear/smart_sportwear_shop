@@ -15,7 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class AdminCatalogApi {
     private final PublicCatalogRepository repository; private final CatalogImageStorage images;
     public AdminCatalogApi(PublicCatalogRepository repository,CatalogImageStorage images){this.repository=repository;this.images=images;}
-    public record StockRequest(UUID requestId,UUID variantId,int quantity,String note,String type){}
+    public record StockRequest(UUID requestId,UUID variantId,int quantity,String note,String type,UUID batchId){}
     @GetMapping("/products") ApiResponse<List<Map<String,Object>>> products(@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int limit){
         int p=Math.max(1,page),l=Math.max(1,Math.min(limit,100));long total=repository.adminProductCount();
         return ApiResponse.ok(repository.adminProducts(l,(p-1)*l),meta(p,l,total));}
@@ -42,8 +42,8 @@ public class AdminCatalogApi {
     @PostMapping("/brands") @ResponseStatus(HttpStatus.CREATED) ApiResponse<Map<String,Object>> createBrand(@RequestBody Map<String,Object> body){return ApiResponse.ok(repository.createBrand(body));}
     @PatchMapping("/brands/{id}") ApiResponse<Map<String,Object>> updateBrand(@PathVariable UUID id,@RequestBody Map<String,Object> body){return ApiResponse.ok(repository.updateBrand(id,body));}
     @DeleteMapping("/brands/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) void deleteBrand(@PathVariable UUID id){repository.deleteBrand(id);}
-    @PostMapping("/inventory/import") @ResponseStatus(HttpStatus.CREATED) ApiResponse<Map<String,Object>> importStock(@RequestHeader("X-User-Id")UUID actor,@RequestBody StockRequest body){return ApiResponse.ok(repository.changeStock(body.requestId(),body.variantId(),body.quantity(),"IMPORT",body.note(),actor));}
-    @PostMapping("/inventory/export") @ResponseStatus(HttpStatus.CREATED) ApiResponse<Map<String,Object>> exportStock(@RequestHeader("X-User-Id")UUID actor,@RequestBody StockRequest body){return ApiResponse.ok(repository.changeStock(body.requestId(),body.variantId(),body.quantity(),"EXPORT",body.note(),actor));}
-    @PostMapping("/inventory/adjust") @ResponseStatus(HttpStatus.CREATED) ApiResponse<Map<String,Object>> adjustStock(@RequestHeader("X-User-Id")UUID actor,@RequestBody StockRequest body){return ApiResponse.ok(repository.changeStock(body.requestId(),body.variantId(),body.quantity(),body.type(),body.note(),actor));}
+    @PostMapping("/inventory/import") @ResponseStatus(HttpStatus.CREATED) ApiResponse<Map<String,Object>> importStock(@RequestHeader("X-User-Id")UUID actor,@RequestBody StockRequest body){return ApiResponse.ok(repository.changeStock(body.requestId(),body.variantId(),body.quantity(),"IMPORT",body.note(),actor,body.batchId()));}
+    @PostMapping("/inventory/export") @ResponseStatus(HttpStatus.CREATED) ApiResponse<Map<String,Object>> exportStock(@RequestHeader("X-User-Id")UUID actor,@RequestBody StockRequest body){return ApiResponse.ok(repository.changeStock(body.requestId(),body.variantId(),body.quantity(),"EXPORT",body.note(),actor,body.batchId()));}
+    @PostMapping("/inventory/adjust") @ResponseStatus(HttpStatus.CREATED) ApiResponse<Map<String,Object>> adjustStock(@RequestHeader("X-User-Id")UUID actor,@RequestBody StockRequest body){return ApiResponse.ok(repository.changeStock(body.requestId(),body.variantId(),body.quantity(),body.type(),body.note(),actor,body.batchId()));}
     private Map<String,Object> meta(int page,int limit,long total){return Map.of("page",page,"limit",limit,"total",total,"totalPages",total==0?0:(total+limit-1)/limit);}
 }

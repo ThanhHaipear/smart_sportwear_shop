@@ -10,6 +10,7 @@ export const adminEndpoints = {
   inventoryImport: "/api/v1/admin/inventory/import",
   inventoryExport: "/api/v1/admin/inventory/export",
   inventoryAdjust: "/api/v1/admin/inventory/adjust",
+  inventoryAdjustmentBatches: "/api/v1/admin/inventory/adjustment-batches",
   inventoryDocuments: "/api/v1/admin/inventory/documents",
   inventoryDocumentRegister: "/api/v1/admin/inventory/document-register",
   salesPriorities: "/api/v1/admin/inventory/sales-priorities",

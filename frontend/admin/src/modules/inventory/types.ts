@@ -108,6 +108,13 @@ export type InventoryBatch = {
   soldLast30Days: number;
 };
 
+export type InventoryAdjustmentBatch = {
+  id: string;
+  receivedAt: string;
+  remaining: number;
+  documentCode: string | null;
+};
+
 export type InventoryTransactionResponse = {
   id: string;
   variantId: string;

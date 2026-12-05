@@ -82,6 +82,11 @@ public class AdminInventoryApi {
         return ApiResponse.ok(reports.batches(filter, PAGE_SIZE, offset(current)), meta(current, reports.batchCount(filter)));
     }
 
+    @GetMapping("/adjustment-batches")
+    ApiResponse<List<InventoryReports.AdjustmentBatch>> adjustmentBatches(@RequestParam UUID variant) {
+        return ApiResponse.ok(reports.adjustmentBatches(variant));
+    }
+
     @GetMapping("/online-sales/{id}")
     ApiResponse<Map<String, Object>> onlineSale(@PathVariable UUID id) {
         var recordedAt = reports.onlineSaleRecordedAt(id);

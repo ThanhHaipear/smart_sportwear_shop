@@ -37,6 +37,14 @@ public class InventoryLedger {
     // Callers hold the row lock and share the transaction with their source document or reservation.
     @Transactional
     public void record(Balance balance, Movement movement) {
+        record(balance, movement, null);
+    }
+
+    @Transactional
+    public void record(Balance balance, Movement movement, UUID batchId) {
+        if (batchId != null && (!"ADJUSTMENT_UP".equals(movement.type()) || movement.delta() <= 0)) {
+            throw new ConflictException("Chỉ có thể chọn lô nhập khi tăng tồn.");
+        }
         if (recorded(movement.key())) return;
         int stock = Math.addExact(balance.stock(), movement.delta());
         int reserved = Math.addExact(balance.reserved(), movement.reservedDelta());
@@ -44,7 +52,15 @@ public class InventoryLedger {
             throw new ConflictException("Insufficient available stock: " + balance.variantId());
         }
         UUID transaction = insert(balance, movement, stock, reserved);
-        if (movement.delta() > 0) {
+        if (batchId != null) {
+            int updated = jdbc.sql("""
+                    update inventory_batches
+                    set remaining_quantity=remaining_quantity+:quantity, adjustment_quantity=adjustment_quantity+:quantity
+                    where id=:batch and variant_id=:variant and received_at is not null
+                    """).param("quantity", movement.delta()).param("batch", batchId).param("variant", balance.variantId()).update();
+            if (updated == 0) throw new ConflictException("Lô nhập đã chọn không hợp lệ cho SKU này.");
+            addAllocation(transaction, batchId, movement.delta());
+        } else if (movement.delta() > 0) {
             addBatch(balance.variantId(), transaction, movement.delta(),
                     movement.type().equals("IMPORT") ? movement.occurredAt() : null, false);
         } else {

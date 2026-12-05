@@ -1,6 +1,6 @@
 import { browserApiRequest, browserApiRequestEnvelope } from "@/modules/api/browser-client";
 import { adminEndpoints } from "@/modules/api/endpoints";
-import type { InventoryBalance, InventoryBatch, InventoryDocument, InventoryDraft, InventoryItemResponse, InventoryPage, InventoryRegisterEntry, InventoryTransactionResponse, LedgerEntry, LedgerFilters, PageMeta } from "@/modules/inventory/types";
+import type { InventoryAdjustmentBatch, InventoryBalance, InventoryBatch, InventoryDocument, InventoryDraft, InventoryItemResponse, InventoryPage, InventoryRegisterEntry, InventoryTransactionResponse, LedgerEntry, LedgerFilters, PageMeta } from "@/modules/inventory/types";
 
 function toPage<T>(data: T[], meta: Record<string, unknown> | undefined): InventoryPage<T> {
   return { items: data, meta: { page: 1, limit: 0, total: 0, totalPages: 0, ...(meta as Partial<PageMeta> | undefined) } };
@@ -20,11 +20,15 @@ export async function exportStock(input: { variantId: string; quantity: number; 
   });
 }
 
-export async function adjustStock(input: { variantId: string; type: string; quantity: number; note?: string; requestId?: string }) {
+export async function adjustStock(input: { variantId: string; type: string; quantity: number; note?: string; requestId?: string; batchId?: string }) {
   return browserApiRequest<InventoryItemResponse>(adminEndpoints.inventoryAdjust, {
     method: "POST",
     body: JSON.stringify({ ...input, requestId: input.requestId ?? crypto.randomUUID() })
   });
+}
+
+export function listInventoryAdjustmentBatches(variant: string) {
+  return browserApiRequest<InventoryAdjustmentBatch[]>(adminEndpoints.inventoryAdjustmentBatches, { query: { variant }, cache: "no-store" });
 }
 
 export async function listInventoryPage(page = 1, limit = 25, keyword?: string) {

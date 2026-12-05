@@ -42,6 +42,21 @@ public class InventoryReports {
                           long onlineSales, long resends, long returned, long adjustments, long closing) {}
     public record Batch(UUID id, String sku, String productName, Instant receivedAt, int initial, int remaining,
                         UUID documentId, Integer ageDays, int available, long soldLast30Days) {}
+    public record AdjustmentBatch(UUID id, Instant receivedAt, int remaining, String documentCode) {}
+
+    public List<AdjustmentBatch> adjustmentBatches(UUID variant) {
+        return jdbc.sql("""
+                select b.id,b.received_at,b.remaining_quantity,d.document_no
+                from inventory_batches b join inventory_transactions i on i.id=b.incoming_transaction_id
+                left join inventory_documents d on d.id=i.document_id
+                where b.variant_id=:variant and b.received_at is not null
+                order by b.received_at desc,b.recorded_at desc,b.id
+                """).param("variant", variant).query((rs, row) -> {
+                    Long documentNumber = rs.getObject("document_no", Long.class);
+                    return new AdjustmentBatch(rs.getObject("id", UUID.class), rs.getTimestamp("received_at").toInstant(),
+                            rs.getInt("remaining_quantity"), documentNumber == null ? null : "PN-" + documentNumber);
+                }).list();
+    }
 
     private JdbcClient.StatementSpec query(String sql, Filter filter) {
         String keyword = filter.keyword() == null ? "" : filter.keyword().trim().toLowerCase(Locale.ROOT);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
-import { adjustStock, getInventoryDocument, listInventoryDocuments, listInventoryPage } from "@/modules/inventory/browser-api";
+import { adjustStock, getInventoryDocument, listInventoryAdjustmentBatches, listInventoryDocuments, listInventoryPage } from "@/modules/inventory/browser-api";
 import type { DocumentKind, InventoryDocument, InventoryItemResponse, InventoryPage } from "@/modules/inventory/types";
 import { InventoryDocumentForm } from "./InventoryDocumentForm";
 import { InventoryReports } from "./InventoryReports";
@@ -119,27 +119,36 @@ function CurrentStock({ initial }: { initial: InventoryPage<InventoryItemRespons
 }
 
 function AdjustStock({ options, onSaved }: { options: InventoryItemResponse[]; onSaved: () => void }) {
-  const [variant, setVariant] = useState<InventoryItemResponse | null>(null);
+  const [variantId, setVariantId] = useState("");
   const [direction, setDirection] = useState("ADJUSTMENT_UP");
+  const [batchChoice, setBatchChoice] = useState("");
+  const [batchVersion, setBatchVersion] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const request = useRef<{ key: string; id: string } | null>(null);
+  const increasing = direction === "ADJUSTMENT_UP";
+  const loadBatches = useCallback(() => variantId && increasing ? listInventoryAdjustmentBatches(variantId) : Promise.resolve([]), [variantId, increasing]);
+  const batches = useInventoryData(loadBatches, null, batchVersion);
+  const batchReady = !increasing || (batches.data !== null && (
+    batchChoice === "unknown" || batches.data.some((batch) => batch.id === batchChoice)
+  ));
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!variant || !note.trim() || busy) return;
-    const input = { variantId: variant.variantId, type: direction, quantity, note: note.trim() };
+    if (!variantId || !note.trim() || busy || !batchReady) return;
+    const batchId = increasing && batchChoice !== "unknown" ? batchChoice : undefined;
+    const input = { variantId, type: direction, quantity, note: note.trim(), batchId };
     const key = JSON.stringify(input);
     if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
     setBusy(true);
     try {
-      const updated = await adjustStock({ ...input, requestId: request.current.id });
+      await adjustStock({ ...input, requestId: request.current.id });
       request.current = null;
-      setVariant(updated);
       setNote("");
-      setMessage("Đã ghi điều chỉnh vào sổ kho.");
+      setMessage(batchId ? "Đã tăng tồn cho lô nhập đã chọn." : "Đã ghi điều chỉnh vào sổ kho.");
+      if (increasing) setBatchVersion((version) => version + 1);
       onSaved();
     } catch (failure) {
       setMessage(inventoryError(failure));
@@ -149,13 +158,34 @@ function AdjustStock({ options, onSaved }: { options: InventoryItemResponse[]; o
   }
 
   return <form className="admin-inline-form wrap" onSubmit={submit}>
-    <VariantCombobox options={options} value={variant?.variantId ?? ""} onChange={setVariant} />
-    <select className="select" aria-label="Loại điều chỉnh" value={direction} onChange={(event) => setDirection(event.target.value)}>
+    <VariantCombobox options={options} value={variantId} onChange={(item) => {
+      if (item.variantId === variantId) return;
+      setVariantId(item.variantId);
+      setBatchChoice("");
+    }} />
+    <select className="select" aria-label="Loại điều chỉnh" value={direction} onChange={(event) => {
+      setDirection(event.target.value);
+      setBatchChoice("");
+    }}>
       <option value="ADJUSTMENT_UP">Tăng tồn</option><option value="ADJUSTMENT_DOWN">Giảm tồn</option>
     </select>
+    {increasing && variantId && <>
+      <select className="select" aria-label="Lô nhập để tăng tồn" value={batchChoice} required disabled={busy || !batches.data}
+        onChange={(event) => setBatchChoice(event.target.value)}>
+        <option value="" disabled>{batches.loading ? "Đang tải lô nhập…" : "Chọn lô theo ngày nhập"}</option>
+        {batches.data?.map((batch) => <option key={batch.id} value={batch.id}>
+          {stockTime.format(new Date(batch.receivedAt))}{batch.documentCode ? ` · ${batch.documentCode}` : ""} · Còn {batch.remaining}
+        </option>)}
+        <option value="unknown">Chưa rõ ngày nhập</option>
+      </select>
+      {batches.error && <>
+        <span role="alert">{batches.error}</span>
+        <button type="button" className="admin-btn secondary" onClick={() => setBatchVersion((version) => version + 1)}>Tải lại lô nhập</button>
+      </>}
+    </>}
     <input className="admin-input" aria-label="Số lượng điều chỉnh" type="number" min={1} max={2147483647} required value={quantity} onChange={(event) => setQuantity(event.target.valueAsNumber || 0)} />
-    <input className="admin-input" aria-label="Lý do điều chỉnh" required maxLength={1000} placeholder="Lý do và mã phiếu gốc (nếu có)" value={note} onChange={(event) => setNote(event.target.value)} />
-    <button className="admin-btn" disabled={busy || !variant}>Ghi điều chỉnh</button>
+    <input className="admin-input" aria-label="Lý do điều chỉnh" required maxLength={1000} placeholder="Lý do điều chỉnh" value={note} onChange={(event) => setNote(event.target.value)} />
+    <button className="admin-btn" disabled={busy || !variantId || !batchReady}>Ghi điều chỉnh</button>
     {message && <span role="status">{message}</span>}
   </form>;
 }
