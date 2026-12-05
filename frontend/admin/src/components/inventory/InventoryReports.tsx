@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { getInventoryBalance, listInventoryBatches, listInventoryLedger } from "@/modules/inventory/browser-api";
 import type { InventoryItemResponse, LedgerFilters } from "@/modules/inventory/types";
+import { formatStockQuantity } from "@/modules/inventory/quantity";
 import { InventoryPager, stockTime, useInventoryData } from "./inventory-view";
 import { VariantCombobox } from "./VariantCombobox";
 
@@ -60,6 +61,8 @@ function Ledger({ options, onOpen }: { options: InventoryItemResponse[]; onOpen:
     {summary && summary.until === summary.from && <p className="table-subtle">Kỳ đã chọn kết thúc trước mốc mở sổ ({formatTime(summary.openedAt)}).</p>}
     {summary && summary.until !== summary.from && <>
       <p className="table-subtle">Đối chiếu từ {formatTime(summary.from)}{summary.until ? " đến hết ngày đã chọn" : " đến hiện tại"} theo ngày ghi sổ. Tổng hợp tính mọi biến động của phạm vi SKU đang chọn.</p>
+      {summary.baseUnit ? <p>Đơn vị ghi sổ · {summary.baseUnit}</p> : !applied.variant &&
+        <p className="table-subtle">Số liệu cộng theo đơn vị cơ sở của từng SKU. Chọn một SKU để xem theo đơn vị của sản phẩm.</p>}
       <div className="table-scroll"><table className="data-table">
         <thead><tr><th>Tồn đầu</th><th>Nhập</th><th>Bán trực tiếp</th><th>Bán online</th><th>Giao lại</th><th>Hoàn</th><th>Điều chỉnh</th><th>Tồn cuối</th></tr></thead>
         <tbody><tr><td>{summary.opening}</td><td>{summary.inbound}</td><td>{summary.storeSales}</td><td>{summary.onlineSales}</td>
@@ -73,7 +76,7 @@ function Ledger({ options, onOpen }: { options: InventoryItemResponse[]; onOpen:
         const delta = entry.beforeStock === null || entry.afterStock === null ? null : entry.afterStock - entry.beforeStock;
         return <tr key={entry.id}>
           <td>{formatTime(entry.occurredAt)}</td><td>{formatTime(entry.recordedAt)}</td><td>{entry.sku}</td>
-          <td>{labels[entry.type] ?? entry.type}</td><td>{delta === null ? entry.quantity : delta > 0 ? `+${delta}` : delta}</td>
+          <td>{labels[entry.type] ?? entry.type}</td><td>{delta !== null && delta > 0 ? "+" : ""}{formatStockQuantity(delta ?? entry.quantity, entry.baseUnit)}</td>
           <td>{entry.beforeStock ?? "–"} → {entry.afterStock ?? "–"}</td>
           <td>{entry.documentId && <button type="button" className="admin-btn secondary" onClick={() => onOpen(entry.documentId!)}>{entry.documentCode}</button>}
             {entry.orderId && (["ONLINE_SALE", "ONLINE_RESTOCK"].includes(entry.type)
@@ -111,7 +114,8 @@ function Batches({ onOpen }: { onOpen: (id: string) => void }) {
       <tbody>{data.items.map((batch) => <tr key={batch.id}>
         <td>{batch.sku}</td><td>{batch.productName}</td><td>{batch.receivedAt ? formatTime(batch.receivedAt) : "Chưa rõ ngày nhập"}</td>
         <td>{batch.ageDays === null ? "–" : `${batch.ageDays} ngày`}</td>
-        <td>{batch.initial}</td><td>{batch.remaining}</td><td>{batch.available}</td><td>{batch.soldLast30Days}</td>
+        <td>{formatStockQuantity(batch.initial, batch.baseUnit)}</td><td>{formatStockQuantity(batch.remaining, batch.baseUnit)}</td>
+        <td>{formatStockQuantity(batch.available, batch.baseUnit)}</td><td>{formatStockQuantity(batch.soldLast30Days, batch.baseUnit)}</td>
         <td>{batch.documentId ? <button type="button" className="admin-btn secondary" onClick={() => onOpen(batch.documentId!)}>Xem phiếu</button> : "–"}</td>
       </tr>)}</tbody>
     </table></div>}

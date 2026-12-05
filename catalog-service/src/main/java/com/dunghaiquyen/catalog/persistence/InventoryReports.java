@@ -37,11 +37,12 @@ public class InventoryReports {
     public record Filter(LocalDate from, LocalDate through, UUID variant, String kind, String keyword) {}
     public record Entry(UUID id, UUID variantId, String sku, String type, int quantity, Integer beforeStock,
                         Integer afterStock, Integer afterReserved, Instant occurredAt, Instant recordedAt, UUID documentId,
-                        String documentCode, UUID orderId, String orderCode, UUID actorId, String note, boolean ledgerEntry) {}
+                        String documentCode, UUID orderId, String orderCode, UUID actorId, String note, boolean ledgerEntry,
+                        String baseUnit) {}
     public record Summary(Instant openedAt, Instant from, Instant until, long opening, long inbound, long storeSales,
-                          long onlineSales, long resends, long returned, long adjustments, long closing) {}
+                          long onlineSales, long resends, long returned, long adjustments, long closing, String baseUnit) {}
     public record Batch(UUID id, String sku, String productName, Instant receivedAt, int initial, int remaining,
-                        UUID documentId, Integer ageDays, int available, long soldLast30Days) {}
+                        UUID documentId, Integer ageDays, int available, long soldLast30Days, String baseUnit) {}
     public record AdjustmentBatch(UUID id, Instant receivedAt, int remaining, String documentCode) {}
 
     public List<AdjustmentBatch> adjustmentBatches(UUID variant) {
@@ -71,7 +72,7 @@ public class InventoryReports {
 
     public List<Entry> entries(Filter filter, int limit, int offset) {
         return query("""
-                select t.*,v.sku,d.document_no,d.kind,
+                select t.*,v.sku,v.stock_base_unit,d.document_no,d.kind,
                        case when d.id is not null then concat(case when d.kind='IMPORT' then 'PN-' else 'PX-' end,d.document_no) end document_code,
                        case when t.order_ref is not null then upper(concat('ORD-',left(cast(t.order_ref as text),8)))
                             else d.related_order_code end order_code
@@ -83,7 +84,8 @@ public class InventoryReports {
                         rs.getTimestamp("occurred_at") == null ? null : rs.getTimestamp("occurred_at").toInstant(),
                         rs.getTimestamp("created_at").toInstant(), rs.getObject("document_id", UUID.class),
                         rs.getString("document_code"), rs.getObject("order_ref", UUID.class), rs.getString("order_code"),
-                        rs.getObject("actor_ref", UUID.class), rs.getString("reason"), rs.getBoolean("ledger_entry"))).list();
+                        rs.getObject("actor_ref", UUID.class), rs.getString("reason"), rs.getBoolean("ledger_entry"),
+                        rs.getString("stock_base_unit"))).list();
     }
 
     public Summary summary(Filter filter) {
@@ -106,7 +108,8 @@ public class InventoryReports {
                   coalesce(sum(delta) filter(where in_period and kind='ONLINE_RESTOCK'),0) returned,
                   coalesce(sum(delta) filter(where in_period and kind not in ('IMPORT','STORE_SALE','ONLINE_SALE','RESEND','ONLINE_RESTOCK')
                     and not (created_at=:opened and kind='OPENING')),0) adjustments,
-                  coalesce(sum(delta),0) closing
+                  coalesce(sum(delta),0) closing,
+                  (select stock_base_unit from product_variants where id=cast(:variant as uuid)) base_unit
                 from (
                   select created_at, transaction_type kind, after_stock_quantity-before_stock_quantity delta,
                          created_at>=:from in_period
@@ -117,7 +120,8 @@ public class InventoryReports {
                 """).param("from", lower).param("until", upper).param("opened", cutoff).param("variant", filter.variant())
                 .query((rs, row) -> new Summary(openedAt, periodStart.toInstant(), periodEnd == null ? null : periodEnd.toInstant(),
                         rs.getLong("opening"), rs.getLong("inbound"), rs.getLong("store_sales"), rs.getLong("online_sales"),
-                        rs.getLong("resends"), rs.getLong("returned"), rs.getLong("adjustments"), rs.getLong("closing"))).single();
+                        rs.getLong("resends"), rs.getLong("returned"), rs.getLong("adjustments"), rs.getLong("closing"),
+                        rs.getString("base_unit"))).single();
     }
 
     private static final String BATCHES = """
@@ -135,7 +139,7 @@ public class InventoryReports {
     public List<Batch> batches(Filter filter, int limit, int offset) {
         LocalDate today = LocalDate.now(SHOP_ZONE);
         return batchQuery("""
-                select b.id,v.sku,p.name,b.received_at,b.initial_quantity,b.remaining_quantity,i.document_id,
+                select b.id,v.sku,p.name,b.received_at,b.initial_quantity,b.remaining_quantity,i.document_id,v.stock_base_unit,
                        v.stock_quantity-v.reserved_quantity available,
                        coalesce((select sum(s.quantity) from inventory_transactions s
                          where s.variant_id=v.id and s.transaction_type in ('STORE_SALE','ONLINE_SALE') and s.ledger_entry
@@ -154,7 +158,7 @@ public class InventoryReports {
                     return new Batch(rs.getObject("id", UUID.class), rs.getString("sku"), rs.getString("name"),
                             stamp == null ? null : stamp.toInstant(), rs.getInt("initial_quantity"),
                             rs.getInt("remaining_quantity"), rs.getObject("document_id", UUID.class), days,
-                            rs.getInt("available"), Math.max(0, rs.getLong("recent_sales")));
+                            rs.getInt("available"), Math.max(0, rs.getLong("recent_sales")), rs.getString("stock_base_unit"));
                 }).list();
     }
 

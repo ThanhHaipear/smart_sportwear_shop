@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { listInventoryPage } from "@/modules/inventory/browser-api";
+import { formatStockQuantity } from "@/modules/inventory/quantity";
 import type { InventoryItemResponse } from "@/modules/inventory/types";
 import { NO_IMAGE } from "@/modules/ui/placeholder";
 
@@ -124,7 +125,7 @@ export function VariantCombobox({
                   </span>
                 </span>
                 <span className={`combobox-stock${item.availableQuantity <= 0 ? " empty" : ""}`}>
-                  <strong>{item.availableQuantity}</strong>
+                  <strong>{formatStockQuantity(item.availableQuantity, item.packaging?.baseUnit)}</strong>
                   <small>khả dụng</small>
                 </span>
               </button>

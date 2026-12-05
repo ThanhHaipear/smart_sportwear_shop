@@ -366,6 +366,7 @@ public class PublicCatalogRepository {
     public List<Map<String,Object>> inventory(String keyword,int limit,int offset){String q=clean(keyword);return jdbc.sql("""
             select v.id variant_id,p.id product_id,p.name product_name,v.sku,v.size_label,v.color_label,
                    v.stock_quantity,v.reserved_quantity,v.stock_quantity-v.reserved_quantity available_quantity,
+                   v.stock_base_unit,v.stock_units_per_tube,v.stock_tubes_per_case,
                    (select i.secure_url from product_images i where i.product_id=p.id order by i.is_primary desc,i.sort_order,i.id limit 1) thumbnail
               from product_variants v join products p on p.id=v.product_id
              where (:q='' or lower(v.sku) like lower(:like) or lower(p.name) like lower(:like)
@@ -375,7 +376,8 @@ public class PublicCatalogRepository {
             "variantId",uuid(rs,"variant_id"),"productId",uuid(rs,"product_id"),"productName",rs.getString("product_name"),
             "thumbnail",rs.getString("thumbnail"),"sku",rs.getString("sku"),"size",rs.getString("size_label"),
             "color",rs.getString("color_label"),"stockQuantity",rs.getInt("stock_quantity"),
-            "reservedQuantity",rs.getInt("reserved_quantity"),"availableQuantity",rs.getInt("available_quantity"))).list();}
+            "reservedQuantity",rs.getInt("reserved_quantity"),"availableQuantity",rs.getInt("available_quantity"),
+            "packaging",InventoryUnits.readPackaging(rs))).list();}
 
     public long inventoryTransactionCount(){return jdbc.sql("select count(*) from inventory_transactions").query(Long.class).single();}
     public List<Map<String,Object>> inventoryTransactions(int limit,int offset){return jdbc.sql("""

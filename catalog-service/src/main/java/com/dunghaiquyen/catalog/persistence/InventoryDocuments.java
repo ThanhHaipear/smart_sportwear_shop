@@ -2,6 +2,8 @@ package com.dunghaiquyen.catalog.persistence;
 
 import com.dunghaiquyen.catalog.api.ConflictException;
 import com.dunghaiquyen.catalog.api.NotFoundException;
+import com.dunghaiquyen.catalog.persistence.InventoryUnits.Packaging;
+import com.dunghaiquyen.catalog.persistence.InventoryUnits.Unit;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
@@ -11,7 +13,10 @@ import jakarta.validation.constraints.Size;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Isolation;
@@ -20,13 +25,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class InventoryDocuments {
     public enum Kind { IMPORT, STORE_SALE, RESEND }
-    public record DraftLine(@NotNull UUID variantId, @Positive int quantity, Instant occurredAt) {}
+    public record DraftLine(@NotNull UUID variantId, @Positive int quantity, Instant occurredAt,
+                            Unit unit, @Positive Integer unitFactor, UUID previousLineId) {}
     public record Draft(@NotNull UUID id, @NotNull Kind kind, @NotNull Instant occurredAt, @Size(max=1000) String note,
                         @Size(max=160) String title, @Size(max=100) String relatedOrderCode,
                         @NotEmpty @Size(max=100) List<@NotNull @Valid DraftLine> lines) {}
     public record Edit(@Positive int revision, @NotNull @Valid Draft draft) {}
+    public record EnteredQuantity(int quantity, Unit unit, int factor, String baseUnit) {}
     public record Line(UUID id, UUID variantId, String sku, String productName, String size, String color,
-                       int quantity, Instant occurredAt) {}
+                       int quantity, Instant occurredAt, EnteredQuantity entered, Packaging packaging) {}
     public record Header(UUID id, long number, Kind kind, Instant occurredAt, String note, String title, String relatedOrderCode, UUID createdBy,
                          Instant createdAt, UUID postedBy, Instant postedAt, int revision) {
         @JsonProperty public String documentCode() { return (kind == Kind.IMPORT ? "PN-" : "PX-") + number; }
@@ -38,10 +45,12 @@ public class InventoryDocuments {
 
     private final JdbcClient jdbc;
     private final InventoryLedger ledger;
+    private final InventoryUnits units;
 
-    public InventoryDocuments(JdbcClient jdbc, InventoryLedger ledger) {
+    public InventoryDocuments(JdbcClient jdbc, InventoryLedger ledger, InventoryUnits units) {
         this.jdbc = jdbc;
         this.ledger = ledger;
+        this.units = units;
     }
 
     @Transactional
@@ -53,7 +62,7 @@ public class InventoryDocuments {
                 """).param("id", draft.id()).param("kind", draft.kind().name()).param("at", Timestamp.from(draft.occurredAt()))
                 .param("note", draft.note()).param("title", trim(draft.title()))
                 .param("reference", trim(draft.relatedOrderCode())).param("actor", actor).update();
-        if (inserted == 1) saveLines(draft);
+        if (inserted == 1) saveLines(draft, Map.of());
         else if (!actor.equals(header(draft.id(), false).createdBy())) throw new ConflictException("Document ID already exists");
         return get(draft.id());
     }
@@ -72,8 +81,9 @@ public class InventoryDocuments {
                     revision=revision+1 where id=:id
                 """).param("id", id).param("at", Timestamp.from(draft.occurredAt())).param("note", draft.note())
                 .param("title", trim(draft.title())).param("reference", trim(draft.relatedOrderCode())).update();
+        Map<UUID, Line> previous = lines(id).stream().collect(Collectors.toMap(Line::id, Function.identity()));
         jdbc.sql("delete from inventory_document_lines where document_id=:id").param("id", id).update();
-        saveLines(draft);
+        saveLines(draft, previous);
         return get(id);
     }
 
@@ -84,13 +94,14 @@ public class InventoryDocuments {
         requireDraft(header, revision);
         List<Line> lines = lines(id);
         // Lock all variants in database UUID order before recording lines in document order.
-        var variants = lines.stream().map(Line::variantId).distinct().toList();
-        jdbc.sql("select id from product_variants where id in (:ids) order by id for update")
-                .param("ids", variants).query(UUID.class).list();
+        lockVariants(lines.stream().map(Line::variantId).distinct().toList());
         for (Line line : lines) {
             boolean inbound = header.kind() == Kind.IMPORT;
             var balance = ledger.lock(line.variantId());
             int delta = inbound ? line.quantity() : -line.quantity();
+            if (inbound && (long) balance.stock() + line.quantity() > Integer.MAX_VALUE) {
+                throw new ConflictException("Tồn kho vượt giới hạn cho SKU " + line.sku());
+            }
             if (!inbound && line.quantity() > balance.stock() - balance.reserved()) {
                 throw new ConflictException("Tồn khả dụng không đủ cho SKU " + line.sku());
             }
@@ -182,26 +193,64 @@ public class InventoryDocuments {
     }
 
     private List<Line> lines(UUID id) {
-        return jdbc.sql("select * from inventory_document_lines where document_id=:id order by position")
-                .param("id", id).query((rs, row) -> new Line(rs.getObject("id", UUID.class),
+        return jdbc.sql("""
+                select l.*, v.stock_base_unit, v.stock_units_per_tube, v.stock_tubes_per_case
+                from inventory_document_lines l join product_variants v on v.id=l.variant_id
+                where l.document_id=:id order by l.position
+                """).param("id", id).query((rs, row) -> new Line(rs.getObject("id", UUID.class),
                         rs.getObject("variant_id", UUID.class), rs.getString("sku"), rs.getString("product_name"),
                         rs.getString("size_label"), rs.getString("color_label"), rs.getInt("quantity"),
-                        rs.getTimestamp("occurred_at").toInstant())).list();
+                        rs.getTimestamp("occurred_at").toInstant(),
+                        rs.getString("entered_unit") == null ? null : new EnteredQuantity(rs.getInt("entered_quantity"),
+                                Unit.valueOf(rs.getString("entered_unit")), rs.getInt("unit_factor"), rs.getString("base_unit")),
+                        InventoryUnits.readPackaging(rs))).list();
     }
 
-    private void saveLines(Draft draft) {
+    private void lockVariants(List<UUID> variants) {
+        jdbc.sql("select id from product_variants where id in (:ids) order by id for update")
+                .param("ids", variants).query(UUID.class).list();
+    }
+
+    private void saveLines(Draft draft, Map<UUID, Line> previous) {
+        lockVariants(draft.lines().stream().map(DraftLine::variantId).distinct().toList());
         int position = 0;
         for (DraftLine line : draft.lines()) {
+            Line original = line.previousLineId() == null ? null : previous.get(line.previousLineId());
+            EnteredQuantity entered = enteredQuantity(line, original);
+            long quantity = entered == null ? line.quantity() : (long) entered.quantity() * entered.factor();
+            if (quantity > Integer.MAX_VALUE) throw new ConflictException("Số lượng quy đổi vượt giới hạn.");
             Instant occurred = draft.kind() == Kind.IMPORT && line.occurredAt() != null ? line.occurredAt() : draft.occurredAt();
             int inserted = jdbc.sql("""
                     insert into inventory_document_lines(id,document_id,position,variant_id,sku,product_name,size_label,
-                        color_label,quantity,occurred_at)
-                    select :id,:document,:position,v.id,v.sku,p.name,v.size_label,v.color_label,:quantity,:occurred
+                        color_label,quantity,occurred_at,entered_quantity,entered_unit,unit_factor,base_unit)
+                    select :id,:document,:position,v.id,v.sku,p.name,v.size_label,v.color_label,:quantity,:occurred,
+                        :enteredQuantity,:enteredUnit,:factor,:baseUnit
                     from product_variants v join products p on p.id=v.product_id where v.id=:variant
                     """).param("id", UUID.randomUUID()).param("document", draft.id()).param("position", position++)
-                    .param("variant", line.variantId()).param("quantity", line.quantity())
+                    .param("variant", line.variantId()).param("quantity", (int) quantity)
+                    .param("enteredQuantity", entered == null ? null : entered.quantity())
+                    .param("enteredUnit", entered == null ? null : entered.unit().name())
+                    .param("factor", entered == null ? null : entered.factor())
+                    .param("baseUnit", entered == null ? null : entered.baseUnit())
                     .param("occurred", Timestamp.from(occurred)).update();
             if (inserted != 1) throw new NotFoundException("Variant not found: " + line.variantId());
         }
+    }
+
+    private EnteredQuantity enteredQuantity(DraftLine line, Line previous) {
+        Unit unit = line.unit() == null ? Unit.BASE : line.unit();
+        if (previous != null && previous.variantId().equals(line.variantId()) && previous.entered() != null
+                && previous.entered().unit() == unit && Integer.valueOf(previous.entered().factor()).equals(line.unitFactor())) {
+            return new EnteredQuantity(line.quantity(), unit, previous.entered().factor(), previous.entered().baseUnit());
+        }
+        Packaging packaging = units.get(line.variantId()).packaging();
+        if (packaging == null && unit != Unit.BASE) {
+            throw new ConflictException("SKU chưa có cấu hình quy đổi số lượng.");
+        }
+        int factor = packaging == null ? 1 : packaging.factor(unit);
+        if (unit != Unit.BASE && !Integer.valueOf(factor).equals(line.unitFactor())) {
+            throw new ConflictException("Quy cách đã thay đổi. Hãy chọn lại SKU trên phiếu.");
+        }
+        return packaging == null ? null : new EnteredQuantity(line.quantity(), unit, factor, packaging.baseUnit());
     }
 }

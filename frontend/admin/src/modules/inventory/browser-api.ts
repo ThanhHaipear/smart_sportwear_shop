@@ -1,6 +1,7 @@
 import { browserApiRequest, browserApiRequestEnvelope } from "@/modules/api/browser-client";
 import { adminEndpoints } from "@/modules/api/endpoints";
 import type { InventoryAdjustmentBatch, InventoryBalance, InventoryBatch, InventoryDocument, InventoryDraft, InventoryItemResponse, InventoryPage, InventoryRegisterEntry, InventoryTransactionResponse, LedgerEntry, LedgerFilters, PageMeta } from "@/modules/inventory/types";
+import type { InventoryPackaging, InventoryUnitSettings } from "@/modules/inventory/types";
 
 function toPage<T>(data: T[], meta: Record<string, unknown> | undefined): InventoryPage<T> {
   return { items: data, meta: { page: 1, limit: 0, total: 0, totalPages: 0, ...(meta as Partial<PageMeta> | undefined) } };
@@ -52,6 +53,18 @@ export async function listInventoryDocuments(page: number) {
 
 export function getInventoryDocument(id: string) {
   return browserApiRequest<InventoryDocument>(adminEndpoints.inventoryDocument(id), { cache: "no-store" });
+}
+
+export function getInventoryUnits(variantId: string) {
+  return browserApiRequest<InventoryUnitSettings>(adminEndpoints.inventoryQuantityUnits(variantId), { cache: "no-store" });
+}
+
+export function saveInventoryUnits(variantId: string, input: InventoryPackaging & {
+  expected: InventoryPackaging | null; confirmBaseQuantity: boolean;
+}) {
+  return browserApiRequest<InventoryUnitSettings>(adminEndpoints.inventoryQuantityUnits(variantId), {
+    method: "PATCH", body: JSON.stringify(input)
+  });
 }
 
 export function saveInventoryDraft(draft: InventoryDraft, revision?: number) {

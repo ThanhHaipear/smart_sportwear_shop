@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { formatDocumentQuantity, formatStockQuantity } from "@/modules/inventory/quantity";
+import type { EnteredInventoryQuantity } from "@/modules/inventory/types";
 import styles from "./InventoryPrint.module.css";
 
 type PrintLine = {
@@ -10,6 +12,7 @@ type PrintLine = {
   size: string | null;
   color: string | null;
   quantity: number;
+  entered?: EnteredInventoryQuantity | null;
   receivedAt?: string;
 };
 
@@ -22,6 +25,11 @@ export function InventoryPrint({ title, code, backHref, lines, fields, note, inb
   note?: string | null;
   inbound?: boolean;
 }) {
+  const totals = new Map<string, number>();
+  for (const line of lines) {
+    const unit = line.entered?.baseUnit ?? "";
+    totals.set(unit, (totals.get(unit) ?? 0) + line.quantity);
+  }
   return <main className={`workspace ${styles.layout}`}>
     <div className={styles.actions}>
       <Link className="admin-btn secondary" href={backHref}>Quay lại</Link>
@@ -36,11 +44,13 @@ export function InventoryPrint({ title, code, backHref, lines, fields, note, inb
       <table>
         <thead><tr><th>SKU</th><th>Sản phẩm</th><th>Size / màu</th><th>Số lượng</th>{inbound && <th>Thực nhận</th>}</tr></thead>
         <tbody>{lines.map((line) => <tr key={line.id}><td>{line.sku}</td><td>{line.productName}</td>
-          <td>{line.size ?? "–"} / {line.color ?? "–"}</td><td>{line.quantity}</td>
+          <td>{line.size ?? "–"} / {line.color ?? "–"}</td><td>{formatDocumentQuantity(line.quantity, line.entered)}</td>
           {inbound && <td>{line.receivedAt}</td>}
         </tr>)}</tbody>
       </table>
-      <footer><strong>Tổng số sản phẩm</strong><strong>{lines.reduce((sum, line) => sum + line.quantity, 0)}</strong></footer>
+      <footer><strong>Tổng theo đơn vị cơ sở</strong>
+        <strong>{Array.from(totals, ([unit, quantity]) => formatStockQuantity(quantity, unit || (totals.size > 1 ? "đơn vị" : ""))).join(" · ")}</strong>
+      </footer>
       {note && <p>Ghi chú · {note}</p>}
     </article>
   </main>;

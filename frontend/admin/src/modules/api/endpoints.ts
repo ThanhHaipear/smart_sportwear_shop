@@ -14,6 +14,7 @@ export const adminEndpoints = {
   inventoryDocuments: "/api/v1/admin/inventory/documents",
   inventoryDocumentRegister: "/api/v1/admin/inventory/document-register",
   salesPriorities: "/api/v1/admin/inventory/sales-priorities",
+  inventoryQuantityUnits: (variantId: string) => `/api/v1/admin/inventory/quantity-units/${variantId}`,
   salesPriorityCandidates: "/api/v1/admin/inventory/sales-priorities/candidates",
   inventoryDocument: (id: string) => `/api/v1/admin/inventory/documents/${id}`,
   inventoryDocumentPost: (id: string) => `/api/v1/admin/inventory/documents/${id}/post`,

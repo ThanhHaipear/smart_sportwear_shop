@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { postInventoryDocument, saveInventoryDraft } from "@/modules/inventory/browser-api";
-import type { DocumentKind, InventoryDocument, InventoryDocumentLine, InventoryItemResponse } from "@/modules/inventory/types";
+import { formatDocumentQuantity, inventoryUnitFactor, inventoryUnitLabel, MAX_STOCK_QUANTITY } from "@/modules/inventory/quantity";
+import type { DocumentKind, InventoryDocument, InventoryDocumentLine, InventoryItemResponse, InventoryUnit } from "@/modules/inventory/types";
 import { inventoryError, stockTime } from "./inventory-view";
 import { VariantCombobox } from "./VariantCombobox";
 
@@ -19,14 +20,19 @@ function toInstant(at: string) {
   return new Date(`${at}:00+07:00`).toISOString();
 }
 
-type FormLine = { key: string; variantId: string; quantity: number; time: string; selected?: InventoryItemResponse };
+type FormLine = {
+  key: string; variantId: string; quantity: number; time: string; selected?: InventoryItemResponse;
+  unit?: InventoryUnit; unitFactor?: number; previousLineId?: string;
+};
+const units: InventoryUnit[] = ["BASE", "TUBE", "CASE"];
 
 function fromDocumentLine(line: InventoryDocumentLine, initial: InventoryDocument): FormLine {
   return {
-    key: line.id, variantId: line.variantId, quantity: line.quantity,
+    key: line.id, previousLineId: line.id, variantId: line.variantId, quantity: line.entered?.quantity ?? line.quantity,
+    unit: line.entered?.unit, unitFactor: line.entered?.factor,
     time: line.occurredAt === initial.header.occurredAt ? "" : localDateTime(line.occurredAt),
     selected: { variantId: line.variantId, sku: line.sku, productName: line.productName, size: line.size, color: line.color,
-      productId: "", thumbnail: null, stockQuantity: 0, reservedQuantity: 0, availableQuantity: 0 }
+      productId: "", thumbnail: null, stockQuantity: 0, reservedQuantity: 0, availableQuantity: 0, packaging: line.packaging }
   };
 }
 
@@ -68,10 +74,16 @@ export function InventoryDocumentForm({ id, kind: initialKind, initial, options,
       setMessage("Hãy chọn SKU và nhập số lượng dương cho từng dòng.");
       return;
     }
+    if (lines.some((line) => line.quantity * (line.unitFactor ?? 1) > MAX_STOCK_QUANTITY)) {
+      setFailed(true);
+      setMessage("Số lượng quy đổi vượt giới hạn.");
+      return;
+    }
     await run(async () => {
       const draft = { id, kind, occurredAt: toInstant(time), note: note.trim(), title: title.trim(),
         relatedOrderCode: resend ? relatedOrderCode.trim() : "",
         lines: lines.map((line) => ({ variantId: line.variantId, quantity: line.quantity,
+          unit: line.unit, unitFactor: line.unitFactor, previousLineId: line.previousLineId,
           occurredAt: inbound && line.time ? toInstant(line.time) : undefined })) };
       let saved = await saveInventoryDraft(draft, document?.header.revision);
       // A lost response from draft creation may replay the original draft after the form was edited.
@@ -80,7 +92,9 @@ export function InventoryDocumentForm({ id, kind: initialKind, initial, options,
         || (saved.header.title ?? "") !== draft.title || (saved.header.relatedOrderCode ?? "") !== draft.relatedOrderCode
         || saved.lines.length !== draft.lines.length || saved.lines.some((line, index) => {
           const input = draft.lines[index];
-          return !input || line.variantId !== input.variantId || line.quantity !== input.quantity ||
+          return !input || line.variantId !== input.variantId || (line.entered?.quantity ?? line.quantity) !== input.quantity ||
+            (line.entered?.unit ?? "BASE") !== (input.unit ?? "BASE") ||
+            (line.entered?.factor ?? 1) !== (input.unitFactor ?? 1) ||
             Date.parse(line.occurredAt) !== Date.parse(input.occurredAt ?? draft.occurredAt);
         })
       )) saved = await saveInventoryDraft(draft, saved.header.revision);
@@ -127,7 +141,7 @@ export function InventoryDocumentForm({ id, kind: initialKind, initial, options,
       <div className="table-scroll"><table className="data-table">
         <thead><tr><th>SKU</th><th>Sản phẩm</th><th>Size / màu</th><th>Số lượng</th>{inbound && <th>Thực nhận</th>}</tr></thead>
         <tbody>{document.lines.map((line) => <tr key={line.id}><td>{line.sku}</td><td>{line.productName}</td>
-          <td>{line.size ?? "–"} / {line.color ?? "–"}</td><td>{line.quantity}</td>
+          <td>{line.size ?? "–"} / {line.color ?? "–"}</td><td>{formatDocumentQuantity(line.quantity, line.entered)}</td>
           {inbound && <td>{stockTime.format(new Date(line.occurredAt))}</td>}
         </tr>)}</tbody>
       </table></div>
@@ -150,18 +164,35 @@ export function InventoryDocumentForm({ id, kind: initialKind, initial, options,
           <label>{inbound ? "Ngày giờ nhập (VN)" : "Ngày giờ xuất (VN)"} <input className="admin-input" type="datetime-local" required value={time} onChange={(event) => { setTime(event.target.value); setDirty(true); }} /></label>
           <label>Ghi chú <input className="admin-input" maxLength={1000} value={note} onChange={(event) => { setNote(event.target.value); setDirty(true); }} /></label>
         </div>
-        {lines.map((line, index) => <div className="admin-inline-form wrap" key={line.key}>
-          <span>Dòng {index + 1}</span>
-          <VariantCombobox options={line.selected ? [line.selected, ...options] : options} value={line.variantId}
-            onChange={(item) => changeLine(line.key, { variantId: item.variantId, selected: item })} />
-          <label>Số lượng <input className="admin-input" type="number" min={1} max={2147483647} required value={line.quantity}
-            onChange={(event) => changeLine(line.key, { quantity: event.target.valueAsNumber || 0 })} /></label>
-          {inbound && <label>Giờ nhận riêng (nếu có) <input className="admin-input" type="datetime-local" value={line.time}
-            onChange={(event) => changeLine(line.key, { time: event.target.value })} /></label>}
-          <button type="button" className="admin-btn secondary" disabled={lines.length <= 1} onClick={() => {
-            setLines((current) => current.filter((item) => item.key !== line.key)); setDirty(true);
-          }}>Bỏ dòng</button>
-        </div>)}
+        {lines.map((line, index) => {
+          const packaging = line.selected?.packaging;
+          const unit = line.unit ?? "BASE";
+          const factor = line.unitFactor ?? 1;
+          return <div className="admin-inline-form wrap" key={line.key}>
+            <span>Dòng {index + 1}</span>
+            <VariantCombobox options={line.selected ? [line.selected, ...options] : options} value={line.variantId}
+              onChange={(item) => changeLine(line.key, {
+                variantId: item.variantId, selected: item, unit: undefined, unitFactor: undefined, previousLineId: undefined
+              })} />
+            <label>Số lượng <input className="admin-input" type="number" min={1} max={Math.floor(MAX_STOCK_QUANTITY / factor)} required value={line.quantity || ""}
+              onChange={(event) => changeLine(line.key, { quantity: event.target.valueAsNumber || 0 })} /></label>
+            {packaging && <label>Đơn vị <select className="select" value={unit} onChange={(event) => {
+              const next = event.target.value as InventoryUnit;
+              changeLine(line.key, { unit: next, unitFactor: inventoryUnitFactor(next, packaging), previousLineId: undefined });
+            }}>
+              {units.map((option) => <option key={option} value={option}>{inventoryUnitLabel(option, packaging.baseUnit)}</option>)}
+            </select></label>}
+            {packaging && unit !== "BASE" && <span className="table-subtle">
+              Ghi sổ {line.quantity * factor} {packaging.baseUnit}
+              {factor !== inventoryUnitFactor(unit, packaging) && ` · Quy cách đã lưu: 1 ${inventoryUnitLabel(unit, packaging.baseUnit)} = ${factor} ${packaging.baseUnit}`}
+            </span>}
+            {inbound && <label>Giờ nhận riêng (nếu có) <input className="admin-input" type="datetime-local" value={line.time}
+              onChange={(event) => changeLine(line.key, { time: event.target.value })} /></label>}
+            <button type="button" className="admin-btn secondary" disabled={lines.length <= 1} onClick={() => {
+              setLines((current) => current.filter((item) => item.key !== line.key)); setDirty(true);
+            }}>Bỏ dòng</button>
+          </div>;
+        })}
         <div className="admin-inline-form wrap">
           <button type="button" className="admin-btn secondary" disabled={lines.length >= 100} onClick={() => {
             setLines((current) => [...current, { key: crypto.randomUUID(), variantId: "", quantity: 1, time: "" }]); setDirty(true);

@@ -1,3 +1,12 @@
+export type InventoryUnit = "BASE" | "TUBE" | "CASE";
+export type InventoryPackaging = { baseUnit: string; unitsPerTube: number; tubesPerCase: number };
+export type InventoryUnitSettings = {
+  packaging: InventoryPackaging | null;
+  stockQuantity: number;
+  reservedQuantity: number;
+};
+export type EnteredInventoryQuantity = { quantity: number; unit: InventoryUnit; factor: number; baseUnit: string };
+
 export type InventoryItemResponse = {
   variantId: string;
   productId: string;
@@ -9,6 +18,7 @@ export type InventoryItemResponse = {
   stockQuantity: number;
   reservedQuantity: number;
   availableQuantity: number;
+  packaging?: InventoryPackaging | null;
 };
 
 export type PageMeta = {
@@ -48,6 +58,8 @@ export type InventoryDocumentLine = {
   color: string | null;
   quantity: number;
   occurredAt: string;
+  entered?: EnteredInventoryQuantity | null;
+  packaging?: InventoryPackaging | null;
 };
 export type InventoryDocument = { header: InventoryDocumentHeader; lines: InventoryDocumentLine[] };
 export type InventoryRegisterEntry = Pick<InventoryDocumentHeader, "id" | "documentCode" | "occurredAt" | "postedAt" | "salesCode" | "title"> & {
@@ -61,7 +73,7 @@ export type InventoryDraft = {
   relatedOrderCode?: string;
   occurredAt: string;
   note: string;
-  lines: { variantId: string; quantity: number; occurredAt?: string }[];
+  lines: { variantId: string; quantity: number; occurredAt?: string; unit?: InventoryUnit; unitFactor?: number; previousLineId?: string }[];
 };
 
 export type LedgerFilters = { from?: string; through?: string; variant?: string; kind?: string; keyword?: string };
@@ -81,6 +93,7 @@ export type LedgerEntry = {
   orderCode: string | null;
   actorId: string | null;
   note: string | null;
+  baseUnit?: string | null;
 };
 export type InventoryBalance = {
   openedAt: string;
@@ -94,6 +107,7 @@ export type InventoryBalance = {
   returned: number;
   adjustments: number;
   closing: number;
+  baseUnit?: string | null;
 };
 export type InventoryBatch = {
   id: string;
@@ -106,6 +120,7 @@ export type InventoryBatch = {
   ageDays: number | null;
   available: number;
   soldLast30Days: number;
+  baseUnit?: string | null;
 };
 
 export type InventoryAdjustmentBatch = {

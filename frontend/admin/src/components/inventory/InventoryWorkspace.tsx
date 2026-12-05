@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import { adjustStock, getInventoryDocument, listInventoryAdjustmentBatches, listInventoryDocuments, listInventoryPage } from "@/modules/inventory/browser-api";
 import type { DocumentKind, InventoryDocument, InventoryItemResponse, InventoryPage } from "@/modules/inventory/types";
+import { formatStockQuantity } from "@/modules/inventory/quantity";
 import { InventoryDocumentForm } from "./InventoryDocumentForm";
 import { InventoryReports } from "./InventoryReports";
 import { VariantCombobox } from "./VariantCombobox";
@@ -108,7 +109,9 @@ function CurrentStock({ initial }: { initial: InventoryPage<InventoryItemRespons
           <thead><tr><th>SKU</th><th>Sản phẩm</th><th>Size / màu</th><th>Tồn thực</th><th>Đang giữ</th><th>Khả dụng</th></tr></thead>
           <tbody>{data?.items.map((item) => <tr key={item.variantId}>
             <td>{item.sku}</td><td>{item.productName}</td><td>{item.size ?? "–"} / {item.color ?? "–"}</td>
-            <td>{item.stockQuantity}</td><td>{item.reservedQuantity}</td><td>{item.availableQuantity}</td>
+            <td>{formatStockQuantity(item.stockQuantity, item.packaging?.baseUnit)}</td>
+            <td>{formatStockQuantity(item.reservedQuantity, item.packaging?.baseUnit)}</td>
+            <td>{formatStockQuantity(item.availableQuantity, item.packaging?.baseUnit)}</td>
           </tr>)}</tbody>
         </table>
       </div>
@@ -120,6 +123,7 @@ function CurrentStock({ initial }: { initial: InventoryPage<InventoryItemRespons
 
 function AdjustStock({ options, onSaved }: { options: InventoryItemResponse[]; onSaved: () => void }) {
   const [variantId, setVariantId] = useState("");
+  const [baseUnit, setBaseUnit] = useState<string>();
   const [direction, setDirection] = useState("ADJUSTMENT_UP");
   const [batchChoice, setBatchChoice] = useState("");
   const [batchVersion, setBatchVersion] = useState(0);
@@ -161,6 +165,7 @@ function AdjustStock({ options, onSaved }: { options: InventoryItemResponse[]; o
     <VariantCombobox options={options} value={variantId} onChange={(item) => {
       if (item.variantId === variantId) return;
       setVariantId(item.variantId);
+      setBaseUnit(item.packaging?.baseUnit);
       setBatchChoice("");
     }} />
     <select className="select" aria-label="Loại điều chỉnh" value={direction} onChange={(event) => {
@@ -183,7 +188,10 @@ function AdjustStock({ options, onSaved }: { options: InventoryItemResponse[]; o
         <button type="button" className="admin-btn secondary" onClick={() => setBatchVersion((version) => version + 1)}>Tải lại lô nhập</button>
       </>}
     </>}
-    <input className="admin-input" aria-label="Số lượng điều chỉnh" type="number" min={1} max={2147483647} required value={quantity} onChange={(event) => setQuantity(event.target.valueAsNumber || 0)} />
+    <label>Số lượng điều chỉnh{baseUnit ? ` (${baseUnit})` : ""}
+      <input className="admin-input" type="number" min={1} max={2147483647} required value={quantity}
+        onChange={(event) => setQuantity(event.target.valueAsNumber || 0)} />
+    </label>
     <input className="admin-input" aria-label="Lý do điều chỉnh" required maxLength={1000} placeholder="Lý do điều chỉnh" value={note} onChange={(event) => setNote(event.target.value)} />
     <button className="admin-btn" disabled={busy || !variantId || !batchReady}>Ghi điều chỉnh</button>
     {message && <span role="status">{message}</span>}

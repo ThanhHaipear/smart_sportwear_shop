@@ -2,6 +2,7 @@ package com.dunghaiquyen.catalog.api;
 
 import com.dunghaiquyen.catalog.persistence.InventoryDocuments;
 import com.dunghaiquyen.catalog.persistence.InventoryReports;
+import com.dunghaiquyen.catalog.persistence.InventoryUnits;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
@@ -16,10 +17,23 @@ public class AdminInventoryApi {
     private static final int PAGE_SIZE = 25;
     private final InventoryDocuments documents;
     private final InventoryReports reports;
+    private final InventoryUnits units;
 
-    public AdminInventoryApi(InventoryDocuments documents, InventoryReports reports) {
+    public AdminInventoryApi(InventoryDocuments documents, InventoryReports reports, InventoryUnits units) {
         this.documents = documents;
         this.reports = reports;
+        this.units = units;
+    }
+
+    @GetMapping("/quantity-units/{variantId}")
+    ApiResponse<InventoryUnits.Settings> quantityUnits(@PathVariable UUID variantId) {
+        return ApiResponse.ok(units.get(variantId));
+    }
+
+    @PatchMapping("/quantity-units/{variantId}")
+    ApiResponse<InventoryUnits.Settings> updateQuantityUnits(@PathVariable UUID variantId,
+            @Valid @RequestBody InventoryUnits.Update input) {
+        return ApiResponse.ok(units.update(variantId, input));
     }
 
     @GetMapping("/documents")
