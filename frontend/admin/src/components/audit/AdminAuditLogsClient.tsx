@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type { AuditLogResponse } from "@/modules/audit/types";
 
 const ENTITY_TYPES = [
@@ -100,9 +100,8 @@ export function AdminAuditLogsClient({ initialLogs }: { initialLogs: AuditLogRes
             </tr>
           )}
           {filtered.map((item) => (
-            <>
+            <Fragment key={item.id}>
               <tr
-                key={item.id}
                 style={{ cursor: item.beforeJson || item.afterJson ? "pointer" : "default" }}
                 onClick={() => {
                   if (item.beforeJson || item.afterJson) {
@@ -130,7 +129,7 @@ export function AdminAuditLogsClient({ initialLogs }: { initialLogs: AuditLogRes
                 </td>
               </tr>
               {expanded === item.id && (
-                <tr key={`${item.id}-detail`}>
+                <tr>
                   <td colSpan={6} style={{ background: "var(--admin-surface)", padding: "12px 16px" }}>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                       {item.beforeJson && (
@@ -158,7 +157,7 @@ export function AdminAuditLogsClient({ initialLogs }: { initialLogs: AuditLogRes
                   </td>
                 </tr>
               )}
-            </>
+            </Fragment>
           ))}
         </tbody>
       </table>
