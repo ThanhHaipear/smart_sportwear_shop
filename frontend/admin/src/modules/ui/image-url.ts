@@ -10,3 +10,9 @@ export function normalizeImageUrl(value: string | null | undefined, fallback: st
   const markdownLink = trimmed.match(/^\[[^\]]*\]\((https?:\/\/[^\s)]+)\)$/i);
   return markdownLink?.[1] ?? trimmed;
 }
+
+export function catalogImageSrc(value: string | null | undefined, fallback: string): string {
+  const url = normalizeImageUrl(value, fallback);
+  const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "";
+  return url.startsWith("/api/v1/catalog-images/") ? `${apiBaseUrl}${url}` : url;
+}

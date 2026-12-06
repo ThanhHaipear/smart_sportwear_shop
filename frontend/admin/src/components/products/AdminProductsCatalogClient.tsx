@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ApiRequestError } from "@/modules/api/common";
 import { NO_IMAGE } from "@/modules/ui/placeholder";
-import { normalizeImageUrl } from "@/modules/ui/image-url";
+import { catalogImageSrc, normalizeImageUrl } from "@/modules/ui/image-url";
 import { toSlug } from "@/modules/utils/slug";
 import {
   addProductImage,
@@ -32,7 +32,6 @@ import type { AdminProduct } from "@/modules/product-management/products";
 
 const PRODUCTS_PER_PAGE = 15;
 const PRODUCT_THUMB_FALLBACK = NO_IMAGE;
-const PUBLIC_API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "";
 const PRODUCT_IMAGE_IDEAL_WIDTH = 1200;
 const PRODUCT_IMAGE_IDEAL_HEIGHT = 1800;
 const PRODUCT_IMAGE_MIN_WIDTH = 800;
@@ -405,11 +404,10 @@ const ProductImageCard = memo(function ProductImageCard({
   onDelete: () => void;
   onSetPrimary: () => void;
 }) {
-  const imageUrl = normalizeImageUrl(image.imageUrl, NO_IMAGE);
   return (
     <article className={`admin-image-card${image.isPrimary ? " is-primary" : ""}`}>
       <Image
-        src={imageUrl.startsWith("/api/v1/catalog-images/") ? `${PUBLIC_API_BASE}${imageUrl}` : imageUrl}
+        src={catalogImageSrc(image.imageUrl, NO_IMAGE)}
         alt={image.altText ?? productName}
         width={320}
         height={320}
@@ -1120,7 +1118,7 @@ export function AdminProductsCatalogClient({
                     <td>
                       <div className="product-cell">
                         <Image
-                          src={product.image}
+                          src={catalogImageSrc(product.image, NO_IMAGE)}
                           alt={product.name}
                           width={52}
                           height={52}

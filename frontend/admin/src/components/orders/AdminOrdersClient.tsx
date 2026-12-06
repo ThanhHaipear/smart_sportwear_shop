@@ -8,7 +8,7 @@ import { ApiRequestError } from "@/modules/api/common";
 import { cancelOrderByStaff, confirmManualRefund, fetchOrderDetail, fetchOrderRefunds, updateOrderStatus } from "@/modules/orders/browser-api";
 import type { OrderRefundResponse } from "@/modules/orders/browser-api";
 import type { OperationsRole } from "@/modules/auth/operations";
-import { orderStatusLabels } from "@/modules/orders/status-labels";
+import { orderStatusLabels, paymentStatusLabels } from "@/modules/orders/status-labels";
 import type { AdminOrderResponse, PageMeta } from "@/modules/orders/types";
 import { PackingSlipQueueModal } from "@/components/orders/PackingSlipQueueModal";
 import { WarehouseReturnForm } from "@/components/orders/WarehouseReturnForm";
@@ -23,6 +23,11 @@ const orderStatuses = [
 ] as const;
 
 const editableOrderStatuses = ["PENDING_CONFIRMATION", "CONFIRMED", "PACKING", "SHIPPING", "DELIVERED"] as const;
+
+const staffActionLabels: Record<string, string> = {
+  PACKING: "Bắt đầu đóng gói",
+  SHIPPING: "Xác nhận bàn giao",
+};
 
 function extractError(error: unknown, fallback: string) {
   if (error instanceof ApiRequestError) {
@@ -58,7 +63,7 @@ const OrderRow = memo(function OrderRow({
   onStatusChange: (value: string) => void;
   onNoteChange: (value: string) => void;
   onLoadDetail: () => void;
-  onSaveStatus: () => void;
+  onSaveStatus: (next: string) => void;
   onStaffCancel: () => void;
   onManualConfirmRefund: (refund: OrderRefundResponse) => void;
 }) {
@@ -68,6 +73,10 @@ const OrderRow = memo(function OrderRow({
   const allowedStatuses = warehouse ? packing : editableOrderStatuses;
   const showStatus = !isTerminal && allowedStatuses.length > 0;
   const canCancel = !isTerminal && (role === "ADMIN" || (role === "SALES_STAFF" && !order.warehouseHandedOverAt && order.orderStatus !== "SHIPPING"));
+  const showStatusSelector = !warehouse && showStatus;
+  const nextStatus = showStatusSelector ? statusDraft : allowedStatuses[0];
+  const savingOrder = savingId === order.id || savingId === `staff-cancel:${order.id}`;
+  const address = detail?.shippingAddress;
 
   return (
     <Fragment>
@@ -75,7 +84,7 @@ const OrderRow = memo(function OrderRow({
       <td>
         <strong>{order.orderCode}</strong>
         <div className="table-subtle">{orderStatusLabels[order.orderStatus] ?? order.orderStatus}</div>
-        <div className="table-subtle">{new Date(order.createdAt).toLocaleString("vi-VN")}</div>
+        <div className="table-subtle">{new Date(order.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</div>
       </td>
       <td>
         {order.customerName}
@@ -85,36 +94,38 @@ const OrderRow = memo(function OrderRow({
       </td>
       {!warehouse && <td>
         {order.paymentMethod}
-        <div className="table-subtle">{order.paymentStatus}</div>
+        <div className="table-subtle">{paymentStatusLabels[order.paymentStatus] ?? order.paymentStatus}</div>
       </td>}
       {!warehouse && <td>{Math.round(order.totalAmount).toLocaleString("vi-VN")}₫</td>}
       <td>
         <div className="order-actions">
-          {showStatus || canCancel ? <div className="order-action-fields">
-            {showStatus && <select className="select" aria-label="Trạng thái đơn hàng" value={statusDraft} onChange={(event) => onStatusChange(event.target.value)}>
+          {showStatus || canCancel ? <div className={`order-action-fields${showStatusSelector ? "" : " order-action-fields--note"}`}>
+            {showStatusSelector && <select className="select" aria-label="Trạng thái đơn hàng" value={statusDraft} onChange={(event) => onStatusChange(event.target.value)}>
               {Array.from(new Set([order.orderStatus, ...allowedStatuses])).map((status) => (
                 <option value={status} key={status} disabled={status === "DELIVERED" && !order.warehouseHandedOverAt}>
                   {orderStatusLabels[status] ?? status}
                 </option>
               ))}
             </select>}
-            <input className="admin-input" placeholder="Ghi chú nội bộ / lý do hủy" value={noteDraft} onChange={(event) => onNoteChange(event.target.value)} />
+            <input className="admin-input" aria-label={canCancel ? "Ghi chú hoặc lý do hủy" : "Ghi chú nội bộ"}
+              placeholder={canCancel ? "Ghi chú hoặc lý do hủy" : "Ghi chú nội bộ"} value={noteDraft} onChange={(event) => onNoteChange(event.target.value)} />
           </div> : null}
           <div className="order-action-buttons">
-          {showStatus ? <button className="admin-btn" type="button" onClick={onSaveStatus} disabled={savingId === order.id || order.warehouseHandoverPending || statusDraft === order.orderStatus}>
+          {showStatus && nextStatus ? <button className="admin-btn" type="button" onClick={() => onSaveStatus(nextStatus)}
+            disabled={savingOrder || order.warehouseHandoverPending || nextStatus === order.orderStatus}>
             {savingId === order.id ? "Đang lưu..." : order.warehouseHandoverPending ? "Đang ghi phiếu xuất..."
-              : statusDraft === "SHIPPING" && !order.warehouseHandedOverAt ? "Xác nhận bàn giao" : "Lưu trạng thái"}
+              : warehouse ? staffActionLabels[nextStatus]
+              : nextStatus === "SHIPPING" && !order.warehouseHandedOverAt ? "Xác nhận bàn giao" : "Lưu trạng thái"}
           </button> : null}
           {canCancel ? (
-            <button className="admin-btn" style={{ background: "var(--admin-danger)", color: "white" }} type="button" onClick={onStaffCancel} disabled={order.warehouseHandoverPending || savingId === `staff-cancel:${order.id}`}>
+            <button className="admin-btn" style={{ background: "var(--admin-danger)", color: "white" }} type="button" onClick={onStaffCancel} disabled={order.warehouseHandoverPending || savingOrder}>
               {savingId === `staff-cancel:${order.id}` ? "Đang xử lý..." : "Hủy đơn"}
             </button>
           ) : null}
           <button className="admin-btn secondary" type="button" onClick={onLoadDetail} disabled={savingId === `detail:${order.id}`}>
             {savingId === `detail:${order.id}` ? "Đang tải..." : detail ? "Ẩn chi tiết" : "Chi tiết"}
           </button>
-          <Link className="admin-btn secondary" href={`/orders/${order.id}/packing-slip`}>Phiếu giao hàng</Link>
-          {isTerminal ? <span className="table-subtle">{order.orderStatus === "DELIVERED" ? "Đơn đã giao" : "Đơn đã hủy"} — vòng đời đã kết thúc, không thể cập nhật hoặc hủy.</span> : null}
+          {role !== "SALES_STAFF" && <Link className="admin-btn secondary" href={`/orders/${order.id}/packing-slip`}>Phiếu giao hàng</Link>}
           </div>
         </div>
 
@@ -181,17 +192,19 @@ const OrderRow = memo(function OrderRow({
                         </>
                       )}
                     </div>
-                    <strong className="order-product-total">{Math.round(item.lineTotal).toLocaleString("vi-VN")}₫</strong>
+                    {!warehouse && <strong className="order-product-total">{Math.round(item.lineTotal).toLocaleString("vi-VN")}₫</strong>}
                   </article>
                 ))}
               </div>
             </section>
             <section className="order-detail-summary" aria-label="Thông tin chi tiết đơn hàng">
               <h3>Chi tiết đơn</h3>
-              <div><span>Khách hàng</span><strong>{detail.customerName}</strong></div>
-              <div><span>Số điện thoại</span><strong>{detail.customerPhone ?? "Chưa có"}</strong></div>
+              <div><span>Người nhận</span><strong>{address?.receiverName || detail.customerName}</strong></div>
+              <div><span>Số điện thoại giao hàng</span><strong>{address?.phone || detail.customerPhone || "Chưa có"}</strong></div>
+              <div><span>Địa chỉ giao hàng</span><strong>{[address?.addressLine, address?.ward, address?.district, address?.province].filter(Boolean).join(", ") || "Chưa có"}</strong></div>
               <div><span>Ghi chú khách</span><strong>{detail.note ?? "Không có"}</strong></div>
               <div><span>Ghi chú nội bộ</span><strong>{detail.internalNote ?? "Không có"}</strong></div>
+              {detail.cancellationReason && <div><span>Lý do hủy</span><strong>{detail.cancellationReason}</strong></div>}
               {role !== "SALES_STAFF" && order.warehouseHandedOverAt && ["SHIPPING", "CANCELLED"].includes(order.orderStatus) && <WarehouseReturnForm order={detail} />}
             </section>
           </div>
@@ -272,9 +285,8 @@ export function AdminOrdersClient({
     })).catch(() => undefined);
   }, [initialOrders, role]);
 
-  async function handleUpdate(id: string) {
+  async function handleUpdate(id: string, next: string) {
     const currentOrder = orders.find((item) => item.id === id);
-    const next = statusDrafts[id] ?? currentOrder?.orderStatus;
     if (!currentOrder || !next || next === currentOrder.orderStatus) {
       setMessage("Hãy chọn trạng thái tiếp theo trước khi lưu.");
       return;
@@ -412,9 +424,22 @@ export function AdminOrdersClient({
       {message ? <p className="action-message">{message}</p> : null}
       {loadError ? <p className="action-message" role="alert">{loadError}</p> : null}
       {showPackingModal ? <PackingSlipQueueModal onClose={() => setShowPackingModal(false)} /> : null}
+      {role !== "ADMIN" && <div className="order-queue-filters" role="group" aria-label="Lọc nhanh đơn hàng">
+        {(role === "WAREHOUSE_STAFF"
+          ? [["CONFIRMED", "Chờ soạn"], ["PACKING", "Đang đóng gói"], ["SHIPPING", "Đã bàn giao"]] as const
+          : [["PENDING_CONFIRMATION", "Chờ xác nhận"], ["SHIPPING", "Đang giao"]] as const
+        ).map(([status, label]) => (
+          <button key={status} className={`admin-btn${statusFilter === status ? "" : " secondary"}`} type="button"
+            aria-pressed={statusFilter === status} onClick={() => {
+              const next = statusFilter === status ? "all" : status;
+              setStatusFilter(next);
+              navigate(1, searchTerm, next);
+            }}>{label}</button>
+        ))}
+      </div>}
       <div className="admin-form-grid" style={{ marginBottom: 16 }}>
-        <input className="admin-input" placeholder="Tìm theo mã đơn, tên khách, số điện thoại hoặc thanh toán" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
-        <select className="select" value={statusFilter} onChange={(event) => {
+        <input className="admin-input" aria-label="Tìm theo mã đơn" placeholder="Tìm theo mã đơn" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
+        <select className="select" aria-label="Lọc theo trạng thái" value={statusFilter} onChange={(event) => {
           const status = event.target.value as "all" | (typeof orderStatuses)[number];
           setStatusFilter(status);
           navigate(1, searchTerm, status);
@@ -427,14 +452,13 @@ export function AdminOrdersClient({
         <div className="empty-state">Không có đơn hàng nào khớp bộ lọc hiện tại.</div>
       ) : orders.length > 0 ? (
         <div className="table-scroll">
-        <table className="data-table orders-table">
+        <table className={`data-table orders-table${role === "WAREHOUSE_STAFF" ? " orders-table--warehouse" : ""}`}>
           <thead>
             <tr>
               <th>Mã đơn</th>
-              <th>Khách hàng</th>
-              <th>Thanh toán</th>
-              <th>Giá trị</th>
-              <th>Cập nhật</th>
+              <th>{role === "WAREHOUSE_STAFF" ? "Người nhận" : "Khách hàng"}</th>
+              {role !== "WAREHOUSE_STAFF" && <><th>Thanh toán</th><th>Giá trị</th></>}
+              <th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -451,7 +475,7 @@ export function AdminOrdersClient({
                 onStatusChange={(value) => setStatusDrafts((current) => ({ ...current, [order.id]: value }))}
                 onNoteChange={(value) => setNoteDrafts((current) => ({ ...current, [order.id]: value }))}
                 onLoadDetail={() => void handleLoadDetail(order.id)}
-                onSaveStatus={() => void handleUpdate(order.id)}
+                onSaveStatus={(next) => void handleUpdate(order.id, next)}
                 onStaffCancel={() => void handleStaffCancel(order.id)}
                 onManualConfirmRefund={(refund) => void handleManualConfirmRefund(order.id, refund)}
               />

@@ -1047,12 +1047,17 @@ a {
 .orders-table th:nth-child(3) { width: 9%; }
 .orders-table th:nth-child(4) { width: 10%; }
 .orders-table th:nth-child(5) { width: 42%; }
+.orders-table--warehouse th:nth-child(1) { width: 26%; }
+.orders-table--warehouse th:nth-child(2) { width: 24%; }
+.orders-table--warehouse th:nth-child(3) { width: 50%; }
 .orders-table > tbody > tr:not(.order-detail-row) > td { vertical-align: middle; padding-top: 16px; padding-bottom: 16px; }
 .orders-table > tbody > tr:not(.order-detail-row) > td:first-child strong { overflow-wrap: anywhere; }
 
 .order-actions { display: grid; gap: 9px; }
 .order-action-fields { display: grid; grid-template-columns: minmax(145px, 0.42fr) minmax(210px, 1fr); gap: 9px; }
 .order-action-fields .select, .order-action-fields .admin-input { min-height: 42px; }
+.order-action-fields--note { grid-template-columns: minmax(0, 1fr); }
+.order-queue-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .order-action-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .order-action-buttons .admin-btn { min-height: 42px; padding: 9px 14px; }
 

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { listInventoryPage } from "@/modules/inventory/browser-api";
 import { formatStockQuantity } from "@/modules/inventory/quantity";
+import { catalogImageSrc } from "@/modules/ui/image-url";
 import type { InventoryItemResponse } from "@/modules/inventory/types";
 import { NO_IMAGE } from "@/modules/ui/placeholder";
 
@@ -105,7 +106,7 @@ export function VariantCombobox({
               >
                 <Image
                   className="combobox-thumb"
-                  src={item.thumbnail || NO_IMAGE}
+                  src={catalogImageSrc(item.thumbnail, NO_IMAGE)}
                   alt={item.productName}
                   width={40}
                   height={40}

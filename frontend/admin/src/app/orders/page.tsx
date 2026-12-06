@@ -15,17 +15,17 @@ export default async function OrdersPage({ searchParams }: { searchParams: Order
   const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const keyword = (Array.isArray(params.keyword) ? params.keyword[0] : params.keyword)?.trim() ?? "";
   const status = (Array.isArray(params.status) ? params.status[0] : params.status) ?? "all";
+  const warehouse = role === "WAREHOUSE_STAFF";
 
   return (
     <main className="workspace">
       <section className="page-title">
         <div>
-          <h1>Đơn hàng</h1>
-          <p>Theo dõi trạng thái xử lý, thanh toán, hoàn tiền và lịch sử đơn hàng.</p>
+          <h1>{warehouse ? "Soạn và bàn giao đơn" : "Đơn hàng"}</h1>
         </div>
       </section>
 
-      <Suspense fallback={<OrderTableSkeleton />}>
+      <Suspense fallback={<OrderTableSkeleton warehouse={warehouse} />}>
         <OrdersContent role={role} page={page} keyword={keyword} status={status} />
       </Suspense>
     </main>
@@ -51,7 +51,7 @@ async function OrdersContent({ page, keyword, status, role }: { page: number; ke
   );
 }
 
-function OrderTableSkeleton() {
+function OrderTableSkeleton({ warehouse }: { warehouse: boolean }) {
   return (
     <div className="card panel">
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 18, gap: 10 }}>
@@ -65,7 +65,7 @@ function OrderTableSkeleton() {
       {[1, 2, 3, 4, 5, 6, 7].map((row) => (
         <div
           key={row}
-          style={{ display: "grid", gridTemplateColumns: "1fr 2fr 1fr 1fr 1fr", gap: 12, alignItems: "center", padding: "13px 0", borderBottom: "1px solid var(--admin-line)" }}
+          style={{ display: "grid", gridTemplateColumns: warehouse ? "1fr 1fr 2fr" : "1fr 2fr 1fr 1fr 1fr", gap: 12, alignItems: "center", padding: "13px 0", borderBottom: "1px solid var(--admin-line)" }}
         >
           <div className="skeleton" style={{ height: 13 }} />
           <div style={{ display: "grid", gap: 6 }}>
@@ -73,8 +73,10 @@ function OrderTableSkeleton() {
             <div className="skeleton" style={{ width: "50%", height: 11 }} />
           </div>
           <div className="skeleton" style={{ width: 70, height: 22, borderRadius: 999 }} />
-          <div className="skeleton" style={{ height: 13 }} />
-          <div className="skeleton" style={{ height: 13 }} />
+          {!warehouse && <>
+            <div className="skeleton" style={{ height: 13 }} />
+            <div className="skeleton" style={{ height: 13 }} />
+          </>}
         </div>
       ))}
     </div>

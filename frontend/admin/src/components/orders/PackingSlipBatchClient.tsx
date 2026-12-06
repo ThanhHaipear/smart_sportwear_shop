@@ -1,7 +1,8 @@
 "use client";
 
+import Link, { useOperationsHref } from "@/components/ui/OperationsNavigation";
+
 import { useEffect, useState } from "react";
-import { useOperationsHref } from "@/components/ui/OperationsNavigation";
 import { fetchPackingSlipBatch, updateOrderStatus } from "@/modules/orders/browser-api";
 import type { AdminOrderResponse } from "@/modules/orders/types";
 import { ApiRequestError } from "@/modules/api/common";
@@ -69,7 +70,7 @@ export function PackingSlipBatchClient({ orderIds, payloadKey }: { orderIds: str
   }, [orderIds, payloadKey, printPath]);
 
   if (error) {
-    return <div className="packing-slip-status">{error}</div>;
+    return <div className="packing-slip-status" role="alert">{error} <Link href="/orders">Về danh sách đơn</Link></div>;
   }
   if (!orders) {
     return <div className="packing-slip-status">Đang tải...</div>;
@@ -104,6 +105,7 @@ export function PackingSlipBatchClient({ orderIds, payloadKey }: { orderIds: str
     <>
       <style>{PACKING_SLIP_STYLES}</style>
       <div className="ps-toolbar no-print">
+        <Link href="/orders">Về danh sách đơn</Link>
         {resultMessage ? <span className="ps-toolbar-message">{resultMessage}</span> : null}
         {confirmedIds.length > 0 ? (
           <button type="button" onClick={() => void handleConfirmPacked()} disabled={confirming}>

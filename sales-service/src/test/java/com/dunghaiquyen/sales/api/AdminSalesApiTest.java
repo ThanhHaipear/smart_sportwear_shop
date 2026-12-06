@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.dunghaiquyen.sales.persistence.SalesAdminRepository;
+import com.dunghaiquyen.sales.persistence.SalesWorkflowRepository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,23 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class AdminSalesApiTest {
+    @Test
+    void staffCancellationReturnsTheAdminOrderShape() {
+        var workflows = mock(SalesWorkflowRepository.class);
+        var orders = mock(SalesAdminRepository.class);
+        var orderId = UUID.randomUUID();
+        var actor = UUID.randomUUID();
+        var request = new SalesWorkflowRepository.CancelRequest("Customer request", null, null, null, null);
+        when(workflows.cancelOrderByStaff(orderId, actor, request, "SALES_STAFF"))
+                .thenReturn(Map.of("order_status", "CANCELLED"));
+        Map<String, Object> detail = Map.of("id", orderId, "orderStatus", "CANCELLED", "items", List.of());
+        when(orders.order(orderId)).thenReturn(detail);
+
+        assertThat(new SalesWorkflowApi(workflows, orders).adminCancel(actor, "SALES_STAFF", orderId, request).data())
+                .isEqualTo(detail);
+        verify(workflows).cancelOrderByStaff(orderId, actor, request, "SALES_STAFF");
+    }
+
     @Test
     void forwardsRevenueGranularityAndDateRange() {
         SalesAdminRepository repository = mock(SalesAdminRepository.class);

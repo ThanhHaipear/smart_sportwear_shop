@@ -135,7 +135,7 @@ export function Sidebar({ open, onClose, role }: { open: boolean; onClose: () =>
                 return (
                   <Link className={active ? "active" : ""} href={item.href} key={item.label} prefetch={false}>
                     <Icon size={18} weight="duotone" />
-                    <span>{role === "WAREHOUSE_STAFF" && item.href === "/orders" ? "So?n v? b?n giao ??n" : item.label}</span>
+                    <span>{role === "WAREHOUSE_STAFF" && item.href === "/orders" ? "Soạn và bàn giao đơn" : item.label}</span>
                   </Link>
                 );
               })}
@@ -198,7 +198,7 @@ export function AdminTopbar({ onOpenSidebar, role }: { onOpenSidebar: () => void
       </button>
       <div className="admin-topbar-main">
         <div className="admin-page-intro">
-          <span className="admin-page-kicker">Admin Console</span>
+          <span className="admin-page-kicker">{role === "WAREHOUSE_STAFF" ? "Nhân viên kho" : role === "SALES_STAFF" ? "Nhân viên đơn hàng" : "Admin Console"}</span>
         </div>
         {role === "ADMIN" && <form className="admin-search" role="search" onSubmit={handleSearch}>
           <MagnifyingGlass size={20} />
@@ -212,7 +212,7 @@ export function AdminTopbar({ onOpenSidebar, role }: { onOpenSidebar: () => void
       </div>
 
       <div className="admin-actions">
-        <span className="admin-badge">Đồng bộ thời gian thực</span>
+        {role === "ADMIN" && <span className="admin-badge">Đồng bộ thời gian thực</span>}
         <a className="admin-btn secondary" href="/login" target="_blank" rel="noopener">
           Đăng nhập tài khoản khác
         </a>
