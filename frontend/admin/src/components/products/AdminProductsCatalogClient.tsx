@@ -13,7 +13,6 @@ import {
   addProductImage,
   createAdminProduct,
   createVariant,
-  deleteProduct,
   deleteProductImage,
   setPrimaryProductImage,
   fetchAdminProductDetail,
@@ -39,11 +38,18 @@ const PRODUCT_IMAGE_MIN_HEIGHT = 1200;
 const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const PRODUCT_IMAGE_MAX_BATCH = 10;
 const PRODUCT_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const productStatusOptions = ["DRAFT", "ACTIVE", "INACTIVE"] as const;
 const genderOptions = ["MEN", "WOMEN", "UNISEX"] as const;
 const productTypeOptions = ["SPORTS_TOP", "SPORTS_BOTTOM", "SPORTS_SHOES", "SPORTS_UNIFORM", "SPORTS_ACCESSORY"] as const;
-const dataSourceOptions = ["REAL", "DEMO", "SYNTHETIC"] as const;
 const sportOptions = ["FOOTBALL", "RUNNING"] as const;
+const productTypeLabels = {
+  SPORTS_TOP: "Áo thể thao",
+  SPORTS_BOTTOM: "Quần thể thao",
+  SPORTS_SHOES: "Giày thể thao",
+  SPORTS_UNIFORM: "Bộ đồ thể thao",
+  SPORTS_ACCESSORY: "Phụ kiện thể thao"
+};
+const productStatusLabels = { DRAFT: "Bản nháp", ACTIVE: "Đang bán", INACTIVE: "Đang ẩn" };
+const listStatusLabels = { active: "Đang bán", draft: "Chưa bán", low: "Sắp hết hàng", out: "Hết hàng" };
 const variantStatusOptions = ["ACTIVE", "OUT_OF_STOCK", "INACTIVE"] as const;
 const quickSizeOptions = ["S", "M", "L", "XL", "XXL", "39", "40", "41", "42", "43"];
 
@@ -200,57 +206,17 @@ function mapAdminStatus(status: ProductDetailResponse["status"], stock: number):
   return "active";
 }
 
-function getPublishChecklist(detail: ProductDetailResponse | null, form: ReturnType<typeof createEmptyProductForm>) {
-  const activeVariants = detail?.variants.filter((variant) => variant.status === "ACTIVE") ?? [];
-  const pricedVariants = activeVariants.filter((variant) => Number(variant.price) > 0);
-  const primaryImage = detail?.images.find((image) => image.isPrimary) ?? detail?.images[0] ?? null;
-
-  return [
-    {
-      key: "info",
-      label: "Thông tin cơ bản",
-      help: "Tên, slug, danh mục và thương hiệu phải đầy đủ.",
-      done: Boolean(form.name.trim() && form.slug.trim() && form.categoryId && form.brandId)
-    },
-    {
-      key: "variants",
-      label: "Biến thể bán hàng",
-      help: "Cần ít nhất một biến thể ACTIVE.",
-      done: activeVariants.length > 0
-    },
-    {
-      key: "prices",
-      label: "Giá bán hợp lệ",
-      help: "Biến thể đang bán phải có giá > 0.",
-      done: activeVariants.length > 0 && pricedVariants.length === activeVariants.length
-    },
-    {
-      key: "images",
-      label: "Ảnh sản phẩm",
-      help: "Cần ít nhất một ảnh, tốt nhất có ảnh chính.",
-      done: Boolean(primaryImage)
-    }
-  ];
-}
-
-function getPublishBlockReason(checklist: ReturnType<typeof getPublishChecklist>) {
-  const missing = checklist.filter((item) => !item.done).map((item) => item.label.toLowerCase());
-  return missing.length ? `Chưa thể chuyển ACTIVE: còn thiếu ${missing.join(", ")}.` : null;
-}
-
-function createEmptyProductForm(categoryId = "", brandId = "") {
+function createEmptyProductForm() {
   return {
     name: "",
     slug: "",
     shortDescription: "",
     description: "",
-    categoryId,
-    brandId,
+    categoryId: "",
+    brandId: "",
     gender: "",
     sportType: "",
     productType: "SPORTS_TOP",
-    dataSource: "REAL",
-    status: "DRAFT",
     isFeatured: false
   };
 }
@@ -333,19 +299,17 @@ function buildVariantDrafts(variants: ProductVariantResponse[]) {
   );
 }
 
-function buildProductForm(detail: ProductDetailResponse, categories: CategoryResponse[], brands: BrandResponse[]) {
+function buildProductForm(detail: ProductDetailResponse) {
   return {
     name: detail.name,
     slug: detail.slug,
     shortDescription: detail.shortDescription ?? "",
     description: detail.description ?? "",
-    categoryId: detail.category?.id ?? categories[0]?.id ?? "",
-    brandId: detail.brand?.id ?? brands[0]?.id ?? "",
+    categoryId: detail.category?.id ?? "",
+    brandId: detail.brand?.id ?? "",
     gender: detail.gender ?? "",
     sportType: detail.sportType ?? "",
     productType: detail.productType ?? "SPORTS_TOP",
-    dataSource: "REAL",
-    status: detail.status,
     isFeatured: detail.isFeatured
   };
 }
@@ -460,7 +424,8 @@ export function AdminProductsCatalogClient({
   const [detail, setDetail] = useState<ProductDetailResponse | null>(null);
   const detailCacheRef = useRef<Record<string, ProductDetailResponse>>({});
   const [detailLoading, setDetailLoading] = useState(false);
-  const [productForm, setProductForm] = useState(createEmptyProductForm(categories[0]?.id ?? "", brands[0]?.id ?? ""));
+  const [detailRetry, setDetailRetry] = useState(0);
+  const [productForm, setProductForm] = useState(createEmptyProductForm);
   const [slugDirty, setSlugDirty] = useState(false);
   const [variantForm, setVariantForm] = useState(createEmptyVariantForm());
   const [variantSkuDirty, setVariantSkuDirty] = useState(false);
@@ -497,14 +462,24 @@ export function AdminProductsCatalogClient({
 
     return selectedProduct?.image ?? PRODUCT_THUMB_FALLBACK;
   }, [detail, selectedProduct, selectedProductId]);
-  const publishChecklist = useMemo(() => getPublishChecklist(detail, productForm), [detail, productForm]);
-  const publishBlockReason = useMemo(() => getPublishBlockReason(publishChecklist), [publishChecklist]);
-  const canPublishActive = !publishBlockReason;
-  const parsedGenColors = useMemo(() => parseCsvList(genColors), [genColors]);
-  const parsedGenSizes = useMemo(() => parseCsvList(genSizes), [genSizes]);
+  const parsedGenSizes = parseCsvList(genSizes);
   const missingCategorySetup = categories.length === 0;
   const missingBrandSetup = brands.length === 0;
-  const canSubmitProduct = !missingCategorySetup && !missingBrandSetup && saving !== "product";
+  const editorReady = !selectedProductId || detail?.id === selectedProductId;
+  const productStatus = detail?.status ?? "DRAFT";
+  const hasBasicInfo = Boolean(productForm.name.trim() && productForm.slug.trim() && productForm.categoryId && productForm.brandId);
+  const activeVariants = detail?.variants.filter((variant) => variant.status === "ACTIVE") ?? [];
+  const publishSteps: { tab: typeof activeTab; label: string; missing: boolean }[] = [
+    { tab: "info", label: "Bổ sung thông tin cơ bản", missing: !hasBasicInfo },
+    {
+      tab: "variants",
+      label: activeVariants.length ? "Sửa giá biến thể" : "Thêm biến thể và giá bán",
+      missing: !activeVariants.length || activeVariants.some((variant) => !(Number(variant.price) > 0))
+    },
+    { tab: "images", label: "Thêm ảnh sản phẩm", missing: !detail?.images.length }
+  ];
+  const missingPublishSteps = publishSteps.filter((step) => step.missing);
+  const canSave = editorReady && hasBasicInfo && saving === null;
   const filteredProducts = useMemo(() => {
     const keyword = deferredSearchTerm.trim().toLowerCase();
 
@@ -561,7 +536,7 @@ export function AdminProductsCatalogClient({
         if (cached) {
           setDetail(cached);
           setSlugDirty(true);
-          setProductForm(buildProductForm(cached, categories, brands));
+          setProductForm(buildProductForm(cached));
           setVariantDrafts(buildVariantDrafts(cached.variants));
           return;
         }
@@ -574,7 +549,7 @@ export function AdminProductsCatalogClient({
         detailCacheRef.current[response.id] = response;
         setDetail(response);
         setSlugDirty(true);
-        setProductForm(buildProductForm(response, categories, brands));
+        setProductForm(buildProductForm(response));
         setVariantDrafts(buildVariantDrafts(response.variants));
       } catch (error) {
         if (active) {
@@ -592,12 +567,7 @@ export function AdminProductsCatalogClient({
     return () => {
       active = false;
     };
-  }, [brands, categories, selectedProductId]);
-
-  useEffect(() => {
-    setVariantForm(createEmptyVariantForm());
-    setVariantSkuDirty(false);
-  }, [selectedProductId]);
+  }, [selectedProductId, detailRetry]);
 
   function upsertProductCard(nextDetail: ProductDetailResponse) {
     const nextProduct = toAdminProduct(nextDetail, categories, brands);
@@ -621,24 +591,15 @@ export function AdminProductsCatalogClient({
     setVariantDrafts(buildVariantDrafts(response.variants));
     return response;
   }
-  async function handleCreateOrUpdateProduct() {
-    if (missingCategorySetup) {
-      setMessage("Chưa có danh mục nào trong hệ thống. Hãy tạo danh mục trước khi tạo sản phẩm.");
-      return;
-    }
-
-    if (missingBrandSetup) {
-      setMessage("Chưa có thương hiệu nào trong hệ thống. Hãy tạo thương hiệu trước khi tạo sản phẩm.");
-      return;
-    }
-
+  async function handleCreateOrUpdateProduct(publish = false) {
+    if (!canSave || (publish && (!selectedProductId || missingPublishSteps.length))) return;
     try {
       setSaving("product");
       setMessage(null);
 
       const payload = {
-        name: productForm.name,
-        slug: productForm.slug,
+        name: productForm.name.trim(),
+        slug: productForm.slug.trim(),
         shortDescription: productForm.shortDescription || null,
         description: productForm.description || null,
         categoryId: productForm.categoryId,
@@ -646,31 +607,26 @@ export function AdminProductsCatalogClient({
         gender: productForm.gender || null,
         sportType: productForm.sportType || null,
         productType: productForm.productType,
-        status: productForm.status,
         isFeatured: productForm.isFeatured
       };
 
-      if (payload.status === "ACTIVE" && publishBlockReason) {
-        setMessage(publishBlockReason);
-        return;
-      }
-
       if (selectedProductId) {
-        const updated = await updateAdminProduct(selectedProductId, payload);
+        const updated = await updateAdminProduct(selectedProductId, publish ? { ...payload, status: "ACTIVE" } : payload);
         detailCacheRef.current[updated.id] = updated;
         setDetail(updated);
+        setProductForm(buildProductForm(updated));
         upsertProductCard(updated);
-        setMessage(`Đã cập nhật sản phẩm ${updated.name}.`);
+        setMessage(publish ? `Đã đưa ${updated.name} lên bán.` : `Đã lưu ${updated.name}.`);
         router.refresh();
         return;
       }
 
-      const created = await createAdminProduct({ ...payload, dataSource: productForm.dataSource });
+      const created = await createAdminProduct({ ...payload, status: "DRAFT" });
       detailCacheRef.current[created.id] = created;
       setSelectedProductId(created.id);
       setDetail(created);
       upsertProductCard(created);
-      setMessage(`Đã tạo sản phẩm ${created.name}.`);
+      setMessage(`Đã lưu bản nháp ${created.name}.`);
       router.refresh();
     } catch (error) {
       setMessage(extractError(error, "Không lưu được sản phẩm"));
@@ -679,22 +635,18 @@ export function AdminProductsCatalogClient({
     }
   }
 
-  async function handleDeleteProduct() {
-    if (!selectedProductId) return;
-    if (!window.confirm("Xóa sản phẩm này? Hành động không thể hoàn tác.")) return;
-    const idToDelete = selectedProductId;
-    const nextId = products.find((item) => item.id && item.id !== idToDelete)?.id ?? "";
+  async function handleProductStatus(status: "DRAFT" | "INACTIVE") {
+    if (!selectedProductId || saving) return;
     try {
-      setSaving("product-delete");
-      await deleteProduct(idToDelete);
-      delete detailCacheRef.current[idToDelete];
-      setProducts((prev) => prev.filter((item) => item.id !== idToDelete));
-      setSelectedProductId(nextId);
-      setDetail(null);
-      setMessage("Đã xóa sản phẩm.");
+      setSaving("product-status");
+      const updated = await updateAdminProduct(selectedProductId, { status });
+      detailCacheRef.current[updated.id] = updated;
+      setDetail(updated);
+      upsertProductCard(updated);
+      setMessage(status === "INACTIVE" ? "Đã ẩn sản phẩm khỏi trang bán hàng." : "Đã chuyển sản phẩm về bản nháp.");
       router.refresh();
     } catch (error) {
-      setMessage(extractError(error, "Không xóa được sản phẩm"));
+      setMessage(extractError(error, "Không đổi được trạng thái sản phẩm"));
     } finally {
       setSaving(null);
     }
@@ -772,6 +724,7 @@ export function AdminProductsCatalogClient({
       setMessage(null);
       let created = 0;
       const failed: string[] = [];
+      const failedRows: GenVariantRow[] = [];
 
       for (const row of genRows) {
         try {
@@ -786,18 +739,26 @@ export function AdminProductsCatalogClient({
           created += 1;
         } catch (error) {
           failed.push(`${row.sku}: ${extractError(error, "lỗi")}`);
+          failedRows.push(row);
         }
       }
 
-      await refreshDetail(selectedProductId);
-      setGenRows([]);
-      setGenColors("");
-      setGenSizes("");
+      setGenRows(failedRows);
+      if (!failedRows.length) {
+        setGenColors("");
+        setGenSizes("");
+        setGenBaseSku("");
+        setBulkPrice("");
+        setBulkStock("0");
+      }
       setMessage(
         failed.length
-          ? `Đã tạo ${created} biến thể. ${failed.length} lỗi: ${failed.slice(0, 3).join(" | ")}`
+          ? `Đã tạo ${created} biến thể. Đã giữ ${failed.length} dòng lỗi để sửa: ${failed.slice(0, 3).join(" | ")}`
           : `Đã tạo ${created} biến thể mới.`
       );
+      if (created > 0) await refreshDetail(selectedProductId);
+    } catch (error) {
+      setMessage(extractError(error, "Các biến thể đã lưu, nhưng chưa tải lại được danh sách."));
     } finally {
       setSaving(null);
     }
@@ -977,6 +938,7 @@ export function AdminProductsCatalogClient({
       setUploadForm((current) => ({ ...current, files: [] }));
       return;
     }
+    setSaving("image-inspect");
     const selected = Array.from(fileList).slice(0, PRODUCT_IMAGE_MAX_BATCH);
     const rejected: string[] = [];
     const inspected = await Promise.all(selected.map(async (file, index) => {
@@ -1010,6 +972,7 @@ export function AdminProductsCatalogClient({
       .filter((item): item is NonNullable<typeof item> => item !== null)
       .map((item, orderOffset) => ({ ...item, orderOffset }));
     setUploadForm((current) => ({ ...current, files: accepted }));
+    setSaving(null);
     const excess = fileList.length > PRODUCT_IMAGE_MAX_BATCH ? ` Chỉ nhận ${PRODUCT_IMAGE_MAX_BATCH} ảnh đầu tiên.` : "";
     setMessage(rejected.length ? `${rejected.join(" | ")}.${excess}` : excess.trim() || null);
   }
@@ -1050,28 +1013,42 @@ export function AdminProductsCatalogClient({
     }
   }
 
-  function startCreateProduct() {
-    setSelectedProductId("");
+  function selectProduct(productId: string) {
+    if (saving || productId === selectedProductId) return;
+    const savedForm = detail ? buildProductForm(detail) : createEmptyProductForm();
+    const hasUnsavedInput = JSON.stringify(productForm) !== JSON.stringify(savedForm)
+      || JSON.stringify(variantForm) !== JSON.stringify(createEmptyVariantForm())
+      || JSON.stringify(variantDrafts) !== JSON.stringify(buildVariantDrafts(detail?.variants ?? []))
+      || Boolean(genColors || genSizes || genBaseSku || bulkPrice || bulkStock !== "0" || genRows.length)
+      || Boolean(imageForm.imageUrl || uploadForm.files.length);
+    if (hasUnsavedInput && !window.confirm("Bạn có thông tin chưa lưu. Chuyển sang sản phẩm khác?")) return;
+
+    setSelectedProductId(productId);
     setDetail(null);
     setSlugDirty(false);
-    setProductForm(createEmptyProductForm(categories[0]?.id ?? "", brands[0]?.id ?? ""));
+    setProductForm(createEmptyProductForm());
     setVariantForm(createEmptyVariantForm());
     setVariantSkuDirty(false);
     setVariantDrafts({});
+    setGenColors("");
+    setGenSizes("");
+    setGenBaseSku("");
+    setBulkPrice("");
+    setBulkStock("0");
+    setGenRows([]);
     setImageForm(createEmptyImageForm());
     setUploadForm(createEmptyUploadForm());
     setActiveTab("info");
-    setMessage("Bạn đang ở chế độ tạo sản phẩm mới.");
+    setMessage(null);
   }
   return (
     <div className="admin-grid admin-grid-2">
       <section className="card panel">
         <div className="panel-header">
           <div>
-            <h2>Catalog sản phẩm</h2>
-            <p className="panel-copy">Danh sách sản phẩm đang được đồng bộ từ API quản trị.</p>
+            <h2>Danh sách sản phẩm</h2>
           </div>
-          <button className="admin-btn" type="button" onClick={startCreateProduct}>
+          <button className="admin-btn" type="button" onClick={() => selectProduct("")} disabled={saving !== null}>
             Tạo sản phẩm mới
           </button>
         </div>
@@ -1113,7 +1090,7 @@ export function AdminProductsCatalogClient({
                   <tr
                     key={product.id ?? product.sku}
                     className={selectedProductId && product.id === selectedProductId ? "row-selected" : ""}
-                    onClick={() => product.id && setSelectedProductId(product.id)}
+                    onClick={() => product.id && selectProduct(product.id)}
                   >
                     <td>
                       <div className="product-cell">
@@ -1142,7 +1119,7 @@ export function AdminProductsCatalogClient({
                     <td>{product.sku}</td>
                     <td>{product.stock}</td>
                     <td>
-                      <span className={`status ${product.status}`}>{product.status}</span>
+                      <span className={`status ${product.status}`}>{listStatusLabels[product.status]}</span>
                     </td>
                   </tr>
                 ))}
@@ -1206,274 +1183,239 @@ export function AdminProductsCatalogClient({
             <div className="table-subtle">
               {selectedProduct
                 ? [selectedProduct.category, selectedProduct.brand, selectedProduct.sku].filter(Boolean).join(" · ")
-                : "Điền thông tin và lưu để mở khoá biến thể và hình ảnh."}
+                : "Lưu bản nháp để thêm biến thể và hình ảnh."}
             </div>
           </div>
-          {selectedProduct ? <span className={`status ${selectedProduct.status}`}>{selectedProduct.status}</span> : null}
-        </div>
-
-        <div className="editor-tabs" role="tablist">
-          <button type="button" className={`editor-tab${activeTab === "info" ? " active" : ""}`} onClick={() => setActiveTab("info")}>
-            Thông tin
-          </button>
-          <button type="button" className={`editor-tab${activeTab === "variants" ? " active" : ""}`} onClick={() => setActiveTab("variants")}>
-            Biến thể
-            {detail?.variants.length ? <span className="tab-count">{detail.variants.length}</span> : null}
-          </button>
-          <button type="button" className={`editor-tab${activeTab === "images" ? " active" : ""}`} onClick={() => setActiveTab("images")}>
-            Hình ảnh
-            {detail?.images.length ? <span className="tab-count">{detail.images.length}</span> : null}
-          </button>
-        </div>
-
-        <div className="publish-checklist" aria-label="Điều kiện xuất bản sản phẩm">
-          <div className="publish-checklist-head">
-            <strong>{canPublishActive ? "Sẵn sàng bán" : "Chưa đủ điều kiện bán"}</strong>
-            <span className={`status ${canPublishActive ? "active" : "draft"}`}>
-              {publishChecklist.filter((item) => item.done).length}/{publishChecklist.length}
+          {detail ? (
+            <span className={`status ${productStatus === "ACTIVE" ? "active" : "draft"}`}>
+              {productStatusLabels[productStatus as keyof typeof productStatusLabels] ?? productStatus}
             </span>
-          </div>
-          <div className="readiness-grid">
-            {publishChecklist.map((item) => (
-              <button
-                type="button"
-                key={item.key}
-                className={`readiness-item${item.done ? " done" : ""}`}
-                onClick={() => {
-                  if (item.key === "variants" || item.key === "prices") setActiveTab("variants");
-                  else if (item.key === "images") setActiveTab("images");
-                  else setActiveTab("info");
-                }}
-              >
-                <span className="readiness-dot" aria-hidden />
-                <span>
-                  <strong>{item.label}</strong>
-                  <small>{item.done ? "Đã đủ" : item.help}</small>
-                </span>
-              </button>
-            ))}
-          </div>
+          ) : null}
         </div>
 
-        {message ? <p className="action-message">{message}</p> : null}
+        {selectedProductId && editorReady ? (
+          <nav className="editor-tabs" aria-label="Chỉnh sửa sản phẩm">
+            <button type="button" className={`editor-tab${activeTab === "info" ? " active" : ""}`} aria-current={activeTab === "info" ? "true" : undefined} onClick={() => setActiveTab("info")}>
+              Thông tin
+            </button>
+            <button type="button" className={`editor-tab${activeTab === "variants" ? " active" : ""}`} aria-current={activeTab === "variants" ? "true" : undefined} onClick={() => setActiveTab("variants")}>
+              Biến thể
+              {detail?.variants.length ? <span className="tab-count">{detail.variants.length}</span> : null}
+            </button>
+            <button type="button" className={`editor-tab${activeTab === "images" ? " active" : ""}`} aria-current={activeTab === "images" ? "true" : undefined} onClick={() => setActiveTab("images")}>
+              Hình ảnh
+              {detail?.images.length ? <span className="tab-count">{detail.images.length}</span> : null}
+            </button>
+          </nav>
+        ) : null}
 
-        {activeTab === "info" ? (
-          <div className="editor-panel">
-            <div className="editor-section-head">
-              <h3>Thông tin sản phẩm</h3>
-              <p className="table-subtle">Tên, phân loại và mô tả hiển thị trên storefront.</p>
-            </div>
-            {detailLoading ? (
-              <div className="loading-state">
-                <div className="skeleton" style={{ width: "42%", marginBottom: 10 }} />
-                <div className="skeleton" style={{ width: "100%", marginBottom: 8 }} />
-                <div className="skeleton" style={{ width: "86%" }} />
-              </div>
-            ) : null}
-            {missingCategorySetup || missingBrandSetup ? (
-              <div className="empty-state">
-                {[
-                  missingCategorySetup ? "Danh mục đang trống" : null,
-                  missingBrandSetup ? "Thương hiệu đang trống" : null
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-                . Hãy tạo dữ liệu nền ở trang quản trị tương ứng rồi quay lại đây.
-              </div>
-            ) : null}
-            <div className="admin-form-grid">
-              <input className="admin-input" placeholder="Tên sản phẩm" value={productForm.name} onChange={(event) => {
-                const name = event.target.value;
-                setProductForm((current) => ({ ...current, name, ...(!slugDirty && { slug: toSlug(name) }) }));
-              }} />
-              <input className="admin-input" placeholder="Slug" value={productForm.slug} onChange={(event) => {
-                setSlugDirty(true);
-                setProductForm((current) => ({ ...current, slug: event.target.value }));
-              }} />
-              <select className="select" value={productForm.categoryId} onChange={(event) => setProductForm((current) => ({ ...current, categoryId: event.target.value }))} disabled={missingCategorySetup}>
-                {missingCategorySetup ? <option value="">Chưa có danh mục</option> : null}
-                {categories.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-              </select>
-              <select className="select" value={productForm.brandId} onChange={(event) => setProductForm((current) => ({ ...current, brandId: event.target.value }))} disabled={missingBrandSetup}>
-                {missingBrandSetup ? <option value="">Chưa có thương hiệu</option> : null}
-                {brands.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-              </select>
-              <select className="select" value={productForm.gender} onChange={(event) => setProductForm((current) => ({ ...current, gender: event.target.value }))}>
-                <option value="">Không chọn giới tính</option>
-                {genderOptions.map((item) => <option value={item} key={item}>{item}</option>)}
-              </select>
-              <select className="select" value={productForm.status} onChange={(event) => setProductForm((current) => ({ ...current, status: event.target.value }))}>
-                {productStatusOptions.map((item) => (
-                  <option value={item} key={item} disabled={item === "ACTIVE" && !canPublishActive}>
-                    {item === "DRAFT" ? "DRAFT - Bản nháp" : item === "ACTIVE" ? "ACTIVE - Đang bán" : "INACTIVE - Ẩn/ngừng bán"}
-                  </option>
-                ))}
-              </select>
-              <select className="select" value={productForm.productType} onChange={(event) => setProductForm((current) => ({ ...current, productType: event.target.value }))}>
-                {productTypeOptions.map((item) => <option value={item} key={item}>{item}</option>)}
-              </select>
-              <select className="select" value={productForm.sportType} onChange={(event) => setProductForm((current) => ({ ...current, sportType: event.target.value }))}>
-                <option value="">Không chọn môn thể thao</option>
-                {sportOptions.map((item) => <option value={item} key={item}>{item}</option>)}
-              </select>
-              {!selectedProductId ? (
-                <select className="select" value={productForm.dataSource} onChange={(event) => setProductForm((current) => ({ ...current, dataSource: event.target.value }))}>
-                  {dataSourceOptions.map((item) => <option value={item} key={item}>{item} - {item === "REAL" ? "Dữ liệu thật" : item === "DEMO" ? "Dữ liệu demo" : "Dữ liệu tổng hợp"}</option>)}
-                </select>
-              ) : null}
-              <label className="admin-check">
-                <input type="checkbox" checked={productForm.isFeatured} onChange={(event) => setProductForm((current) => ({ ...current, isFeatured: event.target.checked }))} />
-                Sản phẩm nổi bật
-              </label>
-              <div className="admin-form-full">
-                <input className="admin-input" placeholder="Mô tả ngắn" value={productForm.shortDescription} onChange={(event) => setProductForm((current) => ({ ...current, shortDescription: event.target.value }))} />
-              </div>
-              <div className="admin-form-full">
-                <textarea className="admin-textarea" placeholder="Mô tả chi tiết" value={productForm.description} onChange={(event) => setProductForm((current) => ({ ...current, description: event.target.value }))} />
-              </div>
-            </div>
-            <div className="page-actions">
-              {selectedProductId && (
-                <button className="admin-btn secondary" type="button" onClick={() => void handleDeleteProduct()} disabled={saving !== null}>
-                  {saving === "product-delete" ? "Đang xóa..." : "Xóa sản phẩm"}
-                </button>
-              )}
-              <button className="admin-btn" type="button" onClick={() => void handleCreateOrUpdateProduct()} disabled={!canSubmitProduct}>
-                {saving === "product" ? "Đang lưu..." : selectedProductId ? "Cập nhật sản phẩm" : "Tạo sản phẩm"}
+        {message ? <p className="action-message" role="status">{message}</p> : null}
+        {!editorReady ? (
+          <div className="empty-state">
+            {detailLoading ? "Đang tải sản phẩm…" : (
+              <button className="admin-btn secondary" type="button" onClick={() => setDetailRetry((attempt) => attempt + 1)}>
+                Tải lại thông tin sản phẩm
               </button>
-            </div>
+            )}
           </div>
         ) : null}
 
-        {activeTab === "variants" ? (
-          <div className="editor-panel">
-            <div className="editor-section-head">
-              <h3>Biến thể</h3>
-              <p className="table-subtle">Tạo hàng loạt theo tổ hợp màu × size, hoặc thêm từng biến thể. Chỉnh tồn kho sau tạo dùng module tồn kho.</p>
-              <p className="table-subtle">Giá bán là giá trước ưu đãi. Đặt giá ưu đãi theo lịch trong mục <Link href="/discounts"><u>Giảm giá</u></Link>.</p>
-            </div>
-            {!selectedProductId ? (
-              <div className="empty-state">Hãy lưu sản phẩm ở tab Thông tin trước khi thêm biến thể.</div>
-            ) : (
-              <>
-                <div className="admin-subcard">
-                  <div className="editor-subcard-title">Tạo nhanh nhiều biến thể</div>
-                  <p className="table-subtle" style={{ marginBottom: 10 }}>
-                    Nhập nhiều màu và size (cách nhau bằng dấu phẩy) → hệ thống tạo mọi tổ hợp. Bỏ trống màu nếu sản phẩm chỉ khác size.
-                  </p>
-                  <div className="admin-form-grid">
-                    <input className="admin-input" placeholder="Màu (vd: All Black, Red, White)" value={genColors} onChange={(event) => setGenColors(event.target.value)} />
-                    <input className="admin-input" placeholder="Size (vd: S, M, L, XL)" value={genSizes} onChange={(event) => setGenSizes(event.target.value)} />
-                    <input className="admin-input" placeholder="Mã SKU cơ sở (tự sinh nếu trống)" value={genBaseSku} onChange={(event) => setGenBaseSku(event.target.value)} />
-                  </div>
-                  <div className="variant-chip-toolbar">
-                    <span className="table-subtle">Size nhanh:</span>
-                    {quickSizeOptions.map((size) => (
-                      <button
-                        type="button"
-                        className={`variant-chip${parsedGenSizes.includes(size) ? " active" : ""}`}
-                        key={size}
-                        onClick={() => {
-                          const next = new Set(parsedGenSizes);
-                          if (next.has(size)) next.delete(size);
-                          else next.add(size);
-                          setGenSizes(Array.from(next).join(", "));
-                        }}
-                      >
-                        {size}
-                      </button>
-                    ))}
-                  </div>
-                  {(parsedGenColors.length > 0 || parsedGenSizes.length > 0) ? (
-                    <div className="variant-chip-preview">
-                      {parsedGenColors.length > 0 ? (
-                        <div>
-                          <span className="table-subtle">Màu đã nhận:</span>
-                          <div className="variant-chip-row">
-                            {parsedGenColors.map((color) => <span className="variant-chip readonly" key={color}>{color}</span>)}
-                          </div>
-                        </div>
-                      ) : null}
-                      {parsedGenSizes.length > 0 ? (
-                        <div>
-                          <span className="table-subtle">Size đã nhận:</span>
-                          <div className="variant-chip-row">
-                            {parsedGenSizes.map((size) => <span className="variant-chip readonly" key={size}>{size}</span>)}
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
+        <fieldset className="product-editor-fields" disabled={!editorReady || saving !== null}>
+          {editorReady && activeTab === "info" ? (
+            <div className="editor-panel">
+              {missingCategorySetup || missingBrandSetup ? (
+                <div className="empty-state">
+                  {[
+                    missingCategorySetup ? "Danh mục đang trống" : null,
+                    missingBrandSetup ? "Thương hiệu đang trống" : null
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  . Hãy tạo dữ liệu nền ở trang quản trị tương ứng rồi quay lại đây.
+                </div>
+              ) : null}
+              <div className="admin-form-grid">
+                <label className="product-field admin-form-full">
+                  Tên sản phẩm
+                  <input className="admin-input" required value={productForm.name} onChange={(event) => {
+                    const name = event.target.value;
+                    setProductForm((current) => ({ ...current, name, ...(!slugDirty && { slug: toSlug(name) }) }));
+                  }} />
+                </label>
+                <label className="product-field">
+                  Danh mục
+                  <select className="select" required value={productForm.categoryId} onChange={(event) => setProductForm((current) => ({ ...current, categoryId: event.target.value }))} disabled={missingCategorySetup}>
+                    <option value="">Chọn danh mục</option>
+                    {categories.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+                  </select>
+                </label>
+                <label className="product-field">
+                  Thương hiệu
+                  <select className="select" required value={productForm.brandId} onChange={(event) => setProductForm((current) => ({ ...current, brandId: event.target.value }))} disabled={missingBrandSetup}>
+                    <option value="">Chọn thương hiệu</option>
+                    {brands.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+                  </select>
+                </label>
+                <label className="product-field">
+                  Loại sản phẩm
+                  <select className="select" value={productForm.productType} onChange={(event) => setProductForm((current) => ({ ...current, productType: event.target.value }))}>
+                    {!productTypeOptions.some((item) => item === productForm.productType) ? <option value={productForm.productType}>{productForm.productType}</option> : null}
+                    {productTypeOptions.map((item) => <option value={item} key={item}>{productTypeLabels[item]}</option>)}
+                  </select>
+                </label>
+                <label className="product-field admin-form-full">
+                  Mô tả chi tiết
+                  <textarea className="admin-textarea" value={productForm.description} onChange={(event) => setProductForm((current) => ({ ...current, description: event.target.value }))} />
+                </label>
+              </div>
+              <details className="product-editor-details" key={selectedProductId}>
+                <summary>Thông tin bổ sung</summary>
+                <div className="admin-form-grid">
+                  <label className="product-field">
+                    Đường dẫn (slug)
+                    <input className="admin-input" required value={productForm.slug} onChange={(event) => {
+                      setSlugDirty(true);
+                      setProductForm((current) => ({ ...current, slug: event.target.value }));
+                    }} />
+                  </label>
+                  <label className="product-field">
+                    Đối tượng
+                    <select className="select" value={productForm.gender} onChange={(event) => setProductForm((current) => ({ ...current, gender: event.target.value }))}>
+                      <option value="">Không phân loại</option>
+                      {productForm.gender && !genderOptions.some((item) => item === productForm.gender) ? <option value={productForm.gender}>{productForm.gender}</option> : null}
+                      {genderOptions.map((item) => <option value={item} key={item}>{item === "MEN" ? "Nam" : item === "WOMEN" ? "Nữ" : "Unisex"}</option>)}
+                    </select>
+                  </label>
+                  <label className="product-field">
+                    Môn thể thao
+                    <select className="select" value={productForm.sportType} onChange={(event) => setProductForm((current) => ({ ...current, sportType: event.target.value }))}>
+                      <option value="">Không phân loại</option>
+                      {productForm.sportType && !sportOptions.some((item) => item === productForm.sportType) ? <option value={productForm.sportType}>{productForm.sportType}</option> : null}
+                      {sportOptions.map((item) => <option value={item} key={item}>{item === "FOOTBALL" ? "Bóng đá" : "Chạy bộ"}</option>)}
+                    </select>
+                  </label>
+                  <label className="admin-check">
+                    <input type="checkbox" checked={productForm.isFeatured} onChange={(event) => setProductForm((current) => ({ ...current, isFeatured: event.target.checked }))} />
+                    Sản phẩm nổi bật
+                  </label>
+                  <label className="product-field admin-form-full">
+                    Mô tả ngắn
+                    <input className="admin-input" value={productForm.shortDescription} onChange={(event) => setProductForm((current) => ({ ...current, shortDescription: event.target.value }))} />
+                  </label>
+                </div>
+                {detail ? (
                   <div className="page-actions">
-                    <button className="admin-btn secondary" type="button" onClick={handleGenerateMatrix}>
-                      Tạo bảng
-                    </button>
+                    {productStatus !== "INACTIVE" ? (
+                      <button className="admin-btn secondary" type="button" onClick={() => void handleProductStatus("INACTIVE")}>Đặt trạng thái ẩn</button>
+                    ) : null}
+                    {productStatus !== "DRAFT" ? (
+                      <button className="admin-btn secondary" type="button" onClick={() => void handleProductStatus("DRAFT")}>Chuyển về bản nháp</button>
+                    ) : null}
                   </div>
+                ) : null}
+              </details>
+            </div>
+          ) : null}
 
-                  {genRows.length > 0 ? (
-                    <>
-                      <div className="admin-form-grid" style={{ marginTop: 12 }}>
-                        <input className="admin-input" type="number" min={0} placeholder="Giá bán (áp dụng tất cả)" value={bulkPrice} onChange={(event) => setBulkPrice(event.target.value)} />
-                        <input className="admin-input" type="number" min={0} placeholder="Tồn ban đầu" value={bulkStock} onChange={(event) => setBulkStock(event.target.value)} />
-                        <button className="admin-btn secondary" type="button" onClick={applyBulkToRows}>
-                          Áp dụng cho tất cả
-                        </button>
-                      </div>
-                      <div style={{ overflowX: "auto", marginTop: 10 }}>
-                        <table className="data-table">
-                          <thead>
-                            <tr>
-                              <th>Màu</th>
-                              <th>Size</th>
-                              <th>SKU</th>
-                              <th>Giá bán</th>
-                              <th>Giá so sánh</th>
-                              <th>Tồn</th>
-                              <th />
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {genRows.map((row) => (
-                              <tr key={row.key}>
-                                <td>{row.color || "—"}</td>
-                                <td>{row.size || "—"}</td>
-                                <td>
-                                  <input className="admin-input" value={row.sku} onChange={(event) => updateGenRow(row.key, { sku: event.target.value })} />
-                                </td>
-                                <td>
-                                  <input className="admin-input" type="number" min={0} value={row.price} onChange={(event) => updateGenRow(row.key, { price: event.target.value })} />
-                                </td>
-                                <td>
-                                  <input className="admin-input" type="number" min={0} value={row.stockQuantity} onChange={(event) => updateGenRow(row.key, { stockQuantity: event.target.value })} />
-                                </td>
-                                <td>
-                                  <button className="admin-btn secondary" type="button" onClick={() => removeGenRow(row.key)}>
-                                    Xoá
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                      <div className="page-actions">
-                        <button className="admin-btn" type="button" onClick={() => void handleSaveAllVariants()} disabled={saving === "variant-bulk"}>
-                          {saving === "variant-bulk" ? "Đang tạo..." : `Lưu tất cả (${genRows.length})`}
-                        </button>
-                      </div>
-                    </>
-                  ) : null}
+          {editorReady && activeTab === "variants" ? (
+            <div className="editor-panel">
+              <p className="table-subtle">Điều chỉnh số lượng sau khi tạo tại <Link href="/inventory"><u>Tồn kho</u></Link>.</p>
+              <details className="product-editor-details">
+                <summary>Tạo nhiều biến thể theo màu và size</summary>
+                <p className="table-subtle" style={{ marginBottom: 10 }}>
+                  Nhập nhiều màu và size (cách nhau bằng dấu phẩy) → hệ thống tạo mọi tổ hợp. Bỏ trống màu nếu sản phẩm chỉ khác size.
+                </p>
+                <div className="admin-form-grid">
+                  <input className="admin-input" placeholder="Màu (vd: All Black, Red, White)" value={genColors} onChange={(event) => setGenColors(event.target.value)} />
+                  <input className="admin-input" placeholder="Size (vd: S, M, L, XL)" value={genSizes} onChange={(event) => setGenSizes(event.target.value)} />
+                  <input className="admin-input" placeholder="Mã SKU cơ sở (tự sinh nếu trống)" value={genBaseSku} onChange={(event) => setGenBaseSku(event.target.value)} />
+                </div>
+                <div className="variant-chip-toolbar">
+                  <span className="table-subtle">Size nhanh:</span>
+                  {quickSizeOptions.map((size) => (
+                    <button
+                      type="button"
+                      className={`variant-chip${parsedGenSizes.includes(size) ? " active" : ""}`}
+                      key={size}
+                      onClick={() => {
+                        const next = new Set(parsedGenSizes);
+                        if (next.has(size)) next.delete(size);
+                        else next.add(size);
+                        setGenSizes(Array.from(next).join(", "));
+                      }}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+                <div className="page-actions">
+                  <button className="admin-btn secondary" type="button" onClick={handleGenerateMatrix}>
+                    Tạo bảng
+                  </button>
                 </div>
 
-                <hr className="editor-divider" />
-                <div className="editor-subcard-title">Thêm một biến thể</div>
-                <p className="table-subtle">SKU được tự sinh theo mã sản phẩm–màu–size. Bạn vẫn có thể sửa thủ công.</p>
+                {genRows.length > 0 ? (
+                  <>
+                    <div className="admin-form-grid" style={{ marginTop: 12 }}>
+                      <input className="admin-input" type="number" min={0} placeholder="Giá bán (áp dụng tất cả)" value={bulkPrice} onChange={(event) => setBulkPrice(event.target.value)} />
+                      <input className="admin-input" type="number" min={0} placeholder="Tồn ban đầu" value={bulkStock} onChange={(event) => setBulkStock(event.target.value)} />
+                      <button className="admin-btn secondary" type="button" onClick={applyBulkToRows}>
+                        Áp dụng cho tất cả
+                      </button>
+                    </div>
+                    <div style={{ overflowX: "auto", marginTop: 10 }}>
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Màu</th>
+                            <th>Size</th>
+                            <th>SKU</th>
+                            <th>Giá bán</th>
+                            <th>Giá so sánh</th>
+                            <th>Tồn</th>
+                            <th />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {genRows.map((row) => (
+                            <tr key={row.key}>
+                              <td>{row.color || "—"}</td>
+                              <td>{row.size || "—"}</td>
+                              <td>
+                                <input className="admin-input" value={row.sku} onChange={(event) => updateGenRow(row.key, { sku: event.target.value })} />
+                              </td>
+                              <td>
+                                <input className="admin-input" type="number" min={0} value={row.price} onChange={(event) => updateGenRow(row.key, { price: event.target.value })} />
+                              </td>
+                              <td>
+                                <input className="admin-input" type="number" min={0} value={row.stockQuantity} onChange={(event) => updateGenRow(row.key, { stockQuantity: event.target.value })} />
+                              </td>
+                              <td>
+                                <button className="admin-btn secondary" type="button" onClick={() => removeGenRow(row.key)}>
+                                  Xoá
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="page-actions">
+                      <button className="admin-btn" type="button" onClick={() => void handleSaveAllVariants()} disabled={saving === "variant-bulk"}>
+                        {saving === "variant-bulk" ? "Đang tạo..." : `Lưu tất cả (${genRows.length})`}
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+              </details>
+              <details className="product-editor-details" open={!detail?.variants.length}>
+                <summary>Thêm một biến thể</summary>
                 <div className="admin-form-grid">
-                  <input className="admin-input" placeholder="SKU (tự sinh)" value={variantForm.sku} onChange={(event) => {
+                  <input className="admin-input" aria-label="SKU" placeholder="SKU (tự sinh)" value={variantForm.sku} onChange={(event) => {
                     setVariantSkuDirty(event.target.value.trim().length > 0);
                     setVariantForm((current) => ({ ...current, sku: event.target.value }));
                   }} />
-                  <input className="admin-input" placeholder="Size" value={variantForm.size} onChange={(event) => {
+                  <input className="admin-input" aria-label="Kích cỡ" placeholder="Size (nếu có)" value={variantForm.size} onChange={(event) => {
                     const size = event.target.value;
                     setVariantForm((current) => ({
                       ...current,
@@ -1481,7 +1423,7 @@ export function AdminProductsCatalogClient({
                       sku: variantSkuDirty ? current.sku : buildUniqueVariantSku(detail?.slug ?? productForm.slug ?? productForm.name, current.color, size, detail?.variants.map((variant) => variant.sku) ?? [])
                     }));
                   }} />
-                  <input className="admin-input" placeholder="Màu sắc" value={variantForm.color} onChange={(event) => {
+                  <input className="admin-input" aria-label="Màu sắc" placeholder="Màu (nếu có)" value={variantForm.color} onChange={(event) => {
                     const color = event.target.value;
                     setVariantForm((current) => ({
                       ...current,
@@ -1489,10 +1431,10 @@ export function AdminProductsCatalogClient({
                       sku: variantSkuDirty ? current.sku : buildUniqueVariantSku(detail?.slug ?? productForm.slug ?? productForm.name, color, current.size, detail?.variants.map((variant) => variant.sku) ?? [])
                     }));
                   }} />
-                  <input className="admin-input" type="number" min={0} placeholder="Giá bán" value={variantForm.price} onChange={(event) => setVariantForm((current) => ({ ...current, price: event.target.value }))} />
-                  <input className="admin-input" type="number" min={0} placeholder="Tồn kho" value={variantForm.stockQuantity} onChange={(event) => setVariantForm((current) => ({ ...current, stockQuantity: event.target.value }))} />
-                  <select className="select" value={variantForm.status} onChange={(event) => setVariantForm((current) => ({ ...current, status: event.target.value }))}>
-                    {variantStatusOptions.map((item) => <option value={item} key={item}>{item}</option>)}
+                  <input className="admin-input" type="number" min={0} aria-label="Giá bán" placeholder="Giá bán" value={variantForm.price} onChange={(event) => setVariantForm((current) => ({ ...current, price: event.target.value }))} />
+                  <input className="admin-input" type="number" min={0} aria-label="Tồn đầu kỳ" placeholder="Tồn đầu kỳ" value={variantForm.stockQuantity} onChange={(event) => setVariantForm((current) => ({ ...current, stockQuantity: event.target.value }))} />
+                  <select className="select" aria-label="Trạng thái biến thể" value={variantForm.status} onChange={(event) => setVariantForm((current) => ({ ...current, status: event.target.value }))}>
+                    {variantStatusOptions.map((item) => <option value={item} key={item}>{item === "OUT_OF_STOCK" ? "Hết hàng" : productStatusLabels[item]}</option>)}
                   </select>
                 </div>
                 <div className="page-actions">
@@ -1500,152 +1442,172 @@ export function AdminProductsCatalogClient({
                     {saving === "variant-create" ? "Đang thêm..." : "Thêm biến thể"}
                   </button>
                 </div>
-                <hr className="editor-divider" />
-                {detail?.variants.length ? (
-                  <div className="admin-stack">
-                    {groupVariantsByColor(detail.variants).map(([color, variantsInColor]) => (
-                      <div className="variant-color-group" key={color || "__no_color__"}>
-                        <div className="variant-color-head">
-                          <span className="editor-subcard-title">Màu: {color || "— (chưa đặt màu)"}</span>
-                          <span className="tab-count">{variantsInColor.length} size</span>
-                        </div>
-                        <div className="variant-size-table-wrap">
-                          <table className="variant-size-table">
-                            <thead>
-                              <tr>
-                                <th>Size</th>
-                                <th>Giá bán</th>
-                                <th>Giá so sánh</th>
-                                <th>Trạng thái</th>
-                                <th>Tồn</th>
-                                <th aria-hidden />
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {variantsInColor.map((variant) => {
-                                const draft = variantDrafts[variant.id];
-                                if (!draft) return null;
-                                return (
-                                  <VariantEditorCard
-                                    key={variant.id}
-                                    variant={variant}
-                                    draft={draft}
-                                    saving={saving === `variant-${variant.id}`}
-                                    onDraftChange={(patch) => setVariantDrafts((current) => ({ ...current, [variant.id]: { ...current[variant.id], ...patch } }))}
-                                    onSave={() => void handleUpdateVariant(variant.id)}
-                                  />
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
+              </details>
+              {detail?.variants.length ? (
+                <div className="admin-stack">
+                  {groupVariantsByColor(detail.variants).map(([color, variantsInColor]) => (
+                    <div className="variant-color-group" key={color || "__no_color__"}>
+                      <div className="variant-color-head">
+                        <span className="editor-subcard-title">Màu: {color || "— (chưa đặt màu)"}</span>
+                        <span className="tab-count">{variantsInColor.length} size</span>
                       </div>
-                    ))}
-                  </div>
-                ) : <div className="empty-state">Sản phẩm này chưa có biến thể.</div>}
-              </>
-            )}
-          </div>
-        ) : null}
-
-        {activeTab === "images" ? (
-          <div className="editor-panel">
-            <div className="editor-section-head">
-              <h3>Hình ảnh</h3>
-              <p className="table-subtle">Hỗ trợ cả thêm URL có sẵn và upload ảnh thật.</p>
-            </div>
-            {!selectedProductId ? (
-              <div className="empty-state">Hãy lưu sản phẩm ở tab Thông tin trước khi thêm hình ảnh.</div>
-            ) : (
-              <>
-                <div className="admin-subcard">
-                  <div className="editor-subcard-title">Thêm bằng URL</div>
-                  <div className="admin-form-grid">
-                    <div className="admin-form-full">
-                      <input className="admin-input" placeholder="Image URL" value={imageForm.imageUrl} onChange={(event) => setImageForm((current) => ({ ...current, imageUrl: event.target.value }))} />
+                      <div className="variant-size-table-wrap">
+                        <table className="variant-size-table">
+                          <thead>
+                            <tr>
+                              <th>Size</th>
+                              <th>Giá bán</th>
+                              <th>Giá so sánh</th>
+                              <th>Trạng thái</th>
+                              <th>Tồn</th>
+                              <th aria-hidden />
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {variantsInColor.map((variant) => {
+                              const draft = variantDrafts[variant.id];
+                              if (!draft) return null;
+                              return (
+                                <VariantEditorCard
+                                  key={variant.id}
+                                  variant={variant}
+                                  draft={draft}
+                                  saving={saving === `variant-${variant.id}`}
+                                  onDraftChange={(patch) => setVariantDrafts((current) => ({ ...current, [variant.id]: { ...current[variant.id], ...patch } }))}
+                                  onSave={() => void handleUpdateVariant(variant.id)}
+                                />
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
-                    <input className="admin-input" placeholder="Mô tả ảnh (alt text)" value={imageForm.altText} onChange={(event) => setImageForm((current) => ({ ...current, altText: event.target.value }))} />
-                    <select className="admin-input" aria-label="Màu áp dụng cho ảnh" value={imageForm.color} onChange={(event) => setImageForm((current) => ({ ...current, color: event.target.value }))}>
-                      <option value="">Dùng chung cho mọi màu</option>
-                      {Array.from(new Set((detail?.variants ?? []).map((v) => v.color).filter((c): c is string => Boolean(c)))).map((c) => (
-                        <option value={c} key={c}>{c}</option>
-                      ))}
-                    </select>
-                    <input className="admin-input" type="number" min={0} aria-label="Thứ tự hiển thị" placeholder="Thứ tự hiển thị" value={imageForm.sortOrder} onChange={(event) => setImageForm((current) => ({ ...current, sortOrder: event.target.value }))} />
-                    <label className="admin-check">
-                      <input type="checkbox" checked={imageForm.isPrimary} onChange={(event) => setImageForm((current) => ({ ...current, isPrimary: event.target.checked }))} />
-                      Đặt làm ảnh chính
-                    </label>
-                  </div>
-                  <div className="page-actions">
-                    <button className="admin-btn secondary" type="button" onClick={() => void handleAddImageByUrl()} disabled={saving === "image-url"}>
-                      {saving === "image-url" ? "Đang thêm..." : "Thêm ảnh bằng URL"}
-                    </button>
-                  </div>
+                  ))}
                 </div>
-                <div className="admin-subcard">
-                  <div className="editor-subcard-title">Upload ảnh thật</div>
-                  <p className="table-subtle">
-                    Chọn tối đa {PRODUCT_IMAGE_MAX_BATCH} ảnh. Khuyến nghị {PRODUCT_IMAGE_IDEAL_WIDTH}×{PRODUCT_IMAGE_IDEAL_HEIGHT} px (tỷ lệ 2:3), tối thiểu {PRODUCT_IMAGE_MIN_WIDTH}×{PRODUCT_IMAGE_MIN_HEIGHT} px, JPEG/PNG/WebP và không quá 5 MB mỗi ảnh.
-                  </p>
-                  <div className="admin-form-grid">
-                    <input className="admin-input admin-form-full" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={saving === "image-upload"} onChange={(event) => {
-                      void handleUploadFilesSelected(event.currentTarget.files);
-                      event.currentTarget.value = "";
-                    }} />
-                    {uploadForm.files.length ? (
-                      <div className="admin-form-full table-subtle">
-                        <strong>Đã chọn {uploadForm.files.length} ảnh (upload tuần tự)</strong>
-                        {uploadForm.files.map((item, index) => (
-                          <div key={item.id} style={{ marginTop: 6 }}>
-                            {index + 1}. {item.file.name} · {item.width}×{item.height} px · {(item.file.size / 1024 / 1024).toFixed(2)} MB
-                            {item.status === "uploading" ? " · Đang upload..." : item.status === "failed" ? " · Upload lỗi" : ""}
-                            {item.warning ? <div style={{ color: "var(--admin-warning, #b45309)" }}>{item.warning}</div> : null}
-                            {item.error ? <div style={{ color: "var(--admin-danger, #b91c1c)" }}>{item.error}</div> : null}
-                          </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {editorReady && activeTab === "images" ? (
+            <div className="editor-panel">
+              <div className="admin-subcard">
+                <div className="editor-subcard-title">Tải ảnh lên</div>
+                <p className="table-subtle">
+                   Tối đa {PRODUCT_IMAGE_MAX_BATCH} ảnh JPEG, PNG hoặc WebP, 5 MB mỗi ảnh. Nên dùng tỷ lệ 2:3.
+                </p>
+                <div className="admin-form-grid">
+                  <input className="admin-input admin-form-full" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={saving === "image-upload"} onChange={(event) => {
+                    void handleUploadFilesSelected(event.currentTarget.files);
+                    event.currentTarget.value = "";
+                  }} />
+                  {uploadForm.files.length ? (
+                    <div className="admin-form-full table-subtle">
+                      <strong>Đã chọn {uploadForm.files.length} ảnh</strong>
+                      {uploadForm.files.map((item, index) => (
+                        <div key={item.id} style={{ marginTop: 6 }}>
+                          {index + 1}. {item.file.name} · {item.width}×{item.height} px · {(item.file.size / 1024 / 1024).toFixed(2)} MB
+                          {item.status === "uploading" ? " · Đang upload..." : item.status === "failed" ? " · Upload lỗi" : ""}
+                          {item.warning ? <div style={{ color: "var(--admin-warning, #b45309)" }}>{item.warning}</div> : null}
+                          {item.error ? <div style={{ color: "var(--admin-danger, #b91c1c)" }}>{item.error}</div> : null}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  <details className="product-editor-details admin-form-full">
+                    <summary>Tùy chọn ảnh</summary>
+                    <div className="admin-form-grid">
+                      <input className="admin-input" placeholder="Mô tả chung cho các ảnh (alt text)" value={uploadForm.altText} onChange={(event) => setUploadForm((current) => ({ ...current, altText: event.target.value }))} />
+                      <select className="admin-input" aria-label="Màu áp dụng cho ảnh upload" value={uploadForm.color} onChange={(event) => setUploadForm((current) => ({ ...current, color: event.target.value }))}>
+                        <option value="">Dùng chung cho mọi màu</option>
+                        {Array.from(new Set((detail?.variants ?? []).map((v) => v.color).filter((c): c is string => Boolean(c)))).map((c) => (
+                          <option value={c} key={c}>{c}</option>
                         ))}
-                      </div>
-                    ) : null}
-                    <input className="admin-input" placeholder="Mô tả chung cho các ảnh (alt text)" value={uploadForm.altText} onChange={(event) => setUploadForm((current) => ({ ...current, altText: event.target.value }))} />
-                    <select className="admin-input" aria-label="Màu áp dụng cho ảnh upload" value={uploadForm.color} onChange={(event) => setUploadForm((current) => ({ ...current, color: event.target.value }))}>
-                      <option value="">Dùng chung cho mọi màu</option>
-                      {Array.from(new Set((detail?.variants ?? []).map((v) => v.color).filter((c): c is string => Boolean(c)))).map((c) => (
-                        <option value={c} key={c}>{c}</option>
-                      ))}
-                    </select>
-                    <input className="admin-input" type="number" min={0} aria-label="Thứ tự hiển thị bắt đầu" placeholder="Thứ tự hiển thị bắt đầu" value={uploadForm.sortOrder} onChange={(event) => setUploadForm((current) => ({ ...current, sortOrder: event.target.value }))} />
-                    <label className="admin-check">
-                      <input type="checkbox" checked={uploadForm.isPrimary} onChange={(event) => setUploadForm((current) => ({ ...current, isPrimary: event.target.checked }))} />
-                      Đặt ảnh đầu tiên làm ảnh chính
-                    </label>
-                  </div>
-                  <div className="page-actions">
-                    <button className="admin-btn" type="button" onClick={() => void handleUploadImage()} disabled={saving === "image-upload" || uploadForm.files.length === 0}>
-                      {saving === "image-upload" ? "Đang upload tuần tự..." : `Upload ${uploadForm.files.length || "các"} ảnh`}
-                    </button>
-                  </div>
+                      </select>
+                      <input className="admin-input" type="number" min={0} aria-label="Thứ tự hiển thị bắt đầu" placeholder="Thứ tự hiển thị bắt đầu" value={uploadForm.sortOrder} onChange={(event) => setUploadForm((current) => ({ ...current, sortOrder: event.target.value }))} />
+                      <label className="admin-check">
+                        <input type="checkbox" checked={uploadForm.isPrimary} onChange={(event) => setUploadForm((current) => ({ ...current, isPrimary: event.target.checked }))} />
+                        Đặt ảnh đầu tiên làm ảnh chính
+                      </label>
+                    </div>
+                  </details>
                 </div>
-                <hr className="editor-divider" />
-                {detail?.images.length ? (
-                  <div className="admin-gallery">
-                    {detail.images.map((image) => (
-                      <ProductImageCard
-                        key={image.id}
-                        image={image}
-                        productName={detail.name}
-                        saving={saving === `image-delete-${image.id}`}
-                        settingPrimary={saving === `image-primary-${image.id}`}
-                        onDelete={() => void handleDeleteImage(image)}
-                        onSetPrimary={() => void handleSetPrimaryImage(image)}
-                      />
-                    ))}
+                <div className="page-actions">
+                  <button className="admin-btn" type="button" onClick={() => void handleUploadImage()} disabled={saving === "image-upload" || uploadForm.files.length === 0}>
+                    {saving === "image-upload" ? "Đang tải ảnh…" : uploadForm.files.length ? `Tải lên ${uploadForm.files.length} ảnh` : "Tải ảnh lên"}
+                  </button>
+                </div>
+              </div>
+              <details className="product-editor-details">
+                <summary>Thêm ảnh bằng liên kết</summary>
+                <div className="admin-form-grid">
+                  <div className="admin-form-full">
+                    <input className="admin-input" aria-label="Liên kết ảnh" placeholder="Dán liên kết ảnh" value={imageForm.imageUrl} onChange={(event) => setImageForm((current) => ({ ...current, imageUrl: event.target.value }))} />
                   </div>
-                ) : <div className="empty-state">Sản phẩm này chưa có ảnh.</div>}
-              </>
-            )}
+                  <input className="admin-input" placeholder="Mô tả ảnh (alt text)" value={imageForm.altText} onChange={(event) => setImageForm((current) => ({ ...current, altText: event.target.value }))} />
+                  <select className="admin-input" aria-label="Màu áp dụng cho ảnh" value={imageForm.color} onChange={(event) => setImageForm((current) => ({ ...current, color: event.target.value }))}>
+                    <option value="">Dùng chung cho mọi màu</option>
+                    {Array.from(new Set((detail?.variants ?? []).map((v) => v.color).filter((c): c is string => Boolean(c)))).map((c) => (
+                      <option value={c} key={c}>{c}</option>
+                    ))}
+                  </select>
+                  <input className="admin-input" type="number" min={0} aria-label="Thứ tự hiển thị" placeholder="Thứ tự hiển thị" value={imageForm.sortOrder} onChange={(event) => setImageForm((current) => ({ ...current, sortOrder: event.target.value }))} />
+                  <label className="admin-check">
+                    <input type="checkbox" checked={imageForm.isPrimary} onChange={(event) => setImageForm((current) => ({ ...current, isPrimary: event.target.checked }))} />
+                    Đặt làm ảnh chính
+                  </label>
+                </div>
+                <div className="page-actions">
+                  <button className="admin-btn secondary" type="button" onClick={() => void handleAddImageByUrl()} disabled={saving === "image-url"}>
+                    {saving === "image-url" ? "Đang thêm..." : "Thêm ảnh bằng URL"}
+                  </button>
+                </div>
+              </details>
+              {detail?.images.length ? (
+                <div className="admin-gallery">
+                  {detail.images.map((image) => (
+                    <ProductImageCard
+                      key={image.id}
+                      image={image}
+                      productName={detail.name}
+                      saving={saving === `image-delete-${image.id}`}
+                      settingPrimary={saving === `image-primary-${image.id}`}
+                      onDelete={() => void handleDeleteImage(image)}
+                      onSetPrimary={() => void handleSetPrimaryImage(image)}
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+        </fieldset>
+
+        {editorReady ? (
+          <div className="product-editor-actions">
+            {detail && productStatus !== "ACTIVE" && missingPublishSteps.length ? (
+              <div className="product-publish-steps">
+                <span>Để đưa lên bán</span>
+                {missingPublishSteps.map((step) => (
+                  <button className="product-step-link" type="button" key={step.tab} onClick={() => setActiveTab(step.tab)}>
+                    {step.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div className="product-editor-buttons">
+              {activeTab === "info" ? (
+                <button className={`admin-btn${detail && productStatus !== "ACTIVE" && !missingPublishSteps.length ? " secondary" : ""}`} type="button" disabled={!canSave} onClick={() => void handleCreateOrUpdateProduct()}>
+                  {saving === "product" ? "Đang lưu…" : productStatus === "DRAFT" ? "Lưu bản nháp" : "Lưu thay đổi"}
+                </button>
+              ) : null}
+              {detail && productStatus !== "ACTIVE" && !missingPublishSteps.length ? (
+                <button className="admin-btn" type="button" disabled={!canSave} onClick={() => void handleCreateOrUpdateProduct(true)}>
+                  Đưa lên bán
+                </button>
+              ) : null}
+            </div>
           </div>
         ) : null}
-
       </section>
     </div>
   );

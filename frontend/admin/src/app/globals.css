@@ -1252,102 +1252,86 @@ a {
   gap: var(--space-5);
 }
 
-.publish-checklist {
+.product-editor-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.product-editor-fields:empty {
+  display: none;
+}
+
+.product-field {
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--admin-line);
-  border-radius: 18px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(239, 246, 255, 0.72));
-}
-
-.publish-checklist-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.publish-checklist-head strong {
-  font-size: 14px;
-  color: var(--admin-text);
-}
-
-.readiness-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  min-width: 0;
   gap: var(--space-2);
+  font-size: 13px;
+  font-weight: 700;
 }
 
-.readiness-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-height: 58px;
-  padding: var(--space-3);
+.product-field :is(input, select, textarea) {
+  min-width: 0;
+  width: 100%;
+  font-weight: 400;
+}
+
+.product-editor-details {
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--admin-line);
   border-radius: 14px;
-  background: #ffffff;
-  text-align: left;
+}
+
+.product-editor-details summary {
   cursor: pointer;
-  transition: border-color var(--admin-duration-fast) var(--admin-ease-out),
-    transform var(--admin-duration-fast) var(--admin-ease-out),
-    box-shadow var(--admin-duration-fast) var(--admin-ease-out);
+  font-size: 14px;
+  font-weight: 700;
 }
 
-.readiness-item:hover {
-  border-color: rgba(37, 99, 235, 0.38);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
-  transform: translateY(-1px);
+.product-editor-details[open] > summary {
+  margin-bottom: var(--space-3);
 }
 
-.readiness-item strong {
-  display: block;
-  font-size: 13px;
-  color: var(--admin-text);
-}
-
-.readiness-item small {
-  display: block;
-  margin-top: 2px;
-  color: var(--admin-muted);
-  line-height: 1.35;
-}
-
-.readiness-dot {
-  width: 10px;
-  height: 10px;
-  margin-top: 4px;
-  flex-shrink: 0;
-  border-radius: 999px;
-  background: #f59e0b;
-  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.14);
-}
-
-.readiness-item.done .readiness-dot {
-  background: #16a34a;
-  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.14);
-}
-
-.editor-section-head {
+.product-editor-actions,
+.product-publish-steps,
+.product-editor-buttons {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }
 
-.editor-section-head h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: var(--admin-text);
+.product-editor-actions {
+  justify-content: space-between;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--admin-line);
 }
 
-.editor-divider {
-  height: 1px;
-  margin: 0;
+.product-editor-actions:has(.product-editor-buttons:empty):not(:has(.product-publish-steps)) {
+  display: none;
+}
+
+.product-editor-buttons {
+  margin-left: auto;
+}
+
+.product-publish-steps {
+  color: var(--admin-muted);
+  font-size: 13px;
+}
+
+.product-step-link {
+  padding: 2px 0;
   border: 0;
-  background: var(--admin-line);
+  background: transparent;
+  color: var(--admin-accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
 .editor-subcard-title {
@@ -1358,26 +1342,12 @@ a {
   color: var(--admin-muted);
 }
 
-.variant-chip-toolbar,
-.variant-chip-row {
+.variant-chip-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-
-.variant-chip-toolbar {
   margin-top: var(--space-3);
-}
-
-.variant-chip-preview {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  padding: var(--space-3);
-  border: 1px dashed var(--admin-line);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.72);
 }
 
 .variant-chip {
@@ -1396,12 +1366,6 @@ a {
   border-color: var(--admin-accent);
   background: var(--admin-accent);
   color: #ffffff;
-}
-
-.variant-chip.readonly {
-  cursor: default;
-  background: var(--admin-accent-soft);
-  color: var(--admin-accent);
 }
 
 /* Variant editor grouped by color: one block per color, sizes as compact rows. */
@@ -1652,9 +1616,6 @@ a {
     justify-content: flex-start;
   }
 
-  .readiness-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 760px) {
