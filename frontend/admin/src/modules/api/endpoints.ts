@@ -30,6 +30,7 @@ export const adminEndpoints = {
   orderCancel: (id: string) => `/api/v1/admin/orders/${id}/cancel`,
   orderWarehouseReturn: (id: string) => `/api/v1/admin/orders/${id}/warehouse-return`,
   users: "/api/v1/admin/users",
+  customerLookup: "/api/v1/admin/customer-lookup",
   userDetail: (id: string) => `/api/v1/admin/users/${id}`,
   userStatus: (id: string) => `/api/v1/admin/users/${id}/status`,
   userRole: (id: string) => `/api/v1/admin/users/${id}/role`,

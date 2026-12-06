@@ -77,9 +77,7 @@ public class OrderWarehouse {
 
     private static void requireStaffTransition(String role, Order order, String next) {
         boolean allowed = switch (role) {
-            case "ADMIN" -> true;
-            case "SALES_STAFF" -> ("CONFIRMED".equals(next) && "PENDING_CONFIRMATION".equals(order.status()))
-                    || ("DELIVERED".equals(next) && "SHIPPING".equals(order.status()) && order.handedOver());
+            case "ADMIN", "SALES_STAFF" -> true;
             case "WAREHOUSE_STAFF" -> ("PACKING".equals(next) && "CONFIRMED".equals(order.status()))
                     || ("SHIPPING".equals(next) && ("PACKING".equals(order.status())
                         || ("SHIPPING".equals(order.status()) && order.handedOver())));

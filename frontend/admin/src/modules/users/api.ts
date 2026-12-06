@@ -1,6 +1,19 @@
-import { apiRequestEnvelope } from "@/modules/api/client";
+import { apiRequest, apiRequestEnvelope } from "@/modules/api/client";
 import { adminEndpoints } from "@/modules/api/endpoints";
 import type { AdminUserResponse } from "@/modules/users/types";
+
+type CustomerLookup = Pick<AdminUserResponse, "id" | "fullName" | "email" | "phone">;
+
+export function searchCustomers(keyword: string, page: number) {
+  return apiRequestEnvelope<CustomerLookup[]>(adminEndpoints.customerLookup, {
+    query: { keyword, page },
+    cache: "no-store",
+  });
+}
+
+export function getLookupCustomer(id: string) {
+  return apiRequest<CustomerLookup>(`${adminEndpoints.customerLookup}/${id}`, { cache: "no-store" });
+}
 
 export async function listAdminUsers(roles: readonly string[]) {
   const byRole = await Promise.all(roles.map(async (role) => {

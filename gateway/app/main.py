@@ -99,6 +99,7 @@ ROUTES = (
     Route(frozenset({"PATCH"}), re.compile(r"^/api/v1/admin/users/[0-9a-fA-F-]+/(role|status)$"), "identity_upstream"),
     Route(frozenset({"GET"}), re.compile(r"^/api/v1/admin/users(?:/[0-9a-fA-F-]+)?$"), "identity_upstream"),
     Route(frozenset({"POST"}), re.compile(r"^/api/v1/admin/users$"), "identity_upstream"),
+    Route(frozenset({"GET"}), re.compile(r"^/api/v1/admin/customer-lookup(?:/[0-9a-fA-F-]{36})?$"), "identity_upstream"),
     Route(frozenset({"GET", "POST", "PATCH", "DELETE"}), re.compile(r"^/api/v1/admin/(categories|brands|products|variants|inventory|reviews|discounts)(?:/.*)?$"), "catalog_upstream"),
     Route(frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"}), re.compile(r"^/api/v1/admin/(orders|returns|refunds|reports|notifications|notification-templates|settings|audit-logs)(?:/.*)?$"), "sales_upstream"),
     Route(frozenset({"GET", "POST"}), re.compile(r"^/api/v1/returns(?:/.*)?$"), "sales_upstream"),
@@ -128,6 +129,7 @@ RESOURCE_ID = r"[0-9a-fA-F-]{36}"
 STAFF_ORDER_READ = re.compile(rf"/api/v1/admin/orders(?:/{RESOURCE_ID})?")
 STAFF_ORDER_STATUS = re.compile(rf"/api/v1/admin/orders/{RESOURCE_ID}/status")
 STAFF_ORDER_CANCEL = re.compile(rf"/api/v1/admin/orders/{RESOURCE_ID}/cancel")
+STAFF_CUSTOMER_LOOKUP = re.compile(rf"/api/v1/admin/customer-lookup(?:/{RESOURCE_ID})?")
 WAREHOUSE_RECEIPT = re.compile(rf"/api/v1/admin/orders/{RESOURCE_ID}/warehouse-return")
 WAREHOUSE_INVENTORY_READ = re.compile(
     rf"/api/v1/admin/inventory(?:/transactions|/documents(?:/{RESOURCE_ID})?|/document-register|"
@@ -147,7 +149,8 @@ def _allows_admin_action(role: str, method: str, path: str) -> bool:
     ):
         return True
     if role == "SALES_STAFF":
-        return method == "POST" and STAFF_ORDER_CANCEL.fullmatch(path) is not None
+        return ((method == "GET" and STAFF_CUSTOMER_LOOKUP.fullmatch(path) is not None)
+                or (method == "POST" and STAFF_ORDER_CANCEL.fullmatch(path) is not None))
     if method == "GET":
         return WAREHOUSE_INVENTORY_READ.fullmatch(path) is not None
     if method == "POST":

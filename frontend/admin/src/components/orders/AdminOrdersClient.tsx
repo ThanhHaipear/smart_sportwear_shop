@@ -8,6 +8,7 @@ import { ApiRequestError } from "@/modules/api/common";
 import { cancelOrderByStaff, confirmManualRefund, fetchOrderDetail, fetchOrderRefunds, updateOrderStatus } from "@/modules/orders/browser-api";
 import type { OrderRefundResponse } from "@/modules/orders/browser-api";
 import type { OperationsRole } from "@/modules/auth/operations";
+import { orderStatusLabels } from "@/modules/orders/status-labels";
 import type { AdminOrderResponse, PageMeta } from "@/modules/orders/types";
 import { PackingSlipQueueModal } from "@/components/orders/PackingSlipQueueModal";
 import { WarehouseReturnForm } from "@/components/orders/WarehouseReturnForm";
@@ -22,15 +23,6 @@ const orderStatuses = [
 ] as const;
 
 const editableOrderStatuses = ["PENDING_CONFIRMATION", "CONFIRMED", "PACKING", "SHIPPING", "DELIVERED"] as const;
-
-const orderStatusLabels: Record<string, string> = {
-  PENDING_CONFIRMATION: "Chờ xác nhận",
-  CONFIRMED: "Đã xác nhận",
-  PACKING: "Đang đóng gói",
-  SHIPPING: "Đang giao",
-  DELIVERED: "Đã giao",
-  CANCELLED: "Đã hủy"
-};
 
 function extractError(error: unknown, fallback: string) {
   if (error instanceof ApiRequestError) {
@@ -73,9 +65,7 @@ const OrderRow = memo(function OrderRow({
   const isTerminal = ["DELIVERED", "CANCELLED"].includes(order.orderStatus);
   const warehouse = role === "WAREHOUSE_STAFF";
   const packing = order.orderStatus === "CONFIRMED" ? ["PACKING"] : order.orderStatus === "PACKING" ? ["SHIPPING"] : [];
-  const sales = order.orderStatus === "PENDING_CONFIRMATION" ? ["CONFIRMED"]
-    : order.orderStatus === "SHIPPING" && order.warehouseHandedOverAt ? ["DELIVERED"] : [];
-  const allowedStatuses = role === "ADMIN" ? editableOrderStatuses : warehouse ? packing : sales;
+  const allowedStatuses = warehouse ? packing : editableOrderStatuses;
   const showStatus = !isTerminal && allowedStatuses.length > 0;
   const canCancel = !isTerminal && (role === "ADMIN" || (role === "SALES_STAFF" && !order.warehouseHandedOverAt && order.orderStatus !== "SHIPPING"));
 

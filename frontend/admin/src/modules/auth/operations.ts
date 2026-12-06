@@ -28,7 +28,7 @@ export function operationsHome(role: OperationsRole) {
 
 export function canOpenOperationsPage(role: OperationsRole | null, path: string): boolean {
   if (role === "ADMIN") return true;
-  if (role === "SALES_STAFF") return path === "/orders";
+  if (role === "SALES_STAFF") return path === "/orders" || path === "/customer-lookup";
   if (role !== "WAREHOUSE_STAFF") return false;
   return path === "/orders" || path === "/inventory" || path === "/orders/packing-slip-batch"
     || /^\/orders\/[a-f0-9-]{36}\/packing-slip$/i.test(path)

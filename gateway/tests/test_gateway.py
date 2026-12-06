@@ -224,15 +224,20 @@ def test_staff_permissions_use_current_account_and_allow_only_work_routes():
     orders = {"Authorization": "Bearer " + access_token(role="SALES_STAFF")}
     order = "/api/v1/admin/orders/00000000-0000-0000-0000-000000000001"
     inventory = "/api/v1/admin/inventory"
+    lookup = "/api/v1/admin/customer-lookup"
     assert client.get(inventory, headers={**warehouse, "X-Internal-Service-Token": "from-client"}).status_code == 204
     assert client.post(inventory + "/documents", headers=warehouse).status_code == 204
     assert client.post(order + "/warehouse-return", headers=warehouse).status_code == 204
     assert client.post(order + "/cancel", headers=warehouse).status_code == 403
     assert client.get(inventory + "/sales-priorities", headers=warehouse).status_code == 403
     assert client.post("/api/v1/admin/users", headers=warehouse).status_code == 403
+    assert client.get(lookup, headers=warehouse).status_code == 403
     assert client.get(order, headers=orders).status_code == 403
     role = "SALES_STAFF"
     assert client.get(order, headers=orders).status_code == 204
+    assert client.get(lookup + "?keyword=customer", headers=orders).status_code == 204
+    assert client.get(lookup + "/00000000-0000-0000-0000-000000000001", headers=orders).status_code == 204
+    assert client.get("/api/v1/admin/users", headers=orders).status_code == 403
     assert client.post(order + "/cancel", headers=orders).status_code == 204
     assert client.get(order + "/refunds", headers=orders).status_code == 403
     assert client.get(inventory, headers=orders).status_code == 403

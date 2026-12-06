@@ -72,6 +72,38 @@ public class IdentityApi {
     }
     @GetMapping("/admin/users/{id}") @PreAuthorize("hasRole('ADMIN')") public Envelope<UserView> user(@PathVariable UUID id){return Envelope.ok(UserView.of(repository.userById(id).orElseThrow()));}
 
+    @GetMapping("/admin/customer-lookup")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SALES_STAFF')")
+    public Envelope<List<CustomerLookupView>> searchCustomers(@RequestParam String keyword,
+            @RequestParam(defaultValue = "1") int page) {
+        String term = keyword.trim();
+        if (term.length() < 2 || term.length() > 150) {
+            throw new IdentityService.ApiFailure(HttpStatus.BAD_REQUEST, "Nhập từ 2 đến 150 ký tự để tìm khách hàng.");
+        }
+        int limit = 20;
+        long total = repository.userCount(term, Role.CUSTOMER.name(), null);
+        long totalPages = (total + limit - 1) / limit;
+        int currentPage = (int) Math.min(Math.max(1L, totalPages), Math.max(1, page));
+        List<CustomerLookupView> results = total == 0 ? List.of()
+                : repository.users(term, Role.CUSTOMER.name(), null, limit, (currentPage - 1) * limit)
+                    .stream().map(CustomerLookupView::of).toList();
+        return new Envelope<>(true, "OK", results,
+                Map.of("page", currentPage, "limit", limit, "total", total, "totalPages", totalPages), null, null);
+    }
+
+    @GetMapping("/admin/customer-lookup/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SALES_STAFF')")
+    public Envelope<CustomerLookupView> lookupCustomer(@PathVariable UUID id) {
+        return Envelope.ok(repository.userById(id).filter(user -> user.role() == Role.CUSTOMER)
+                .map(CustomerLookupView::of).orElseThrow(() -> new IdentityRepository.NotFound("Không tìm thấy khách hàng.")));
+    }
+
+    public record CustomerLookupView(UUID id, String fullName, String email, String phone) {
+        static CustomerLookupView of(User user) {
+            return new CustomerLookupView(user.id(), user.fullName(), user.email(), user.phone());
+        }
+    }
+
     public record Register(@NotBlank @Size(max=150) String fullName,@NotBlank @Email String email,@Pattern(regexp="^(?=.*[A-Za-z])(?=.*\\d).{8,72}$") String password,@Pattern(regexp="^[0-9+\\-() ]{8,20}$") String phone){}
     public record Login(@NotBlank @Email String email,@NotBlank String password){}
     public record StaffBody(@NotBlank @Size(max=150) String fullName, @NotBlank @Email @Size(max=255) String email,

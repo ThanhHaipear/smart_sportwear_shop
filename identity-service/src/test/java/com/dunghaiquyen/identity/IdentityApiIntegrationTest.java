@@ -1,6 +1,7 @@
 package com.dunghaiquyen.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,6 +46,34 @@ class IdentityApiIntegrationTest {
         String body="{\"role\":\"SALES_STAFF\"}";
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/v1/admin/users/"+customer+"/role").header("Authorization","Bearer "+jwt.access(customer,Role.CUSTOMER)).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/v1/admin/users/"+customer+"/role").header("Authorization","Bearer "+jwt.access(admin,Role.ADMIN)).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.data.role").value("SALES_STAFF"));
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void salesStaffCanSearchCustomerByPhoneWithoutAccessToStaffAccounts() throws Exception {
+        var sales = java.util.UUID.randomUUID();
+        var warehouse = java.util.UUID.randomUUID();
+        var customer = java.util.UUID.randomUUID();
+        String insert = "insert into users(id,email,full_name,phone,role_code) values(?,?,?,?,?)";
+        jdbc.update(insert, sales, "lookup-sales@example.com", "Sales Employee", "0912345678", "SALES_STAFF");
+        jdbc.update(insert, warehouse, "lookup-warehouse@example.com", "Warehouse Employee", "0912345678", "WAREHOUSE_STAFF");
+        jdbc.update(insert, customer, "lookup-customer@example.com", "Lookup Customer", "0912345678", "CUSTOMER");
+        String path = "/api/v1/admin/customer-lookup";
+        String bearer = "Bearer " + jwt.access(sales, Role.SALES_STAFF);
+        mvc.perform(get(path).param("keyword", "12345678").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(customer.toString()))
+                .andExpect(jsonPath("$.data[0].role").doesNotExist());
+        mvc.perform(get(path).param("keyword", "LOOKUP").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1));
+        mvc.perform(get(path).param("keyword", "%%").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
+        mvc.perform(get(path + "/" + customer).header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.email").value("lookup-customer@example.com"));
+        mvc.perform(get(path + "/" + sales).header("Authorization", bearer)).andExpect(status().isNotFound());
+        mvc.perform(get(path).param("keyword", "lookup").header("Authorization", "Bearer " + jwt.access(warehouse, Role.WAREHOUSE_STAFF)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/users").header("Authorization", bearer)).andExpect(status().isForbidden());
     }
 
     @Test

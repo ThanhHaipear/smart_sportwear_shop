@@ -29,6 +29,7 @@ type NavItem = {
   label: string;
   href: string;
   icon: typeof House;
+  staffOnly?: boolean;
 };
 
 type NavGroup = {
@@ -42,6 +43,7 @@ const navGroups: NavGroup[] = [
     items: [
       { label: "Tổng quan", href: "/", icon: House },
       { label: "Đơn hàng", href: "/orders", icon: Receipt },
+      { label: "Tra cứu khách hàng", href: "/customer-lookup", icon: MagnifyingGlass, staffOnly: true },
       { label: "Tồn kho", href: "/inventory", icon: Package },
       { label: "Khách hàng", href: "/customers", icon: Users },
       { label: "Báo cáo", href: "/reports", icon: ChartLineUp },
@@ -70,6 +72,7 @@ const navGroups: NavGroup[] = [
 function getPageMeta(pathname: string) {
   const metaByPrefix = [
     { prefix: "/orders", title: "Đơn hàng", subtitle: "Theo dõi vòng đời đơn, thanh toán và tiến độ xử lý." },
+    { prefix: "/customer-lookup", title: "Tra cứu khách hàng", subtitle: "Xem lịch sử đơn hàng theo tài khoản." },
     { prefix: "/inventory", title: "Tồn kho", subtitle: "Kiểm soát nhập xuất, điều chỉnh và cảnh báo SKU tồn thấp." },
     { prefix: "/products", title: "Sản phẩm", subtitle: "Quản lý thông tin sản phẩm, SKU, ảnh và dữ liệu nguồn." },
     { prefix: "/discounts", title: "Giảm giá", subtitle: "Quản lý chương trình giảm giá theo lịch." },
@@ -120,7 +123,7 @@ export function Sidebar({ open, onClose, role }: { open: boolean; onClose: () =>
 
       <nav ref={navRef} className="side-nav" aria-label="Admin">
         {navGroups.map((group) => ({
-          ...group, items: group.items.filter((item) => canOpenOperationsPage(role, item.href)),
+          ...group, items: group.items.filter((item) => (!item.staffOnly || role === "SALES_STAFF") && canOpenOperationsPage(role, item.href)),
         })).filter((group) => group.items.length > 0).map((group) => (
           <div key={group.title} className="side-nav-group">
             <p className="side-nav-title">{group.title}</p>

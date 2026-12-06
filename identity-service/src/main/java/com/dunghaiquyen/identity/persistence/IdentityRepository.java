@@ -20,6 +20,11 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class IdentityRepository {
+    private static final String USER_FILTERS = """
+            where (?='' or lower(full_name) like lower(?) escape '!' or lower(email) like lower(?) escape '!'
+                or coalesce(phone,'') like ? escape '!')
+              and (?='' or role_code=?) and (?='' or status=?)
+            """;
     private final JdbcTemplate jdbc;
     public IdentityRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
@@ -28,13 +33,20 @@ public class IdentityRepository {
     public Optional<User> userByGoogleSubject(String subject) { return first(jdbc.query("select u.*,'GOOGLE' provider from users u join user_identities i on i.user_id=u.id where i.provider='GOOGLE' and i.provider_subject=?", this::user, subject)); }
     public long userCount(String keyword,String role,String status){
         String q=keyword==null?"":keyword.trim();
-        return jdbc.queryForObject("select count(*) from users where (?='' or lower(full_name) like lower(?) or lower(email) like lower(?)) and (?='' or role_code=?) and (?='' or status=?)",
-                Long.class,q,"%"+q+"%","%"+q+"%",role==null?"":role,role==null?"":role,status==null?"":status,status==null?"":status);
+        String pattern = keywordPattern(q);
+        return jdbc.queryForObject("select count(*) from users " + USER_FILTERS, Long.class,
+                q, pattern, pattern, pattern, role==null?"":role,role==null?"":role,status==null?"":status,status==null?"":status);
     }
     public List<User> users(String keyword,String role,String status,int limit,int offset){
         String q=keyword==null?"":keyword.trim();
-        return jdbc.query("select u.*,case when exists(select 1 from user_identities i where i.user_id=u.id and i.provider='GOOGLE') then 'GOOGLE' else 'LOCAL' end provider from users u where (?='' or lower(full_name) like lower(?) or lower(email) like lower(?)) and (?='' or role_code=?) and (?='' or status=?) order by created_at desc,id limit ? offset ?",
-                this::user,q,"%"+q+"%","%"+q+"%",role==null?"":role,role==null?"":role,status==null?"":status,status==null?"":status,limit,offset);
+        String pattern = keywordPattern(q);
+        return jdbc.query("select u.*,case when exists(select 1 from user_identities i where i.user_id=u.id and i.provider='GOOGLE') then 'GOOGLE' else 'LOCAL' end provider from users u "
+                        + USER_FILTERS + "order by created_at desc,id limit ? offset ?",
+                this::user,q,pattern,pattern,pattern,role==null?"":role,role==null?"":role,status==null?"":status,status==null?"":status,limit,offset);
+    }
+
+    private static String keywordPattern(String keyword) {
+        return "%" + keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
     }
 
     public User createLocal(String fullName, String email, String phone, String passwordHash) {
