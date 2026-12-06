@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.config import Settings
 from app.services.visual_ranking import rerank_visual_candidates
+from app.services.visual_regions import ACCESSORY_TYPE_MARGIN, SHUTTLECOCK_SUBTYPE, accessory_subtype
 
 
 PILOT = json.loads(Path(__file__).with_name("visual-pilot-v4.json").read_text(encoding="utf-8"))
@@ -14,7 +15,7 @@ PROFILE = PILOT["profile"]
 PROMPTS = {key: tuple(value) for key, value in PILOT["prompts"].items()}
 ADDITIONAL_UNIFORMS = ("uniforms:complete-kit", "uniforms:team")
 ADDITIONAL_UNKNOWN = ("unknown:scene", "unknown:built-environment", "unknown:household")
-ACCESSORIES = tuple(key for key in PROMPTS if key.startswith("accessory-"))
+ACCESSORIES = tuple(key for key in PROMPTS if key.startswith("accessory-") and key != SHUTTLECOCK_SUBTYPE)
 
 
 def validate_runtime(settings: Settings) -> None:
@@ -44,16 +45,20 @@ def rank_pilot(rows: list[dict], vector: tuple[float, ...], scores: dict[str, fl
     """Rank with the TEST v4 parameters and use a catalog image for reference-only matches."""
     support = {
         key: score for key, score in scores.items()
-        if key not in (*ADDITIONAL_UNIFORMS, *ADDITIONAL_UNKNOWN, *ACCESSORIES, "isolated-top", "isolated-bottom")
+        if key not in (*ADDITIONAL_UNIFORMS, *ADDITIONAL_UNKNOWN, *ACCESSORIES, SHUTTLECOCK_SUBTYPE,
+                       "isolated-top", "isolated-bottom")
     }
     complete_kit = max(scores[key] for key in ADDITIONAL_UNIFORMS)
     isolated = max(scores["isolated-top"], scores["isolated-bottom"])
     isolation_margin = max(0.0, 1.0 - complete_kit / isolated)
     support["uniforms"] = blend(support["uniforms"], complete_kit, PROFILE["uniformBlend"])
     support["uniforms"] *= 1.0 - PROFILE["isolationWeight"] * isolation_margin
-    support["accessories"] = blend(
-        support["accessories"], max(scores[key] for key in ACCESSORIES), PROFILE["accessoryBlend"],
-    )
+    strongest_accessory = max(scores[key] for key in ACCESSORIES)
+    support["accessories"] = blend(support["accessories"], strongest_accessory, PROFILE["accessoryBlend"])
+    shuttlecock_score = scores.get(SHUTTLECOCK_SUBTYPE, 0.0)
+    is_shuttlecock = shuttlecock_score > 0 and shuttlecock_score >= ACCESSORY_TYPE_MARGIN * strongest_accessory
+    if is_shuttlecock:
+        support["accessories"] = max(support["accessories"], shuttlecock_score)
     unknown = [key for key in support if key.startswith("unknown:")]
     strongest_unknown = max(unknown, key=support.__getitem__)
     support[strongest_unknown] = blend(
@@ -87,6 +92,9 @@ def rank_pilot(rows: list[dict], vector: tuple[float, ...], scores: dict[str, fl
         if row["category_group"] == "tops" and subtype:
             row["similarity"] += PROFILE["subtypeWeight"] * (support[subtype] / known["tops"] - 1.0)
     ranked.sort(key=lambda row: (-row["similarity"], row["product_id"], row["image_id"]))
+    # Require agreement between the query classification and its best visual match.
+    if is_shuttlecock and ranked and accessory_subtype(ranked[0]) == SHUTTLECOCK_SUBTYPE:
+        ranked = [row for row in ranked if accessory_subtype(row) == SHUTTLECOCK_SUBTYPE]
     results = []
     for row in ranked[:min(limit, PILOT["candidateLimit"])]:
         if row["similarity"] < PROFILE["minSimilarity"]:

@@ -14,11 +14,13 @@ MAX_FOCUS_SCORE_LOSS = 0.08
 MIN_SAME_CATEGORY_GAIN = 0.04
 MAX_OBJECT_REGION_SCORE_LOSS = 0.08
 ACCESSORY_TYPE_MARGIN = 1.5
+SHUTTLECOCK_SUBTYPE = "accessory-shuttlecock"
 ACCESSORY_NAME_TERMS = {
     "accessory-guards": ("bao ve ong dong", "op ong dong", "chan ong dong", "shin guard", "shin guards"),
     "accessory-bottle": ("binh nuoc", "water bottle", "water bottles"),
     "accessory-wristband": ("bang tay", "bang co tay", "wristband", "wristbands"),
     "accessory-socks": ("tat", "vo bong da", "vo the thao", "sock", "socks"),
+    SHUTTLECOCK_SUBTYPE: ("qua cau long", "cau long vu", "cau long nhua", "shuttlecock", "shuttlecocks"),
 }
 
 
@@ -226,10 +228,12 @@ def narrow_accessory_ranking(ranked: list[dict], scores: dict[str, float]) -> li
     subtype = accessory_subtype(ranked[0])
     if subtype is None:
         return ranked
-    other_types = ACCESSORY_NAME_TERMS.keys() - {subtype}
+    other_types = ACCESSORY_NAME_TERMS.keys() - {subtype, SHUTTLECOCK_SUBTYPE}
     if not all(key in scores for key in (*other_types, subtype)):
         return ranked
     next_best = max(scores[key] for key in other_types)
+    if subtype != SHUTTLECOCK_SUBTYPE:
+        next_best = max(next_best, scores.get(SHUTTLECOCK_SUBTYPE, 0.0))
     if scores[subtype] <= 0 or scores[subtype] < ACCESSORY_TYPE_MARGIN * next_best:
         return ranked
     return [row for row in ranked if accessory_subtype(row) == subtype]
