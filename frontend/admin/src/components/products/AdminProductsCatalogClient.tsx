@@ -73,7 +73,6 @@ type GenVariantRow = {
   size: string;
   sku: string;
   price: string;
-  stockQuantity: string;
 };
 
 // "All Black, Red , Red" -> ["All Black", "Red"] (trimmed, de-duped, blanks dropped).
@@ -227,7 +226,6 @@ function createEmptyVariantForm() {
     size: "",
     color: "",
     price: "",
-    stockQuantity: "",
     status: "ACTIVE"
   };
 }
@@ -292,7 +290,6 @@ function buildVariantDrafts(variants: ProductVariantResponse[]) {
         size: item.size ?? "",
         color: item.color ?? "",
         price: item.price != null ? String(item.price) : "",
-        stockQuantity: String(item.availableQuantity),
         status: item.status
       }
     ])
@@ -435,7 +432,6 @@ export function AdminProductsCatalogClient({
   const [genSizes, setGenSizes] = useState("");
   const [genBaseSku, setGenBaseSku] = useState("");
   const [bulkPrice, setBulkPrice] = useState("");
-  const [bulkStock, setBulkStock] = useState("0");
   const [genRows, setGenRows] = useState<GenVariantRow[]>([]);
   const [imageForm, setImageForm] = useState(createEmptyImageForm());
   const [uploadForm, setUploadForm] = useState(createEmptyUploadForm());
@@ -677,8 +673,7 @@ export function AdminProductsCatalogClient({
           color,
           size,
           sku: skuParts.join("-"),
-          price: bulkPrice,
-          stockQuantity: bulkStock || "0"
+          price: bulkPrice
         });
       }
     }
@@ -690,17 +685,12 @@ export function AdminProductsCatalogClient({
     }
 
     setGenRows(rows);
-    setMessage(`Đã tạo bảng ${rows.length} biến thể. Điền giá/tồn rồi bấm "Lưu tất cả".`);
+    setMessage(`Đã tạo bảng ${rows.length} biến thể. Điền giá bán rồi bấm "Lưu tất cả".`);
   }
 
   function applyBulkToRows() {
-    setGenRows((rows) =>
-      rows.map((row) => ({
-        ...row,
-        price: bulkPrice !== "" ? bulkPrice : row.price,
-        stockQuantity: bulkStock !== "" ? bulkStock : row.stockQuantity
-      }))
-    );
+    if (!bulkPrice) return;
+    setGenRows((rows) => rows.map((row) => ({ ...row, price: bulkPrice })));
   }
 
   function updateGenRow(key: string, patch: Partial<GenVariantRow>) {
@@ -733,7 +723,6 @@ export function AdminProductsCatalogClient({
             size: row.size,
             color: row.color,
             price: Number(row.price),
-            stockQuantity: Number(row.stockQuantity || 0),
             status: "ACTIVE"
           });
           created += 1;
@@ -749,7 +738,6 @@ export function AdminProductsCatalogClient({
         setGenSizes("");
         setGenBaseSku("");
         setBulkPrice("");
-        setBulkStock("0");
       }
       setMessage(
         failed.length
@@ -784,7 +772,6 @@ export function AdminProductsCatalogClient({
         size: variantForm.size,
         color: variantForm.color,
         price: Number(variantForm.price),
-        stockQuantity: Number(variantForm.stockQuantity || 0),
         status: variantForm.status
       });
       await refreshDetail(selectedProductId);
@@ -822,7 +809,6 @@ export function AdminProductsCatalogClient({
           color: updated.color ?? "",
           price: updated.price != null ? String(updated.price) : "",
           status: updated.status,
-          stockQuantity: String(updated.availableQuantity),
           sku: updated.sku
         }
       }));
@@ -1019,7 +1005,7 @@ export function AdminProductsCatalogClient({
     const hasUnsavedInput = JSON.stringify(productForm) !== JSON.stringify(savedForm)
       || JSON.stringify(variantForm) !== JSON.stringify(createEmptyVariantForm())
       || JSON.stringify(variantDrafts) !== JSON.stringify(buildVariantDrafts(detail?.variants ?? []))
-      || Boolean(genColors || genSizes || genBaseSku || bulkPrice || bulkStock !== "0" || genRows.length)
+      || Boolean(genColors || genSizes || genBaseSku || bulkPrice || genRows.length)
       || Boolean(imageForm.imageUrl || uploadForm.files.length);
     if (hasUnsavedInput && !window.confirm("Bạn có thông tin chưa lưu. Chuyển sang sản phẩm khác?")) return;
 
@@ -1034,7 +1020,6 @@ export function AdminProductsCatalogClient({
     setGenSizes("");
     setGenBaseSku("");
     setBulkPrice("");
-    setBulkStock("0");
     setGenRows([]);
     setImageForm(createEmptyImageForm());
     setUploadForm(createEmptyUploadForm());
@@ -1319,7 +1304,7 @@ export function AdminProductsCatalogClient({
 
           {editorReady && activeTab === "variants" ? (
             <div className="editor-panel">
-              <p className="table-subtle">Điều chỉnh số lượng sau khi tạo tại <Link href="/inventory"><u>Tồn kho</u></Link>.</p>
+              <p className="table-subtle">SKU mới bắt đầu với tồn kho bằng 0. Để nhập hàng, vào <Link href="/inventory"><u>Tồn kho</u></Link> và chốt phiếu nhập.</p>
               <details className="product-editor-details">
                 <summary>Tạo nhiều biến thể theo màu và size</summary>
                 <p className="table-subtle" style={{ marginBottom: 10 }}>
@@ -1358,8 +1343,7 @@ export function AdminProductsCatalogClient({
                   <>
                     <div className="admin-form-grid" style={{ marginTop: 12 }}>
                       <input className="admin-input" type="number" min={0} placeholder="Giá bán (áp dụng tất cả)" value={bulkPrice} onChange={(event) => setBulkPrice(event.target.value)} />
-                      <input className="admin-input" type="number" min={0} placeholder="Tồn ban đầu" value={bulkStock} onChange={(event) => setBulkStock(event.target.value)} />
-                      <button className="admin-btn secondary" type="button" onClick={applyBulkToRows}>
+                      <button className="admin-btn secondary" type="button" onClick={applyBulkToRows} disabled={!bulkPrice}>
                         Áp dụng cho tất cả
                       </button>
                     </div>
@@ -1371,8 +1355,6 @@ export function AdminProductsCatalogClient({
                             <th>Size</th>
                             <th>SKU</th>
                             <th>Giá bán</th>
-                            <th>Giá so sánh</th>
-                            <th>Tồn</th>
                             <th />
                           </tr>
                         </thead>
@@ -1386,9 +1368,6 @@ export function AdminProductsCatalogClient({
                               </td>
                               <td>
                                 <input className="admin-input" type="number" min={0} value={row.price} onChange={(event) => updateGenRow(row.key, { price: event.target.value })} />
-                              </td>
-                              <td>
-                                <input className="admin-input" type="number" min={0} value={row.stockQuantity} onChange={(event) => updateGenRow(row.key, { stockQuantity: event.target.value })} />
                               </td>
                               <td>
                                 <button className="admin-btn secondary" type="button" onClick={() => removeGenRow(row.key)}>
@@ -1432,7 +1411,6 @@ export function AdminProductsCatalogClient({
                     }));
                   }} />
                   <input className="admin-input" type="number" min={0} aria-label="Giá bán" placeholder="Giá bán" value={variantForm.price} onChange={(event) => setVariantForm((current) => ({ ...current, price: event.target.value }))} />
-                  <input className="admin-input" type="number" min={0} aria-label="Tồn đầu kỳ" placeholder="Tồn đầu kỳ" value={variantForm.stockQuantity} onChange={(event) => setVariantForm((current) => ({ ...current, stockQuantity: event.target.value }))} />
                   <select className="select" aria-label="Trạng thái biến thể" value={variantForm.status} onChange={(event) => setVariantForm((current) => ({ ...current, status: event.target.value }))}>
                     {variantStatusOptions.map((item) => <option value={item} key={item}>{item === "OUT_OF_STOCK" ? "Hết hàng" : productStatusLabels[item]}</option>)}
                   </select>
