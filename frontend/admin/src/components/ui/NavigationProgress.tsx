@@ -26,7 +26,7 @@ export function NavigationProgress() {
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       const anchor = (e.target as Element).closest("a");
-      if (!anchor) return;
+      if (!anchor || anchor.getAttribute("target") === "_blank") return;
       const href = anchor.getAttribute("href") ?? "";
       if (!href || /^(https?:|mailto:|tel:|#)/.test(href)) return;
       if (href === pathname || href === window.location.pathname) return;

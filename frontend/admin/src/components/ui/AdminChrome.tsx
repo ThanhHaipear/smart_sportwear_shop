@@ -17,11 +17,11 @@ import { TShirt } from "@phosphor-icons/react/TShirt";
 import { Users } from "@phosphor-icons/react/Users";
 import { X } from "@phosphor-icons/react/X";
 import Image from "next/image";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import Link, { useOperationsHref, useOperationsPathname } from "@/components/ui/OperationsNavigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { adminLogout } from "@/modules/auth/api";
-import { clearAuthSession, getBrowserRefreshToken } from "@/modules/auth/session";
+import { clearAuthSession, getBrowserSession } from "@/modules/auth/session";
 
 import { canOpenOperationsPage, type OperationsRole } from "@/modules/auth/operations";
 
@@ -93,7 +93,7 @@ function getPageMeta(pathname: string) {
 }
 
 export function Sidebar({ open, onClose, role }: { open: boolean; onClose: () => void; role: OperationsRole | null }) {
-  const pathname = usePathname();
+  const pathname = useOperationsPathname();
   const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -149,7 +149,8 @@ export function Sidebar({ open, onClose, role }: { open: boolean; onClose: () =>
 
 export function AdminTopbar({ onOpenSidebar, role }: { onOpenSidebar: () => void; role: OperationsRole | null }) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useOperationsPathname();
+  const operationsHref = useOperationsHref();
   const pageMeta = getPageMeta(pathname);
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -178,20 +179,16 @@ export function AdminTopbar({ onOpenSidebar, role }: { onOpenSidebar: () => void
     }
 
     const query = params.toString();
-    router.push(`/products${query ? `?${query}` : ""}`);
+    router.push(operationsHref(`/products${query ? `?${query}` : ""}`));
   }
 
   async function handleLogout() {
-    const refreshToken = getBrowserRefreshToken();
-    if (refreshToken) {
-      try {
-        await adminLogout(refreshToken);
-      } catch {
-      }
-    }
-    clearAuthSession();
-    router.push("/login");
-    router.refresh();
+    if (!role) return;
+    const session = getBrowserSession();
+    const logout = session?.refreshToken ? adminLogout(session.refreshToken).catch(() => undefined) : undefined;
+    clearAuthSession(role);
+    await logout;
+    window.location.replace("/login");
   }
 
   return (
@@ -216,6 +213,9 @@ export function AdminTopbar({ onOpenSidebar, role }: { onOpenSidebar: () => void
 
       <div className="admin-actions">
         <span className="admin-badge">Đồng bộ thời gian thực</span>
+        <a className="admin-btn secondary" href="/login" target="_blank" rel="noopener">
+          Đăng nhập tài khoản khác
+        </a>
         <button className="admin-btn secondary" onClick={handleLogout} aria-label="Đăng xuất">
           <SignOut size={18} weight="duotone" />
           Đăng xuất

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/OperationsNavigation";
 import { useCallback, useRef, useState } from "react";
 import { adjustStock, getInventoryDocument, listInventoryAdjustmentBatches, listInventoryDocuments, listInventoryPage } from "@/modules/inventory/browser-api";
 import type { DocumentKind, InventoryDocument, InventoryItemResponse, InventoryPage } from "@/modules/inventory/types";

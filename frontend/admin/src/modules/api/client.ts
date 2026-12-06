@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { getOperationsSession } from "@/modules/auth/server-session";
 import { ApiEnvelope, ApiQuery, ApiRequestError, buildApiUrl, shouldUseMockApi } from "@/modules/api/common";
 
 export { ApiRequestError, buildApiUrl, shouldUseMockApi } from "@/modules/api/common";
@@ -23,8 +23,7 @@ export async function apiRequestEnvelope<T>(path: string, init?: ApiRequestInit)
   }
 
   const { query, headers, ...requestInit } = init ?? {};
-  const cookieStore = await cookies();
-  const accessToken = cookieStore.get("sss_access_token")?.value;
+  const accessToken = (await getOperationsSession())?.accessToken;
   const isFormData = typeof FormData !== "undefined" && requestInit.body instanceof FormData;
   const requestHeaders: Record<string, string> = {
     Accept: "application/json",

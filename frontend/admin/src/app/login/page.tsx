@@ -1,5 +1,6 @@
 import { AdminLoginForm } from "@/components/auth/AdminLoginForm";
+import { getActiveOperationsRoles } from "@/modules/auth/server-session";
 
-export default function LoginPage() {
-  return <AdminLoginForm />;
+export default async function LoginPage() {
+  return <AdminLoginForm activeRoles={await getActiveOperationsRoles()} />;
 }

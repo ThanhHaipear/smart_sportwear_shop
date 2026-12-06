@@ -1,115 +1,52 @@
-export const ACCESS_TOKEN_COOKIE = "sss_access_token";
-export const REFRESH_TOKEN_COOKIE = "sss_refresh_token";
-export const ACCESS_TOKEN_STORAGE_KEY = "sss_access_token";
-export const REFRESH_TOKEN_STORAGE_KEY = "sss_refresh_token";
-export const USER_ROLE_COOKIE = "sss_user_role";
-export const USER_ROLE_STORAGE_KEY = "sss_user_role";
+import { operationsRoute, operationsSessionRole, type OperationsRole } from "./operations";
+
+export const LEGACY_ACCESS_COOKIE = "sss_access_token";
+export const LEGACY_REFRESH_COOKIE = "sss_refresh_token";
+export const OPERATIONS_ROLE_HEADER = "x-dhq-operations-role";
+export const ACCESS_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
+export const REFRESH_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
 
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
 }
 
+export function operationsSessionCookies(role: OperationsRole) {
+  const scope = role.toLowerCase();
+  return { access: `dhq_admin_${scope}_access`, refresh: `dhq_admin_${scope}_refresh` };
+}
+
 function setCookie(name: string, value: string, maxAge: number) {
-  document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAge}; path=/; SameSite=Lax`;
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${name}=${encodeURIComponent(value)}; Max-Age=${maxAge}; Path=/; SameSite=Lax${secure}`;
 }
 
-function removeCookie(name: string) {
-  document.cookie = `${name}=; max-age=0; path=/; SameSite=Lax`;
+function readCookie(name: string): string | undefined {
+  const cookie = document.cookie.split("; ").find((part) => part.startsWith(`${name}=`));
+  return cookie === undefined ? undefined : decodeURIComponent(cookie.slice(name.length + 1));
 }
 
-/**
- * Persists auth tokens to both cookies (for middleware/server components) and
- * localStorage (for browser-client.ts to read).
- * accessToken: 15 min cookie (matches typical JWT expiry)
- * refreshToken: 7 day cookie
- */
-export function persistAuthSession(tokens: AuthTokens, role?: string): void {
-  if (typeof window === "undefined") return;
-
-  const { accessToken, refreshToken } = tokens;
-
-  // Store in localStorage for browser-client.ts
-  window.localStorage.setItem(ACCESS_TOKEN_STORAGE_KEY, accessToken);
-  window.localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
-
-  // Store in cookies so server components / middleware can read them
-  setCookie(ACCESS_TOKEN_COOKIE, accessToken, 60 * 60 * 24 * 7); // 7 days (server decides actual expiry)
-  setCookie(REFRESH_TOKEN_COOKIE, refreshToken, 60 * 60 * 24 * 30); // 30 days
-  if (role) {
-    window.localStorage.setItem(USER_ROLE_STORAGE_KEY, role);
-    setCookie(USER_ROLE_COOKIE, role, 60 * 60 * 24 * 30);
+export function persistAuthSession(tokens: AuthTokens, role: OperationsRole): void {
+  if (operationsSessionRole(tokens.accessToken) !== role) {
+    throw new Error("Phiên đăng nhập không hợp lệ. Vui lòng thử lại.");
   }
+  const names = operationsSessionCookies(role);
+  setCookie(names.access, tokens.accessToken, ACCESS_COOKIE_MAX_AGE);
+  setCookie(names.refresh, tokens.refreshToken, REFRESH_COOKIE_MAX_AGE);
 }
 
-/**
- * Clears all auth tokens from localStorage and cookies.
- */
-export function clearAuthSession(): void {
-  if (typeof window === "undefined") return;
-
-  window.localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
-  window.localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
-  window.localStorage.removeItem(USER_ROLE_STORAGE_KEY);
-
-  removeCookie(ACCESS_TOKEN_COOKIE);
-  removeCookie(REFRESH_TOKEN_COOKIE);
-  removeCookie(USER_ROLE_COOKIE);
+export function clearAuthSession(role: OperationsRole): void {
+  const names = operationsSessionCookies(role);
+  setCookie(names.access, "", 0);
+  setCookie(names.refresh, "", 0);
 }
 
-export function getBrowserUserRole(): string | null {
+export function getBrowserSession(): AuthTokens | null {
   if (typeof window === "undefined") return null;
-  const storedRole = window.localStorage.getItem(USER_ROLE_STORAGE_KEY) ?? readCookie(USER_ROLE_COOKIE);
-  if (storedRole) return storedRole;
-
-  const token = getBrowserAccessToken();
-  if (!token) return null;
-  try {
-    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padded = payload + "=".repeat((4 - (payload.length % 4)) % 4);
-    const claims = JSON.parse(atob(padded)) as { role?: unknown };
-    return typeof claims.role === "string" ? claims.role : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Reads the access token from localStorage first, then falls back to cookie.
- */
-export function getBrowserAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-
-  return (
-    window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY) ??
-    readCookie(ACCESS_TOKEN_COOKIE)
-  );
-}
-
-/**
- * Reads the refresh token from localStorage first, then falls back to cookie.
- */
-export function getBrowserRefreshToken(): string | null {
-  if (typeof window === "undefined") return null;
-
-  return (
-    window.localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY) ??
-    readCookie(REFRESH_TOKEN_COOKIE)
-  );
-}
-
-function readCookie(name: string): string | null {
-  if (typeof document === "undefined") return null;
-
-  const match = document.cookie
-    .split("; ")
-    .find((part) => part.startsWith(`${name}=`));
-
-  if (!match) return null;
-
-  try {
-    return decodeURIComponent(match.split("=").slice(1).join("="));
-  } catch {
-    return match.split("=").slice(1).join("=");
-  }
+  const { role } = operationsRoute(window.location.pathname);
+  if (!role) return null;
+  const names = operationsSessionCookies(role);
+  const accessToken = readCookie(names.access);
+  if (!accessToken || operationsSessionRole(accessToken) !== role) return null;
+  return { accessToken, refreshToken: readCookie(names.refresh) ?? "" };
 }

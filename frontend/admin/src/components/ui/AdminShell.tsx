@@ -1,13 +1,13 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useOperationsPathname } from "@/components/ui/OperationsNavigation";
 import { useEffect, useState } from "react";
 import { AdminTopbar, Sidebar } from "@/components/ui/AdminChrome";
 
 import type { OperationsRole } from "@/modules/auth/operations";
 
 export function AdminShell({ children, role }: { children: React.ReactNode; role: OperationsRole | null }) {
-  const pathname = usePathname();
+  const pathname = useOperationsPathname();
   const isLoginPage = pathname === "/login";
   const isPrintPage = pathname.includes("/packing-slip");
   const [sidebarOpen, setSidebarOpen] = useState(false);

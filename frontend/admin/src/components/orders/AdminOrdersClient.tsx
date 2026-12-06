@@ -2,7 +2,7 @@
 
 import { Fragment, memo, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import Link, { useOperationsHref } from "@/components/ui/OperationsNavigation";
 import { useRouter } from "next/navigation";
 import { ApiRequestError } from "@/modules/api/common";
 import { cancelOrderByStaff, confirmManualRefund, fetchOrderDetail, fetchOrderRefunds, updateOrderStatus } from "@/modules/orders/browser-api";
@@ -214,6 +214,7 @@ export function AdminOrdersClient({
   loadError: string | null;
 }) {
   const router = useRouter();
+  const operationsHref = useOperationsHref();
   const [orders, setOrders] = useState(initialOrders);
   const [searchTerm, setSearchTerm] = useState(initialKeyword);
   const [statusFilter, setStatusFilter] = useState<"all" | (typeof orderStatuses)[number]>(initialStatus as "all" | (typeof orderStatuses)[number]);
@@ -239,7 +240,7 @@ export function AdminOrdersClient({
     if (nextPage > 1) params.set("page", String(nextPage));
     if (keyword.trim()) params.set("keyword", keyword.trim());
     if (status !== "all") params.set("status", status);
-    router.replace(`/orders${params.size ? `?${params.toString()}` : ""}`);
+    router.replace(operationsHref(`/orders${params.size ? `?${params.toString()}` : ""}`));
   }
 
   useEffect(() => {

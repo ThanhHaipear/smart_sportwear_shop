@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useOperationsHref } from "@/components/ui/OperationsNavigation";
 import { listAdminOrdersPage } from "@/modules/orders/browser-api";
 import type { AdminOrderResponse } from "@/modules/orders/types";
 import { ApiRequestError } from "@/modules/api/common";
@@ -26,13 +27,14 @@ function extractError(error: unknown, fallback: string) {
  */
 export function PackingSlipQueueModal({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const printPath = useOperationsHref()("/orders/packing-slip-batch");
   const [orders, setOrders] = useState<AdminOrderResponse[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [total, setTotal] = useState(0);
 
   useEffect(() => {
-    router.prefetch("/orders/packing-slip-batch");
+    router.prefetch(printPath);
     let cancelled = false;
     listAdminOrdersPage(1, QUEUE_LIMIT, undefined, "CONFIRMED")
       .then((page) => {
@@ -47,7 +49,7 @@ export function PackingSlipQueueModal({ onClose }: { onClose: () => void }) {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [printPath, router]);
 
   function toggle(id: string) {
     setSelectedIds((current) => {
@@ -67,7 +69,7 @@ export function PackingSlipQueueModal({ onClose }: { onClose: () => void }) {
   function handlePrint() {
     if (selectedIds.size === 0 || !orders) return;
     const selectedOrders = orders.filter((order) => selectedIds.has(order.id));
-    const payloadKey = `packing-slip:${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const payloadKey = `packing-slip:${printPath}:${Date.now()}-${Math.random().toString(36).slice(2)}`;
     let transferred = false;
     try {
       window.localStorage.setItem(payloadKey, JSON.stringify(selectedOrders));
@@ -77,7 +79,7 @@ export function PackingSlipQueueModal({ onClose }: { onClose: () => void }) {
     }
     const ids = selectedOrders.map((order) => order.id).join(",");
     const payloadParam = transferred ? `&payload=${encodeURIComponent(payloadKey)}` : "";
-    window.open(`/orders/packing-slip-batch?ids=${ids}${payloadParam}`, "_blank");
+    window.open(`${printPath}?ids=${ids}${payloadParam}`, "_blank", "noopener");
     onClose();
   }
 

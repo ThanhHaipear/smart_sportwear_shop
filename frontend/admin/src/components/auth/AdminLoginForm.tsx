@@ -5,9 +5,9 @@ import { useState } from "react";
 import { adminLogin } from "@/modules/auth/api";
 import { persistAuthSession } from "@/modules/auth/session";
 
-import { operationsHome, operationsRole } from "@/modules/auth/operations";
+import { operationsHome, operationsHref, operationsRole, operationsRoleLabels, type OperationsRole } from "@/modules/auth/operations";
 
-export function AdminLoginForm() {
+export function AdminLoginForm({ activeRoles }: { activeRoles: OperationsRole[] }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -27,8 +27,8 @@ export function AdminLoginForm() {
         return;
       }
 
-      persistAuthSession(data.tokens, data.user.role);
-      window.location.assign(operationsHome(role));
+      persistAuthSession(data.tokens, role);
+      window.location.assign(operationsHref(role, operationsHome(role)));
     } catch (err: unknown) {
       if (
         err !== null &&
@@ -108,6 +108,16 @@ export function AdminLoginForm() {
             {loading ? "Đang đăng nhập..." : "Đăng nhập"}
           </button>
         </form>
+        {activeRoles.length > 0 && (
+          <nav className="login-sessions" aria-label="Phiên đang đăng nhập">
+            <p>Phiên đang đăng nhập</p>
+            {activeRoles.map((role) => (
+              <a key={role} className="admin-btn secondary" href={operationsHref(role, operationsHome(role))}>
+                {operationsRoleLabels[role]}
+              </a>
+            ))}
+          </nav>
+        )}
       </div>
 
       <style>{`
@@ -202,6 +212,18 @@ export function AdminLoginForm() {
         .login-submit:disabled {
           opacity: 0.65;
           cursor: not-allowed;
+        }
+
+        .login-sessions {
+          display: grid;
+          gap: 8px;
+          margin-top: 24px;
+        }
+
+        .login-sessions p {
+          margin: 0;
+          color: var(--admin-muted);
+          font-size: 14px;
         }
       `}</style>
     </div>

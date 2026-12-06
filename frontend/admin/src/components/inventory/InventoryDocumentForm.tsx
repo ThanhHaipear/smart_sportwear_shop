@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/OperationsNavigation";
 import { useState } from "react";
 import { postInventoryDocument, saveInventoryDraft } from "@/modules/inventory/browser-api";
 import { formatDocumentQuantity, inventoryUnitFactor, inventoryUnitLabel, MAX_STOCK_QUANTITY } from "@/modules/inventory/quantity";

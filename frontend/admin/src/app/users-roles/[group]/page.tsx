@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/OperationsNavigation";
 import { notFound } from "next/navigation";
 import { AdminUsersClient } from "@/components/users/AdminUsersClient";
 import { listAdminUsers } from "@/modules/users/api";

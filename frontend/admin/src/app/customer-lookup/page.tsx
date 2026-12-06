@@ -1,8 +1,10 @@
-import Link from "next/link";
+import Link from "@/components/ui/OperationsNavigation";
 import { ApiRequestError } from "@/modules/api/client";
 import { listAdminOrders } from "@/modules/orders/api";
 import { orderStatusLabels, paymentStatusLabels } from "@/modules/orders/status-labels";
 import { getLookupCustomer, searchCustomers } from "@/modules/users/api";
+import { operationsHref } from "@/modules/auth/operations";
+import { getOperationsSession } from "@/modules/auth/server-session";
 
 type LookupParams = { keyword?: string; customerId?: string; resultPage?: string; orderPage?: string };
 
@@ -27,7 +29,7 @@ function lookupUrl(query: LookupParams) {
 }
 
 export default async function CustomerLookupPage({ searchParams }: { searchParams: Promise<LookupParams> }) {
-  const params = await searchParams;
+  const [params, session] = await Promise.all([searchParams, getOperationsSession()]);
   const keyword = typeof params.keyword === "string" ? params.keyword.trim() : "";
   const customerId = typeof params.customerId === "string" && uuid.test(params.customerId) ? params.customerId : undefined;
   const resultPage = pageNumber(params.resultPage);
@@ -48,7 +50,7 @@ export default async function CustomerLookupPage({ searchParams }: { searchParam
     <main className="workspace">
       <section className="page-title"><h1>Tra cứu khách hàng</h1></section>
       <section className="card panel">
-        <form className="admin-inline-form wrap" role="search" action={lookupPath}>
+        <form className="admin-inline-form wrap" role="search" action={operationsHref(session?.role ?? null, lookupPath)}>
           <label htmlFor="customer-keyword">Tên, email hoặc số điện thoại</label>
           <input key={keyword} className="admin-input" id="customer-keyword" name="keyword" type="search"
             defaultValue={keyword} minLength={2} maxLength={150} required />

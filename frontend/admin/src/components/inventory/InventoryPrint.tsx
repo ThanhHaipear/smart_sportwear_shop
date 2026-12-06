@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/OperationsNavigation";
 import { formatDocumentQuantity, formatStockQuantity } from "@/modules/inventory/quantity";
 import type { EnteredInventoryQuantity } from "@/modules/inventory/types";
 import styles from "./InventoryPrint.module.css";

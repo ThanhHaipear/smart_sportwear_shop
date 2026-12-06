@@ -1,5 +1,30 @@
 export type OperationsRole = "ADMIN" | "SALES_STAFF" | "WAREHOUSE_STAFF";
 
+export const operationsRoles: OperationsRole[] = ["ADMIN", "SALES_STAFF", "WAREHOUSE_STAFF"];
+
+export const operationsRoleLabels: Record<OperationsRole, string> = {
+  ADMIN: "Quản trị viên",
+  SALES_STAFF: "Nhân viên đơn hàng",
+  WAREHOUSE_STAFF: "Nhân viên kho",
+};
+
+const routePrefixes: Record<OperationsRole, string> = {
+  ADMIN: "/quan-tri",
+  SALES_STAFF: "/nhan-vien-don-hang",
+  WAREHOUSE_STAFF: "/nhan-vien-kho",
+};
+
+export function operationsRoute(pathname: string) {
+  const prefix = `/${pathname.split("/")[1]}`;
+  const role = operationsRoles.find((candidate) => routePrefixes[candidate] === prefix) ?? null;
+  return { role, pathname: role ? pathname.slice(prefix.length) || "/" : pathname };
+}
+
+export function operationsHref(role: OperationsRole | null, href: string) {
+  if (!role) return href;
+  return routePrefixes[role] + href.replace(/^\/(?=$|[?#])/, "");
+}
+
 export function operationsRole(value: unknown): OperationsRole | null {
   if (value === "ADMIN" || value === "SALES_STAFF" || value === "WAREHOUSE_STAFF") return value;
   return null;

@@ -1,4 +1,4 @@
-import { ACCESS_TOKEN_COOKIE, ACCESS_TOKEN_STORAGE_KEY } from "@/modules/auth/session";
+import { getBrowserSession } from "@/modules/auth/session";
 import { ApiEnvelope, ApiQuery, ApiRequestError, buildApiUrl, shouldUseMockApi } from "@/modules/api/common";
 
 type BrowserApiRequestInit = RequestInit & {
@@ -7,25 +7,6 @@ type BrowserApiRequestInit = RequestInit & {
 
 export const ADMIN_LOCAL_MUTATION_KEY = "admin:last-local-mutation-at";
 const ADMIN_API_TIMEOUT_MS = 45_000;
-
-function readCookie(name: string) {
-  if (typeof document === "undefined") {
-    return null;
-  }
-
-  return document.cookie
-    .split("; ")
-    .find((part) => part.startsWith(`${name}=`))
-    ?.split("=")[1] ?? null;
-}
-
-function getBrowserAccessToken() {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  return window.localStorage.getItem(ACCESS_TOKEN_STORAGE_KEY) ?? readCookie(ACCESS_TOKEN_COOKIE);
-}
 
 export async function browserApiRequest<T>(path: string, init?: BrowserApiRequestInit) {
   const payload = await browserApiRequestEnvelope<T>(path, init);
@@ -38,7 +19,7 @@ export async function browserApiRequestEnvelope<T>(path: string, init?: BrowserA
   }
 
   const { query, headers, ...requestInit } = init ?? {};
-  const accessToken = getBrowserAccessToken();
+  const accessToken = getBrowserSession()?.accessToken;
   const isFormData = typeof FormData !== "undefined" && requestInit.body instanceof FormData;
   const requestHeaders: Record<string, string> = {
     Accept: "application/json",

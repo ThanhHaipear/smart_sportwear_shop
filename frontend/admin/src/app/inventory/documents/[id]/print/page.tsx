@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/OperationsNavigation";
 import { InventoryPrint } from "@/components/inventory/InventoryPrint";
 import { apiRequest } from "@/modules/api/client";
 import { adminEndpoints } from "@/modules/api/endpoints";

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useOperationsHref } from "@/components/ui/OperationsNavigation";
 import { fetchPackingSlipBatch, updateOrderStatus } from "@/modules/orders/browser-api";
 import type { AdminOrderResponse } from "@/modules/orders/types";
 import { ApiRequestError } from "@/modules/api/common";
@@ -23,8 +24,8 @@ function extractError(error: unknown, fallback: string) {
  * change to either of those would risk marking an order "packed" when
  * nothing was actually printed.
  */
-function readTransferredOrders(payloadKey?: string) {
-  if (!payloadKey?.startsWith("packing-slip:")) return null;
+function readTransferredOrders(printPath: string, payloadKey?: string) {
+  if (!payloadKey?.startsWith(`packing-slip:${printPath}:`)) return null;
   try {
     const payload = window.localStorage.getItem(payloadKey);
     window.localStorage.removeItem(payloadKey);
@@ -37,13 +38,14 @@ function readTransferredOrders(payloadKey?: string) {
 }
 
 export function PackingSlipBatchClient({ orderIds, payloadKey }: { orderIds: string[]; payloadKey?: string }) {
+  const printPath = useOperationsHref()("/orders/packing-slip-batch");
   const [orders, setOrders] = useState<AdminOrderResponse[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [resultMessage, setResultMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    const transferredOrders = readTransferredOrders(payloadKey);
+    const transferredOrders = readTransferredOrders(printPath, payloadKey);
     if (transferredOrders) {
       setOrders(transferredOrders);
       return;
@@ -64,7 +66,7 @@ export function PackingSlipBatchClient({ orderIds, payloadKey }: { orderIds: str
     return () => {
       cancelled = true;
     };
-  }, [orderIds, payloadKey]);
+  }, [orderIds, payloadKey, printPath]);
 
   if (error) {
     return <div className="packing-slip-status">{error}</div>;

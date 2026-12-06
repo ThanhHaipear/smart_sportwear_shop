@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useOperationsPathname } from "@/components/ui/OperationsNavigation";
 
 const INVENTORY_PATH = "/inventory";
 const REFRESH_INTERVAL_MS = 30_000;
 
 export function InventoryRealtimeRefresh() {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useOperationsPathname();
 
   useEffect(() => {
     if (pathname !== INVENTORY_PATH) return;

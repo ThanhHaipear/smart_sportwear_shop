@@ -1,15 +1,14 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ACCESS_TOKEN_COOKIE } from "@/modules/auth/session";
-import { operationsSessionRole, type OperationsRole } from "@/modules/auth/operations";
-﻿import { Suspense } from "react";
+import { getOperationsSession } from "@/modules/auth/server-session";
+import type { OperationsRole } from "@/modules/auth/operations";
+import { Suspense } from "react";
 import { AdminOrdersClient } from "@/components/orders/AdminOrdersClient";
 import { listAdminOrders } from "@/modules/orders/api";
 
 type OrdersSearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function OrdersPage({ searchParams }: { searchParams: OrdersSearchParams }) {
-  const role = operationsSessionRole((await cookies()).get(ACCESS_TOKEN_COOKIE)?.value);
+  const role = (await getOperationsSession())?.role;
   if (!role) redirect("/login");
   const params = await searchParams;
   const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page);

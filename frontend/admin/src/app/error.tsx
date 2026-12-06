@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { clearAuthSession } from "@/modules/auth/session";
+import { operationsRoute } from "@/modules/auth/operations";
 
 export default function GlobalError({
   error,
@@ -11,8 +11,6 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const router = useRouter();
-
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -26,9 +24,9 @@ export default function GlobalError({
 
   function handleRecovery() {
     if (isAuthError) {
-      clearAuthSession();
-      router.replace("/login");
-      router.refresh();
+      const { role } = operationsRoute(window.location.pathname);
+      if (role) clearAuthSession(role);
+      window.location.replace("/login");
       return;
     }
     reset();

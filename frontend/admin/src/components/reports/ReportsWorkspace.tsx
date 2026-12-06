@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "@/components/ui/OperationsNavigation";
 import { FormEvent, useState } from "react";
 import { RevenueChart } from "@/components/ui/AdminCharts";
 import { fetchCustomerReport, fetchProductReport, fetchReports } from "@/modules/reports/browser-api";
@@ -278,7 +279,7 @@ function OrderResults({ title, orders, total, page, totalPages, loading, onPage 
   return <div className="report-order-results">
     <div className="report-order-results-head"><h3>{title}</h3><span>{total.toLocaleString("vi-VN")} đơn hàng</span></div>
     {loading ? <p className="report-empty">Đang tải đơn hàng...</p> : !orders.length ? <p className="report-empty">Không tìm thấy đơn hàng phù hợp.</p> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Mặt hàng đã mua</th><th>Ngày đặt</th><th>Trạng thái</th><th>Tổng tiền</th></tr></thead><tbody>
-      {orders.map((order) => <tr key={order.id}><td><a className="report-order-code" href={`/orders?keyword=${encodeURIComponent(order.orderCode)}`}>{order.orderCode}</a></td><td>{order.customerName}<div className="table-subtle">{order.customerPhone || "—"}</div></td><td>{order.items.map((item) => <div className="report-order-item" key={item.id}>{item.productName} <span>× {item.quantity}</span></div>)}</td><td>{new Date(order.createdAt).toLocaleString("vi-VN")}</td><td>{order.orderStatus}</td><td>{money(order.totalAmount)}</td></tr>)}
+      {orders.map((order) => <tr key={order.id}><td><Link className="report-order-code" href={`/orders?keyword=${encodeURIComponent(order.orderCode)}`}>{order.orderCode}</Link></td><td>{order.customerName}<div className="table-subtle">{order.customerPhone || "—"}</div></td><td>{order.items.map((item) => <div className="report-order-item" key={item.id}>{item.productName} <span>× {item.quantity}</span></div>)}</td><td>{new Date(order.createdAt).toLocaleString("vi-VN")}</td><td>{order.orderStatus}</td><td>{money(order.totalAmount)}</td></tr>)}
     </tbody></table></div>}
     {totalPages > 1 && <ReportPager label="đơn hàng" meta={{ page, limit: 20, total, totalPages }} loading={loading} onPage={onPage} />}
   </div>;

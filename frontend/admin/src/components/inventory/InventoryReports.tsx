@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/OperationsNavigation";
 import { useCallback, useState } from "react";
 import { getInventoryBalance, listInventoryBatches, listInventoryLedger } from "@/modules/inventory/browser-api";
 import type { InventoryItemResponse, LedgerFilters } from "@/modules/inventory/types";
