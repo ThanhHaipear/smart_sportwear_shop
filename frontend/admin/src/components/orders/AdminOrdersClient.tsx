@@ -168,8 +168,18 @@ const OrderRow = memo(function OrderRow({
                     )}
                     <div className="order-product-copy">
                       <strong>{item.productName}</strong>
-                      <span>{item.sku}{item.size ? ` · Size ${item.size}` : ""}{item.color ? ` · ${item.color}` : ""}</span>
-                      <span>{Math.round(item.unitPrice).toLocaleString("vi-VN")}₫ × {item.quantity}</span>
+                      {warehouse ? (
+                        <>
+                          <span>Mã hàng: {item.sku}</span>
+                          <span>Size: {item.size || "—"} · Màu: {item.color || "—"}</span>
+                          <span>Số lượng: {item.quantity}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>{item.sku}{item.size ? ` · Size ${item.size}` : ""}{item.color ? ` · ${item.color}` : ""}</span>
+                          <span>{Math.round(item.unitPrice).toLocaleString("vi-VN")}₫ × {item.quantity}</span>
+                        </>
+                      )}
                     </div>
                     <strong className="order-product-total">{Math.round(item.lineTotal).toLocaleString("vi-VN")}₫</strong>
                   </article>
