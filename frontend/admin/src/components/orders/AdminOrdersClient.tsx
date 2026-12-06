@@ -79,7 +79,9 @@ const OrderRow = memo(function OrderRow({
       </td>
       <td>
         {order.customerName}
-        <div className="table-subtle">{order.customerPhone ?? "Chưa có số điện thoại"}</div>
+        <div className="table-subtle" style={{ overflowWrap: "anywhere" }}>
+          {warehouse ? order.customerPhone || "Chưa có số điện thoại" : order.customerEmail || "Chưa có email tài khoản"}
+        </div>
       </td>
       {!warehouse && <td>
         {order.paymentMethod}

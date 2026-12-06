@@ -26,6 +26,7 @@ export type AdminOrderResponse = {
   orderCode: string;
   customerId: string;
   customerName: string;
+  customerEmail?: string | null;
   customerPhone: string | null;
   orderStatus: string;
   warehouseHandedOverAt?: string | null;

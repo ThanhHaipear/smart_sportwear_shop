@@ -52,6 +52,7 @@ public class SalesAdminRepository {
         }
         UUID customerId=(UUID)result.get("customerId"); Map<String,Object> profile=user(customerId);
         result.put("customerName",first(profile.get("fullName"),address.get("receiverName"),customerId));
+        result.put("customerEmail", profile.get("email"));
         result.put("customerPhone",first(profile.get("phone"),address.get("phone"),null));
         return result;
     }
