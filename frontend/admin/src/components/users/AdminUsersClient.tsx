@@ -31,10 +31,16 @@ function extractError(error: unknown, fallback: string) {
 
 export function AdminUsersClient({
   initialUsers,
-  mode
+  mode,
+  title,
+  visibleRoles,
+  canCreateStaff = false,
 }: {
   initialUsers: AdminUserResponse[];
   mode: "customers" | "roles";
+  title: string;
+  visibleRoles?: readonly string[];
+  canCreateStaff?: boolean;
 }) {
   const [users, setUsers] = useState(initialUsers);
   const [selectedUserId, setSelectedUserId] = useState("");
@@ -116,9 +122,15 @@ export function AdminUsersClient({
       setMessage(null);
       const updated = await updateAdminUserRole(id, role);
       detailCacheRef.current[id] = updated;
-      setUsers((curr) => curr.map((item) => (item.id === id ? updated : item)));
+      const remainsInGroup = !visibleRoles || visibleRoles.includes(updated.role);
+      setUsers((curr) => remainsInGroup
+        ? curr.map((item) => item.id === id ? updated : item)
+        : curr.filter((item) => item.id !== id));
       setRoleMap((curr) => ({ ...curr, [updated.id]: updated.role }));
-      if (selectedUserId === id) setSelectedUser(updated);
+      if (selectedUserId === id) {
+        if (!remainsInGroup) setSelectedUserId("");
+        setSelectedUser(remainsInGroup ? updated : null);
+      }
       setMessage(`Đã cập nhật vai trò cho ${updated.fullName}.`);
     } catch (error) {
       setRoleMap((curr) => ({ ...curr, [id]: previous }));
@@ -153,10 +165,10 @@ export function AdminUsersClient({
     <section className="card panel">
       <div className="panel-header">
         <div>
-          <h2>{mode === "customers" ? "Danh sách người dùng" : "Người dùng & phân quyền"}</h2>
-          <p className="panel-copy">{users.length} người dùng</p>
+          <h2>{title}</h2>
+          <p className="panel-copy">{users.length} tài khoản</p>
         </div>
-        {mode === "roles" && <button className="admin-btn" type="button" onClick={() => setShowCreateStaff(true)}>Tạo nhân viên</button>}
+        {canCreateStaff && <button className="admin-btn" type="button" onClick={() => setShowCreateStaff(true)}>Tạo nhân viên</button>}
         <input
           className="admin-input"
           style={{ width: 260 }}
@@ -168,7 +180,7 @@ export function AdminUsersClient({
 
       {message ? <p className="action-message">{message}</p> : null}
 
-      {mode === "roles" && showCreateStaff && (
+      {canCreateStaff && showCreateStaff && (
         <form className="admin-subcard" aria-label="Tạo tài khoản nhân viên" onSubmit={handleCreateStaff} autoComplete="off">
           <div className="admin-form-grid">
             <label>Họ tên<input className="admin-input" name="fullName" required maxLength={150} /></label>
