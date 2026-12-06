@@ -2,6 +2,7 @@ package com.dunghaiquyen.catalog.api;
 
 import com.dunghaiquyen.catalog.persistence.PublicCatalogRepository;
 import com.dunghaiquyen.catalog.persistence.PublicCatalogRepository.VisualSearchImage;
+import com.dunghaiquyen.catalog.persistence.SalesPriorities;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.IOException;
@@ -11,13 +12,17 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -40,23 +45,26 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1")
 public class VisualSearchApi {
+    private static final Logger LOGGER = LoggerFactory.getLogger(VisualSearchApi.class);
     private static final int MAX_BYTES = 5_242_880;
     private static final int CANDIDATE_LIMIT = 20;
     private static final String SEARCH_PATH = "/internal/v1/search/image";
     private static final String GATEWAY_HEADER = "X-Visual-Search-Gateway-Token";
 
     private final PublicCatalogRepository repository;
+    private final SalesPriorities priorities;
     private final RestClient search;
     private final boolean enabled;
     private final String gatewayToken;
 
     public VisualSearchApi(
-            PublicCatalogRepository repository, RestClient.Builder builder,
+            PublicCatalogRepository repository, SalesPriorities priorities, RestClient.Builder builder,
             @Value("${app.visual-search.enabled:false}") boolean enabled,
             @Value("${app.visual-search.search-base-url:http://localhost:8090}") String baseUrl,
             @Value("${app.visual-search.search-token:}") String token,
             @Value("${app.visual-search.gateway-token:}") String gatewayToken) {
         this.repository = repository;
+        this.priorities = priorities;
         this.enabled = enabled;
         this.gatewayToken = gatewayToken;
         if (enabled && token.isBlank()) {
@@ -142,12 +150,14 @@ public class VisualSearchApi {
         regions.forEach(region -> allCandidates.addAll(region.candidates()));
         var cards = repository.productCards(allCandidates.stream().map(Candidate::productId).distinct().toList());
         var images = repository.visualSearchImages(allCandidates.stream().map(Candidate::imageId).distinct().toList());
-        var results = hydrate(response.candidates(), resultLimit, cards, images);
+        var priorityIds = cards.isEmpty() ? Set.<UUID>of() : visualPriorityIds();
+        var results = hydrate(response.candidates(), resultLimit, cards, images, priorityIds);
         var meta = new HashMap<String, Object>();
         if (autoRegion && response.queryRegion() != null) meta.put("queryRegion", response.queryRegion());
         if (!regions.isEmpty()) {
             meta.put("queryRegions", regions.stream()
-                    .map(region -> new VisualRegion(region.kind(), region.box(), hydrate(region.candidates(), resultLimit, cards, images)))
+                    .map(region -> new VisualRegion(region.kind(), region.box(),
+                            hydrate(region.candidates(), resultLimit, cards, images, priorityIds)))
                     .toList());
         }
         return meta.isEmpty() ? ApiResponse.ok(results) : ApiResponse.ok(results, meta);
@@ -160,8 +170,18 @@ public class VisualSearchApi {
         }
     }
 
+    private Set<UUID> visualPriorityIds() {
+        try {
+            return priorities.productIdsForChannel(SalesPriorities.Channel.VISUAL_SEARCH);
+        } catch (DataAccessException error) {
+            LOGGER.warn("Could not load visual search sales priorities ({})", error.getClass().getSimpleName());
+            return Set.of();
+        }
+    }
+
     private List<VisualResult> hydrate(List<Candidate> candidates, int limit,
-                                      Map<UUID, Map<String, Object>> cards, Map<UUID, VisualSearchImage> images) {
+                                      Map<UUID, Map<String, Object>> cards, Map<UUID, VisualSearchImage> images,
+                                      Set<UUID> priorityIds) {
         var seen = new HashSet<UUID>();
         var results = new ArrayList<VisualResult>();
         for (Candidate candidate : candidates) {
@@ -172,7 +192,12 @@ public class VisualSearchApi {
                 results.add(new VisualResult(card, candidate.imageId(), image.url(), candidate.similarity()));
             }
         }
-        results.sort(Comparator.comparing(result -> ((Number) result.product().get("availableQuantity")).intValue() <= 0));
+        results.sort(Comparator.comparingInt(result -> {
+            if (((Number) result.product().get("availableQuantity")).intValue() <= 0) {
+                return 2;
+            }
+            return priorityIds.contains(result.product().get("id")) ? 0 : 1;
+        }));
         return results.stream().limit(limit).toList();
     }
 

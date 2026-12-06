@@ -52,6 +52,13 @@ public class SalesPriorities {
                 .map(selection -> new Selected(selection.productId(), names.get(selection.productId()), selection.channels())).toList());
     }
 
+    public Set<UUID> productIdsForChannel(Channel channel) {
+        return settings().selections().stream()
+                .filter(selection -> selection.channels().contains(channel))
+                .map(Selection::productId)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
     @Transactional
     public Configuration update(Update input) {
         List<UUID> ids = input.selections().stream().map(Selection::productId).toList();
