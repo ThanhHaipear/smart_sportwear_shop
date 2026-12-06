@@ -1,3 +1,6 @@
+import { cookies } from "next/headers";
+import { ACCESS_TOKEN_COOKIE } from "@/modules/auth/session";
+import { operationsSessionRole } from "@/modules/auth/operations";
 ﻿import type { Metadata } from "next";
 import type { Viewport } from "next";
 import { AdminShell } from "@/components/ui/AdminShell";
@@ -21,14 +24,15 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const role = operationsSessionRole((await cookies()).get(ACCESS_TOKEN_COOKIE)?.value);
   return (
     <html lang="vi">
       <body>
         <NavigationProgress />
         <InventoryRealtimeRefresh />
         <DataRealtimeRefresh />
-        <AdminShell>{children}</AdminShell>
+        <AdminShell role={role}>{children}</AdminShell>
       </body>
     </html>
   );

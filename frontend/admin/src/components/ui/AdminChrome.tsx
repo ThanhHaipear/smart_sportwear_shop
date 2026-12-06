@@ -21,7 +21,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { adminLogout } from "@/modules/auth/api";
-import { clearAuthSession, getBrowserRefreshToken, getBrowserUserRole } from "@/modules/auth/session";
+import { clearAuthSession, getBrowserRefreshToken } from "@/modules/auth/session";
+
+import { canOpenOperationsPage, type OperationsRole } from "@/modules/auth/operations";
 
 type NavItem = {
   label: string;
@@ -87,14 +89,9 @@ function getPageMeta(pathname: string) {
   };
 }
 
-export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function Sidebar({ open, onClose, role }: { open: boolean; onClose: () => void; role: OperationsRole | null }) {
   const pathname = usePathname();
-  const [role, setRole] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    setRole(getBrowserUserRole());
-  }, []);
 
   useEffect(() => {
     const activeLink = navRef.current?.querySelector<HTMLAnchorElement>("a.active");
@@ -116,26 +113,26 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
         </div>
       </div>
 
-      <div className="sidebar-summary">
+      {role === "ADMIN" && <div className="sidebar-summary">
         <span className="sidebar-summary-label">Hệ thống quản trị</span>
         <p>Điều phối đơn hàng, kho, catalog và cấu hình vận hành trong một nơi.</p>
-      </div>
+      </div>}
 
       <nav ref={navRef} className="side-nav" aria-label="Admin">
-        {navGroups.map((group) => (
+        {navGroups.map((group) => ({
+          ...group, items: group.items.filter((item) => canOpenOperationsPage(role, item.href)),
+        })).filter((group) => group.items.length > 0).map((group) => (
           <div key={group.title} className="side-nav-group">
             <p className="side-nav-title">{group.title}</p>
             <div className="side-nav-list">
-              {group.items.filter((item) => {
-                return item.href !== "/inventory" || role !== "SALES_STAFF";
-              }).map((item) => {
+              {group.items.map((item) => {
                 const Icon = item.icon;
                 const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
 
                 return (
                   <Link className={active ? "active" : ""} href={item.href} key={item.label} prefetch={false}>
                     <Icon size={18} weight="duotone" />
-                    <span>{item.label}</span>
+                    <span>{role === "WAREHOUSE_STAFF" && item.href === "/orders" ? "So?n v? b?n giao ??n" : item.label}</span>
                   </Link>
                 );
               })}
@@ -147,7 +144,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
   );
 }
 
-export function AdminTopbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
+export function AdminTopbar({ onOpenSidebar, role }: { onOpenSidebar: () => void; role: OperationsRole | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const pageMeta = getPageMeta(pathname);
@@ -203,7 +200,7 @@ export function AdminTopbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
         <div className="admin-page-intro">
           <span className="admin-page-kicker">Admin Console</span>
         </div>
-        <form className="admin-search" role="search" onSubmit={handleSearch}>
+        {role === "ADMIN" && <form className="admin-search" role="search" onSubmit={handleSearch}>
           <MagnifyingGlass size={20} />
           <input
             aria-label="Tìm kiếm sản phẩm"
@@ -211,7 +208,7 @@ export function AdminTopbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
           />
-        </form>
+        </form>}
       </div>
 
       <div className="admin-actions">

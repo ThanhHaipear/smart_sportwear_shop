@@ -11,6 +11,7 @@ import com.dunghaiquyen.identity.security.JwtService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
@@ -53,6 +54,13 @@ public class IdentityApi {
     @DeleteMapping({"/users/me/addresses/{id}","/me/addresses/{id}"}) public Envelope<Void> deleteAddress(@AuthenticationPrincipal JwtService.Principal p,@PathVariable UUID id){repository.deleteAddress(p.userId(),id);return Envelope.ok(null);}
     @PatchMapping({"/users/me/addresses/{id}/default","/me/addresses/{id}/default"}) public Envelope<Address> defaultAddress(@AuthenticationPrincipal JwtService.Principal p,@PathVariable UUID id){return Envelope.ok(repository.setDefault(p.userId(),id));}
 
+    @PostMapping("/admin/users")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('ADMIN')")
+    public Envelope<UserView> createStaff(@Valid @RequestBody StaffBody body) {
+        return Envelope.ok(UserView.of(service.createStaff(body.fullName(), body.email(), body.password(), body.role())));
+    }
+
     @PatchMapping("/admin/users/{id}/role") @PreAuthorize("hasRole('ADMIN')") public Envelope<UserView> role(@PathVariable UUID id,@RequestBody RoleBody body){return Envelope.ok(UserView.of(repository.updateRole(id,body.role())));}
     @PatchMapping("/admin/users/{id}/status") @PreAuthorize("hasRole('ADMIN')") public Envelope<UserView> status(@PathVariable UUID id,@RequestBody StatusBody body){return Envelope.ok(UserView.of(repository.updateStatus(id,body.status())));}
     @GetMapping("/admin/users") @PreAuthorize("hasRole('ADMIN')") public Envelope<List<UserView>> users(
@@ -66,6 +74,8 @@ public class IdentityApi {
 
     public record Register(@NotBlank @Size(max=150) String fullName,@NotBlank @Email String email,@Pattern(regexp="^(?=.*[A-Za-z])(?=.*\\d).{8,72}$") String password,@Pattern(regexp="^[0-9+\\-() ]{8,20}$") String phone){}
     public record Login(@NotBlank @Email String email,@NotBlank String password){}
+    public record StaffBody(@NotBlank @Size(max=150) String fullName, @NotBlank @Email @Size(max=255) String email,
+                            @NotBlank @Pattern(regexp="^(?=.*[A-Za-z])(?=.*\\d).{12,72}$") String password, @NotNull Role role) {}
     public record Token(@NotBlank String refreshToken){}
     public record Google(@NotBlank String credential){}
     public record Forgot(@NotBlank @Email String email){}

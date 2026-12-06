@@ -1,3 +1,7 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { ACCESS_TOKEN_COOKIE } from "@/modules/auth/session";
+import { operationsSessionRole, type OperationsRole } from "@/modules/auth/operations";
 ﻿import { Suspense } from "react";
 import { AdminOrdersClient } from "@/components/orders/AdminOrdersClient";
 import { listAdminOrders } from "@/modules/orders/api";
@@ -5,6 +9,8 @@ import { listAdminOrders } from "@/modules/orders/api";
 type OrdersSearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function OrdersPage({ searchParams }: { searchParams: OrdersSearchParams }) {
+  const role = operationsSessionRole((await cookies()).get(ACCESS_TOKEN_COOKIE)?.value);
+  if (!role) redirect("/login");
   const params = await searchParams;
   const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page);
   const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
@@ -21,13 +27,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Order
       </section>
 
       <Suspense fallback={<OrderTableSkeleton />}>
-        <OrdersContent page={page} keyword={keyword} status={status} />
+        <OrdersContent role={role} page={page} keyword={keyword} status={status} />
       </Suspense>
     </main>
   );
 }
 
-async function OrdersContent({ page, keyword, status }: { page: number; keyword: string; status: string }) {
+async function OrdersContent({ page, keyword, status, role }: { page: number; keyword: string; status: string; role: OperationsRole }) {
   const orderResult = await listAdminOrders({ page, limit: 20, keyword: keyword || undefined, status: status === "all" ? undefined : status })
     .then((data) => ({ data, error: null }))
     .catch(() => ({ data: { items: [], meta: { page, limit: 20, total: 0, totalPages: 0 } }, error: "Không thể tải đơn hàng. Vui lòng kiểm tra backend hoặc đăng nhập lại." }));
@@ -36,6 +42,7 @@ async function OrdersContent({ page, keyword, status }: { page: number; keyword:
   return (
     <AdminOrdersClient
       key={`${page}:${keyword}:${status}:${orderPage.items.map((item) => item.id).join(",")}`}
+      role={role}
       initialOrders={orderPage.items}
       pageMeta={orderPage.meta}
       initialKeyword={keyword}

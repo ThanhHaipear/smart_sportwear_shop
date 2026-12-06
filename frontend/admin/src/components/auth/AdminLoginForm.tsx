@@ -1,15 +1,13 @@
 "use client";
 
 import { SoccerBall } from "@phosphor-icons/react/SoccerBall";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { adminLogin } from "@/modules/auth/api";
 import { persistAuthSession } from "@/modules/auth/session";
 
-const ALLOWED_ROLES = ["ADMIN", "SALES_STAFF", "WAREHOUSE_STAFF"];
+import { operationsHome, operationsRole } from "@/modules/auth/operations";
 
 export function AdminLoginForm() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -23,13 +21,14 @@ export function AdminLoginForm() {
     try {
       const data = await adminLogin(email, password);
 
-      if (!ALLOWED_ROLES.includes(data.user.role)) {
+      const role = operationsRole(data.user.role);
+      if (!role) {
         setError("Tài khoản không có quyền truy cập trang quản trị");
         return;
       }
 
       persistAuthSession(data.tokens, data.user.role);
-      router.replace("/");
+      window.location.assign(operationsHome(role));
     } catch (err: unknown) {
       if (
         err !== null &&

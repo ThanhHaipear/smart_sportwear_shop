@@ -187,6 +187,8 @@ def test_phase11_gateway_has_no_legacy_fallback_code_or_configuration():
 def test_phase11_new_workflow_routes_reach_their_owners():
     observed = []
     def upstream(request):
+        if request.url.path == "/api/v1/users/me":
+            return httpx.Response(200, json={"data": {"role": "ADMIN", "status": "ACTIVE"}})
         observed.append(request.url.host)
         return httpx.Response(204)
     client = gateway(upstream, gateway_rate_limit_per_minute=50)
@@ -204,6 +206,38 @@ def test_phase11_new_workflow_routes_reach_their_owners():
     for method, path, headers, owner in cases:
         assert client.request(method, path, headers=headers).status_code == 204
         assert observed[-1] == owner
+
+
+def test_staff_permissions_use_current_account_and_allow_only_work_routes():
+    role = "WAREHOUSE_STAFF"
+    status = "ACTIVE"
+    def upstream(request):
+        if request.url.path == "/api/v1/users/me":
+            return httpx.Response(200, json={"data": {"role": role, "status": status}})
+        if request.url.host == "catalog-service":
+            assert request.headers["x-internal-service-token"] == "catalog-private"
+        assert request.headers["x-user-role"] == role
+        return httpx.Response(204)
+
+    client = gateway(upstream, catalog_internal_token="catalog-private", gateway_rate_limit_per_minute=50)
+    warehouse = {"Authorization": "Bearer " + access_token(role="WAREHOUSE_STAFF")}
+    orders = {"Authorization": "Bearer " + access_token(role="SALES_STAFF")}
+    order = "/api/v1/admin/orders/00000000-0000-0000-0000-000000000001"
+    inventory = "/api/v1/admin/inventory"
+    assert client.get(inventory, headers={**warehouse, "X-Internal-Service-Token": "from-client"}).status_code == 204
+    assert client.post(inventory + "/documents", headers=warehouse).status_code == 204
+    assert client.post(order + "/warehouse-return", headers=warehouse).status_code == 204
+    assert client.post(order + "/cancel", headers=warehouse).status_code == 403
+    assert client.get(inventory + "/sales-priorities", headers=warehouse).status_code == 403
+    assert client.post("/api/v1/admin/users", headers=warehouse).status_code == 403
+    assert client.get(order, headers=orders).status_code == 403
+    role = "SALES_STAFF"
+    assert client.get(order, headers=orders).status_code == 204
+    assert client.post(order + "/cancel", headers=orders).status_code == 204
+    assert client.get(order + "/refunds", headers=orders).status_code == 403
+    assert client.get(inventory, headers=orders).status_code == 403
+    status = "LOCKED"
+    assert client.get(order, headers=orders).status_code == 403
 
 
 def test_upstream_failure_is_bounded_and_safe():

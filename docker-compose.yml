@@ -243,6 +243,8 @@ services:
       IDENTITY_UPSTREAM: http://identity-service:8093
       CATALOG_UPSTREAM: http://catalog-service:8092
       SALES_UPSTREAM: http://sales-service:8094
+      SALES_INTERNAL_TOKEN: ${SALES_INTERNAL_TOKEN:-change-me}
+      CATALOG_INTERNAL_TOKEN: ${CATALOG_INTERNAL_TOKEN:-change-me}
       CHATBOT_UPSTREAM: http://chatbot-service:8002
       RECOMMENDATION_UPSTREAM: http://recommendation-service:8091
       GATEWAY_REQUEST_TIMEOUT_SECONDS: ${GATEWAY_REQUEST_TIMEOUT_SECONDS:-10}

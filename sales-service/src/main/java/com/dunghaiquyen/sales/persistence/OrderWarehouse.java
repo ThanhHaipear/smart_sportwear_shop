@@ -30,9 +30,13 @@ public class OrderWarehouse {
                          UUID actor, String reason) {}
 
     public void updateStatus(UUID id, String next, String reason, UUID actor, boolean confirmed) {
+        updateStatus(id, next, reason, actor, confirmed, "ADMIN");
+    }
+
+    public void updateStatus(UUID id, String next, String reason, UUID actor, boolean confirmed, String role) {
         if (next == null || !EDITABLE.contains(next)) throw new IllegalArgumentException("Trạng thái đơn hàng không hợp lệ.");
         if ("SHIPPING".equals(next)) {
-            boolean queued = Boolean.TRUE.equals(transactions.execute(transaction -> request(id, reason, actor, confirmed)));
+            boolean queued = Boolean.TRUE.equals(transactions.execute(transaction -> request(id, reason, actor, confirmed, role)));
             if (queued && process(id) == Outcome.REJECTED) {
                 throw new IllegalArgumentException("Không thể xuất kho. Đơn không còn lượt giữ hàng hợp lệ.");
             }
@@ -40,6 +44,7 @@ public class OrderWarehouse {
         }
         transactions.executeWithoutResult(transaction -> {
             Order order = lock(id);
+            requireStaffTransition(role, order, next);
             if (next.equals(order.status())) return;
             requireOpen(order);
             if (order.pending()) throw new IllegalArgumentException("Kho đang xử lý bàn giao cho đơn này.");
@@ -50,8 +55,9 @@ public class OrderWarehouse {
         });
     }
 
-    private boolean request(UUID id, String reason, UUID actor, boolean confirmed) {
+    private boolean request(UUID id, String reason, UUID actor, boolean confirmed, String role) {
         Order order = lock(id);
+        requireStaffTransition(role, order, "SHIPPING");
         if (order.pending()) return true;
         requireOpen(order);
         if (order.handedOver()) {
@@ -67,6 +73,22 @@ public class OrderWarehouse {
                     warehouse_handover_actor=:actor,warehouse_handover_reason=:reason where id=:id
                 """).param("actor", actor).param("reason", reason).param("id", id).update();
         return true;
+    }
+
+    private static void requireStaffTransition(String role, Order order, String next) {
+        boolean allowed = switch (role) {
+            case "ADMIN" -> true;
+            case "SALES_STAFF" -> ("CONFIRMED".equals(next) && "PENDING_CONFIRMATION".equals(order.status()))
+                    || ("DELIVERED".equals(next) && "SHIPPING".equals(order.status()) && order.handedOver());
+            case "WAREHOUSE_STAFF" -> ("PACKING".equals(next) && "CONFIRMED".equals(order.status()))
+                    || ("SHIPPING".equals(next) && ("PACKING".equals(order.status())
+                        || ("SHIPPING".equals(order.status()) && order.handedOver())));
+            default -> false;
+        };
+        if (!allowed) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Không có quyền chuyển trạng thái đơn này.");
+        }
     }
 
     @Scheduled(fixedDelayString = "${sales.warehouse-handover-delay-ms:3000}")

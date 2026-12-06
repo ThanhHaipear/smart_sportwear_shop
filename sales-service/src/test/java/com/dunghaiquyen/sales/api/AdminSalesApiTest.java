@@ -54,7 +54,7 @@ class AdminSalesApiTest {
         when(repository.returns(10, 0, "RECEIVED")).thenReturn(List.of());
         AdminSalesApi api = new AdminSalesApi(repository);
 
-        api.orders(1, 20, "DHQ", "DELIVERED", customerId, null, null, productId);
+        api.orders(1, 20, "DHQ", "DELIVERED", customerId, null, null, productId, "ADMIN");
         api.returns(1, 10, "RECEIVED");
 
         verify(repository).orderCount("DHQ", "DELIVERED", customerId, null, null, productId);

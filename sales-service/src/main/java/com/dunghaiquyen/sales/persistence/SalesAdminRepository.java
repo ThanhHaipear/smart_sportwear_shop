@@ -15,21 +15,42 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class SalesAdminRepository {
+    private static final String WAREHOUSE_SCOPE = " and (o.order_status in ('CONFIRMED','PACKING','SHIPPING','DELIVERED') or (o.order_status='CANCELLED' and o.warehouse_handed_over_at is not null))";
     private final JdbcClient jdbc; private final SalesQueryRepository queries; private final SalesWorkflowRepository workflows; private final IdentityClient identity;
     private final OrderWarehouse warehouse;
     public SalesAdminRepository(JdbcClient jdbc,SalesQueryRepository queries,SalesWorkflowRepository workflows,IdentityClient identity,OrderWarehouse warehouse){this.jdbc=jdbc;this.queries=queries;this.workflows=workflows;this.identity=identity;this.warehouse=warehouse;}
     public long orderCount(String keyword,String status,UUID customerId,LocalDate dateFrom,LocalDate dateTo,UUID productId){
-        return bindOrderFilters(jdbc.sql("select count(*) from orders o where "+orderFilters(keyword,status,customerId,dateFrom,dateTo,productId)),keyword,status,customerId,dateFrom,dateTo,productId).query(Long.class).single();
+        return orderCount(keyword, status, customerId, dateFrom, dateTo, productId, false);
+    }
+    public long orderCount(String keyword, String status, UUID customerId, LocalDate dateFrom, LocalDate dateTo, UUID productId, boolean warehouseOnly) {
+        String scope = warehouseOnly ? WAREHOUSE_SCOPE : "";
+        return bindOrderFilters(jdbc.sql("select count(*) from orders o where "+orderFilters(keyword,status,customerId,dateFrom,dateTo,productId)+scope),keyword,status,customerId,dateFrom,dateTo,productId).query(Long.class).single();
     }
     public List<Map<String,Object>> orders(int limit,int offset,String keyword,String status,UUID customerId,LocalDate dateFrom,LocalDate dateTo,UUID productId){
-        JdbcClient.StatementSpec statement=bindOrderFilters(jdbc.sql("select o.id from orders o where "+orderFilters(keyword,status,customerId,dateFrom,dateTo,productId)+" order by o.placed_at desc,o.id limit :limit offset :offset"),keyword,status,customerId,dateFrom,dateTo,productId)
+        return orders(limit, offset, keyword, status, customerId, dateFrom, dateTo, productId, false);
+    }
+    public List<Map<String,Object>> orders(int limit, int offset, String keyword, String status, UUID customerId, LocalDate dateFrom, LocalDate dateTo, UUID productId, boolean warehouseOnly) {
+        String scope = warehouseOnly ? WAREHOUSE_SCOPE : "";
+        JdbcClient.StatementSpec statement=bindOrderFilters(jdbc.sql("select o.id from orders o where "+orderFilters(keyword,status,customerId,dateFrom,dateTo,productId)+scope+" order by o.placed_at desc,o.id limit :limit offset :offset"),keyword,status,customerId,dateFrom,dateTo,productId)
                 .param("limit",limit).param("offset",offset);
-        return statement.query(UUID.class).list().stream().map(this::order).toList();
+        return statement.query(UUID.class).list().stream().map(id -> order(id, warehouseOnly)).toList();
     }
     public Map<String,Object> order(UUID id){
+        return order(id, false);
+    }
+    public Map<String,Object> order(UUID id, boolean warehouseOnly) {
         Map<String,Object> result=new LinkedHashMap<>(queries.order(new UUID(0,0),id,true).orElseThrow(()->new IllegalArgumentException("Order not found")));
-        UUID customerId=(UUID)result.get("customerId"); Map<String,Object> profile=user(customerId);
         @SuppressWarnings("unchecked") Map<String,Object> address=result.get("shippingAddress") instanceof Map<?,?> value?(Map<String,Object>)value:Map.of();
+        if (warehouseOnly) {
+            Object status = result.get("orderStatus");
+            boolean assigned = List.of("CONFIRMED","PACKING","SHIPPING","DELIVERED").contains(status)
+                    || ("CANCELLED".equals(status) && result.get("warehouseHandedOverAt") != null);
+            if (!assigned) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
+            result.put("customerName", first(address.get("receiverName"), null, ""));
+            result.put("customerPhone", address.get("phone"));
+            return result;
+        }
+        UUID customerId=(UUID)result.get("customerId"); Map<String,Object> profile=user(customerId);
         result.put("customerName",first(profile.get("fullName"),address.get("receiverName"),customerId));
         result.put("customerPhone",first(profile.get("phone"),address.get("phone"),null));
         return result;
@@ -37,6 +58,10 @@ public class SalesAdminRepository {
     public Map<String,Object> status(UUID id,String status,String reason,UUID actor,boolean handoverConfirmed){
         warehouse.updateStatus(id,status,reason,actor,handoverConfirmed);
         return order(id);
+    }
+    public Map<String,Object> status(UUID id, String status, String reason, UUID actor, boolean handoverConfirmed, String role) {
+        warehouse.updateStatus(id, status, reason, actor, handoverConfirmed, role);
+        return order(id, "WAREHOUSE_STAFF".equals(role));
     }
     public Map<String,Object> overview(){return jdbc.sql("""
             select count(*) orders,

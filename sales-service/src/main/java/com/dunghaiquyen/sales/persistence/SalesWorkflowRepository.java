@@ -76,6 +76,10 @@ public class SalesWorkflowRepository {
 
     @Transactional
     public Map<String,Object> cancelOrder(UUID orderId,UUID userId,CancelRequest request){
+        return cancelOrder(orderId, userId, request, userId, "CUSTOMER");
+    }
+
+    private Map<String,Object> cancelOrder(UUID orderId, UUID userId, CancelRequest request, UUID actor, String role) {
         Map<String,Object> order=jdbc.sql("select * from orders where id=:id and user_ref=:user for update")
                 .param("id",orderId).param("user",userId).query().listOfRows().stream().findFirst().orElseThrow(()->new IllegalArgumentException("Order not found"));
         String status=String.valueOf(order.get("order_status"));
@@ -83,24 +87,30 @@ public class SalesWorkflowRepository {
         if (order.get("warehouse_handover_requested_at") != null) {
             throw new IllegalArgumentException("Kho đang xử lý bàn giao. Chờ xác nhận xong trước khi hủy đơn.");
         }
+        boolean alreadyShipped = order.get("warehouse_handed_over_at") != null;
+        if ("SALES_STAFF".equals(role) && (alreadyShipped || status.equals("SHIPPING"))) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Đơn đã bàn giao cần quản trị viên xử lý.");
+        }
         String payment=String.valueOf(order.get("payment_status"));
-        jdbc.sql("update orders set order_status='CANCELLED',payment_status=case when payment_status in ('UNPAID','PENDING') then 'CANCELLED' else payment_status end,cancellation_requested_by='CUSTOMER',cancellation_reason=:reason,cancellation_requested_at=current_timestamp,updated_at=current_timestamp where id=:id")
-                .param("reason",request==null?null:request.reason()).param("id",orderId).update();
+        jdbc.sql("update orders set order_status='CANCELLED',payment_status=case when payment_status in ('UNPAID','PENDING') then 'CANCELLED' else payment_status end,cancellation_requested_by=:source,cancellation_reason=:reason,cancellation_requested_at=current_timestamp,updated_at=current_timestamp where id=:id")
+                .param("reason",request==null?null:request.reason()).param("id",orderId)
+                .param("source", "CUSTOMER".equals(role) ? "CUSTOMER" : "STAFF").update();
         jdbc.sql("insert into order_status_history(order_id,from_status,to_status,reason,actor_ref) values(:id,:before,'CANCELLED',:reason,:actor)")
-                .param("id",orderId).param("before",status).param("reason",request==null?null:request.reason()).param("actor",userId).update();
-        if(payment.equals("PAID")||payment.equals("PARTIALLY_REFUNDED"))createCancellationRefund(orderId,userId,request);
+                .param("id",orderId).param("before",status).param("reason",request==null?null:request.reason()).param("actor",actor).update();
+        if(payment.equals("PAID")||payment.equals("PARTIALLY_REFUNDED"))createCancellationRefund(orderId,actor,request);
         jdbc.sql("insert into integration_outbox(event_type,aggregate_type,aggregate_id,payload) values('sales.order.cancelled.v1','order',:id,jsonb_build_object('orderId',:id,'reason',:reason))")
                 .param("id",orderId).param("reason",request==null?null:request.reason()).update();
-        boolean alreadyShipped = order.get("warehouse_handed_over_at") != null;
         if (!alreadyShipped) queueInventoryRestore(orderId, orderId, null);
         return order(userId,orderId);
     }
 
-    @Transactional public Map<String,Object> cancelOrderByStaff(UUID orderId,UUID actor,CancelRequest request){
+    @Transactional public Map<String,Object> cancelOrderByStaff(UUID orderId, UUID actor, CancelRequest request, String role) {
+        if (!"ADMIN".equals(role) && !"SALES_STAFF".equals(role)) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        }
         UUID owner=jdbc.sql("select user_ref from orders where id=:id").param("id",orderId).query(UUID.class).optional().orElseThrow(()->new IllegalArgumentException("Order not found"));
-        Map<String,Object> result=cancelOrder(orderId,owner,request);
-        jdbc.sql("update orders set cancellation_requested_by='STAFF' where id=:id").param("id",orderId).update();
-        return result;
+        return cancelOrder(orderId, owner, request, actor, role);
     }
 
     private void createCancellationRefund(UUID orderId,UUID actor,CancelRequest request){

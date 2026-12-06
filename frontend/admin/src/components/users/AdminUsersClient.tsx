@@ -1,16 +1,16 @@
 ﻿"use client";
 
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState, type FormEvent } from "react";
 import { ApiRequestError } from "@/modules/api/common";
-import { fetchAdminUserDetail, updateAdminUserRole, updateAdminUserStatus } from "@/modules/users/browser-api";
+import { createStaffAccount, fetchAdminUserDetail, updateAdminUserRole, updateAdminUserStatus } from "@/modules/users/browser-api";
 import type { AdminUserResponse } from "@/modules/users/types";
 
 const roles = ["CUSTOMER", "SALES_STAFF", "WAREHOUSE_STAFF", "ADMIN"] as const;
-const statuses = ["ACTIVE", "LOCKED", "INACTIVE"] as const;
+const statuses = ["ACTIVE", "LOCKED", "DEACTIVATED"] as const;
 
 const ROLE_LABELS: Record<string, string> = {
   CUSTOMER: "Khách hàng",
-  SALES_STAFF: "Nhân viên bán hàng",
+  SALES_STAFF: "Nhân viên đơn hàng",
   WAREHOUSE_STAFF: "Nhân viên kho",
   ADMIN: "Quản trị viên"
 };
@@ -18,7 +18,7 @@ const ROLE_LABELS: Record<string, string> = {
 const STATUS_LABELS: Record<string, string> = {
   ACTIVE: "Hoạt động",
   LOCKED: "Bị khóa",
-  INACTIVE: "Ngừng hoạt động"
+  DEACTIVATED: "Ngừng hoạt động"
 };
 
 function extractError(error: unknown, fallback: string) {
@@ -43,6 +43,7 @@ export function AdminUsersClient({
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [showCreateStaff, setShowCreateStaff] = useState(false);
   const deferredSearch = useDeferredValue(search);
   const detailCacheRef = useRef<Record<string, AdminUserResponse>>({});
 
@@ -54,6 +55,31 @@ export function AdminUsersClient({
     if (!q) return users;
     return users.filter((u) => [u.fullName, u.email, u.phone ?? "", u.role, u.status].join(" ").toLowerCase().includes(q));
   }, [deferredSearch, users]);
+
+  async function handleCreateStaff(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setSavingKey("create-staff");
+    setMessage(null);
+    try {
+      const staff = await createStaffAccount({
+        fullName: String(form.get("fullName") ?? "").trim(),
+        email: String(form.get("email") ?? "").trim(),
+        password: String(form.get("password") ?? ""),
+        role: String(form.get("role") ?? ""),
+      });
+      setUsers((current) => [staff, ...current]);
+      setSearch("");
+      setShowCreateStaff(false);
+      setMessage(`Đã tạo tài khoản ${staff.email} với vai trò ${ROLE_LABELS[staff.role]}.`);
+    } catch (error) {
+      setMessage(error instanceof ApiRequestError && error.status === 409
+        ? "Email đã được sử dụng. Bạn có thể đổi vai trò của tài khoản hiện có."
+        : extractError(error, "Không tạo được tài khoản nhân viên."));
+    } finally {
+      setSavingKey(null);
+    }
+  }
 
   async function handleSelect(user: AdminUserResponse) {
     setSelectedUserId(user.id);
@@ -130,6 +156,7 @@ export function AdminUsersClient({
           <h2>{mode === "customers" ? "Danh sách người dùng" : "Người dùng & phân quyền"}</h2>
           <p className="panel-copy">{users.length} người dùng</p>
         </div>
+        {mode === "roles" && <button className="admin-btn" type="button" onClick={() => setShowCreateStaff(true)}>Tạo nhân viên</button>}
         <input
           className="admin-input"
           style={{ width: 260 }}
@@ -140,6 +167,29 @@ export function AdminUsersClient({
       </div>
 
       {message ? <p className="action-message">{message}</p> : null}
+
+      {mode === "roles" && showCreateStaff && (
+        <form className="admin-subcard" aria-label="Tạo tài khoản nhân viên" onSubmit={handleCreateStaff} autoComplete="off">
+          <div className="admin-form-grid">
+            <label>Họ tên<input className="admin-input" name="fullName" required maxLength={150} /></label>
+            <label>Email<input className="admin-input" name="email" type="email" required maxLength={255} /></label>
+            <label>Vai trò<select className="select" name="role" required defaultValue="">
+              <option value="" disabled>Chọn vai trò</option>
+              <option value="SALES_STAFF">Nhân viên đơn hàng</option>
+              <option value="WAREHOUSE_STAFF">Nhân viên kho</option>
+            </select></label>
+            <label>Mật khẩu<input className="admin-input" name="password" type="password" autoComplete="new-password"
+              required minLength={12} maxLength={72} pattern={"(?=.*[A-Za-z])(?=.*[0-9]).{12,72}"}
+              title="Ít nhất 12 ký tự, có chữ và số" /></label>
+          </div>
+          <div className="admin-inline-form wrap">
+            <button className="admin-btn" type="submit" disabled={savingKey === "create-staff"}>
+              {savingKey === "create-staff" ? "Đang tạo…" : "Tạo tài khoản"}
+            </button>
+            <button className="admin-btn secondary" type="button" disabled={savingKey === "create-staff"} onClick={() => setShowCreateStaff(false)}>Đóng</button>
+          </div>
+        </form>
+      )}
 
       <div className="table-scroll">
       <table className="data-table">

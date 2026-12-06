@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     identity_upstream: str = "http://identity-service:8093"
     catalog_upstream: str = "http://catalog-service:8092"
     sales_upstream: str = "http://sales-service:8094"
+    sales_internal_token: str = "change-me"
+    catalog_internal_token: str = "change-me"
     chatbot_upstream: str = "http://chatbot-service:8002"
     recommendation_upstream: str = "http://recommendation-service:8091"
     gateway_request_timeout_seconds: float = 10.0
@@ -96,6 +98,7 @@ ROUTES = (
     Route(frozenset({"PATCH", "DELETE"}), re.compile(r"^/api/v1/(?:users/)?me/addresses/[0-9a-fA-F-]+(?:/default)?$"), "identity_upstream"),
     Route(frozenset({"PATCH"}), re.compile(r"^/api/v1/admin/users/[0-9a-fA-F-]+/(role|status)$"), "identity_upstream"),
     Route(frozenset({"GET"}), re.compile(r"^/api/v1/admin/users(?:/[0-9a-fA-F-]+)?$"), "identity_upstream"),
+    Route(frozenset({"POST"}), re.compile(r"^/api/v1/admin/users$"), "identity_upstream"),
     Route(frozenset({"GET", "POST", "PATCH", "DELETE"}), re.compile(r"^/api/v1/admin/(categories|brands|products|variants|inventory|reviews|discounts)(?:/.*)?$"), "catalog_upstream"),
     Route(frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"}), re.compile(r"^/api/v1/admin/(orders|returns|refunds|reports|notifications|notification-templates|settings|audit-logs)(?:/.*)?$"), "sales_upstream"),
     Route(frozenset({"GET", "POST"}), re.compile(r"^/api/v1/returns(?:/.*)?$"), "sales_upstream"),
@@ -121,6 +124,37 @@ ROUTES = (
 
 PROTECTED_PATHS = re.compile(r"^/api/v1/(orders|payments|notifications|checkout|wishlist|me)(?:/|$)")
 ADMIN_PATHS = re.compile(r"^/api/v1/admin(?:/|$)")
+RESOURCE_ID = r"[0-9a-fA-F-]{36}"
+STAFF_ORDER_READ = re.compile(rf"/api/v1/admin/orders(?:/{RESOURCE_ID})?")
+STAFF_ORDER_STATUS = re.compile(rf"/api/v1/admin/orders/{RESOURCE_ID}/status")
+STAFF_ORDER_CANCEL = re.compile(rf"/api/v1/admin/orders/{RESOURCE_ID}/cancel")
+WAREHOUSE_RECEIPT = re.compile(rf"/api/v1/admin/orders/{RESOURCE_ID}/warehouse-return")
+WAREHOUSE_INVENTORY_READ = re.compile(
+    rf"/api/v1/admin/inventory(?:/transactions|/documents(?:/{RESOURCE_ID})?|/document-register|"
+    rf"/ledger|/balance-report|/batches|/adjustment-batches|/online-sales/{RESOURCE_ID}|/quantity-units/{RESOURCE_ID})?"
+)
+WAREHOUSE_INVENTORY_POST = re.compile(rf"/api/v1/admin/inventory/(?:documents(?:/{RESOURCE_ID}/post)?|adjust)")
+WAREHOUSE_INVENTORY_PATCH = re.compile(rf"/api/v1/admin/inventory/(?:documents|quantity-units)/{RESOURCE_ID}")
+
+
+def _allows_admin_action(role: str, method: str, path: str) -> bool:
+    if role == "ADMIN":
+        return True
+    if role not in {"SALES_STAFF", "WAREHOUSE_STAFF"}:
+        return False
+    if (method == "GET" and STAFF_ORDER_READ.fullmatch(path)) or (
+        method == "PATCH" and STAFF_ORDER_STATUS.fullmatch(path)
+    ):
+        return True
+    if role == "SALES_STAFF":
+        return method == "POST" and STAFF_ORDER_CANCEL.fullmatch(path) is not None
+    if method == "GET":
+        return WAREHOUSE_INVENTORY_READ.fullmatch(path) is not None
+    if method == "POST":
+        return (path == "/api/v1/admin/orders/packing-slip-batch"
+                or WAREHOUSE_RECEIPT.fullmatch(path) is not None
+                or WAREHOUSE_INVENTORY_POST.fullmatch(path) is not None)
+    return method == "PATCH" and WAREHOUSE_INVENTORY_PATCH.fullmatch(path) is not None
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9._:-]{1,100}$")
 TRACEPARENT = re.compile(r"^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$")
@@ -285,7 +319,8 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
         upstream_setting = route.upstream_setting if route else "blocked"
         visual_route = request.url.path in {VISUAL_SEARCH_PATH, VISUAL_SEARCH_STATUS_PATH}
         cohort_route = visual_route and config.gateway_visual_search_cohort_enabled
-        claims = _request_claims(request, config) if cohort_route else None
+        admin_route = bool(ADMIN_PATHS.match(request.url.path))
+        claims = _request_claims(request, config)
         cohort_member = bool(claims and claims["sub"].lower() in cohort_users)
         label = "visual_search" if request.method == "POST" and request.url.path == VISUAL_SEARCH_PATH else upstream_setting
         status_code = 404
@@ -297,12 +332,12 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             status_code = 403 if claims else 401
             message = "Visual search pilot access required" if claims else "Authentication required"
             response = JSONResponse({"status": status_code, "message": message, "correlationId": correlation_id}, status_code=status_code)
-        elif (PROTECTED_PATHS.match(request.url.path) or ADMIN_PATHS.match(request.url.path)) and _request_claims(request, config) is None:
+        elif (PROTECTED_PATHS.match(request.url.path) or admin_route) and claims is None:
             status_code = 401
             response = JSONResponse({"status": 401, "message": "Authentication required", "correlationId": correlation_id}, status_code=401)
-        elif ADMIN_PATHS.match(request.url.path) and _request_claims(request, config).get("role") != "ADMIN":
+        elif admin_route and not _allows_admin_action(claims["role"], request.method, request.url.path):
             status_code = 403
-            response = JSONResponse({"status": 403, "message": "Admin role required", "correlationId": correlation_id}, status_code=403)
+            response = JSONResponse({"status": 403, "message": "Insufficient permissions", "correlationId": correlation_id}, status_code=403)
         elif not limiter.allow(peer, time.monotonic()):
             status_code = 429
             response = JSONResponse({"status": 429, "message": "Rate limit exceeded", "correlationId": correlation_id}, status_code=429, headers={"Retry-After": "60"})
@@ -314,6 +349,26 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                     target += "?" + str(httpx.QueryParams(query))
             try:
                 headers = _request_headers(request, correlation_id, traceparent, config)
+                if admin_route and upstream_setting != "identity_upstream":
+                    account = await client.get(
+                        config.identity_upstream.rstrip("/") + "/api/v1/users/me",
+                        headers={"authorization": headers["authorization"], "x-correlation-id": correlation_id},
+                    )
+                    if account.status_code >= 500:
+                        raise HTTPException(503, "Identity service unavailable")
+                    if account.status_code != 200:
+                        raise HTTPException(403, "Account access required")
+                    try:
+                        current_user = account.json()["data"]
+                        if not isinstance(current_user, dict):
+                            raise ValueError("Invalid identity response")
+                    except (ValueError, TypeError, KeyError):
+                        raise HTTPException(503, "Invalid identity service response") from None
+                    if current_user.get("status") != "ACTIVE" or current_user.get("role") != claims["role"]:
+                        raise HTTPException(403, "Account permissions changed. Sign in again.")
+                    headers["x-internal-service-token"] = (
+                        config.sales_internal_token if upstream_setting == "sales_upstream" else config.catalog_internal_token
+                    )
                 if cohort_route:
                     headers[VISUAL_SEARCH_GATEWAY_HEADER] = config.visual_search_gateway_token
                 upstream = await client.send(client.build_request(request.method, target, headers=headers, content=await _request_body(request)), stream=True)

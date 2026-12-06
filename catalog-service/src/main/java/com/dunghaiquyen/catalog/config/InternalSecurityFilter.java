@@ -36,7 +36,9 @@ public class InternalSecurityFilter extends OncePerRequestFilter {
         }
         response.setHeader("X-Correlation-Id", correlationId);
         try {
-            if (request.getRequestURI().startsWith("/internal/") && !matches(request.getHeader("X-Internal-Service-Token"))) {
+            String path = request.getRequestURI();
+            if ((path.startsWith("/internal/") || path.startsWith("/api/v1/admin/"))
+                    && !matches(request.getHeader("X-Internal-Service-Token"))) {
                 response.setStatus(401); response.setContentType("application/json");
                 mapper.writeValue(response.getOutputStream(), Map.of("status", 401, "message", "Invalid service token", "correlationId", correlationId));
                 return;

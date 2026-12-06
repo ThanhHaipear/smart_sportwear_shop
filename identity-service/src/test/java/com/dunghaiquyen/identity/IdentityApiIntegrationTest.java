@@ -46,4 +46,31 @@ class IdentityApiIntegrationTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/v1/admin/users/"+customer+"/role").header("Authorization","Bearer "+jwt.access(customer,Role.CUSTOMER)).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/v1/admin/users/"+customer+"/role").header("Authorization","Bearer "+jwt.access(admin,Role.ADMIN)).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.data.role").value("SALES_STAFF"));
     }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void adminCreatesStaffWithAssignedRoleAndStaffCannotProvisionAccounts() throws Exception {
+        var admin = java.util.UUID.randomUUID();
+        var warehouse = java.util.UUID.randomUUID();
+        jdbc.update("insert into users(id,email,full_name,role_code) values(?,?,?,'ADMIN')",
+                admin, "staff-creator@example.com", "Admin");
+        jdbc.update("insert into users(id,email,full_name,role_code) values(?,?,?,'WAREHOUSE_STAFF')",
+                warehouse, "staff-existing@example.com", "Warehouse");
+
+        String body = """
+                {"fullName":"Order employee","email":"staff-orders@example.com","password":"testPassword123","role":"SALES_STAFF"}
+                """;
+        mvc.perform(post("/api/v1/admin/users").header("Authorization", "Bearer " + jwt.access(warehouse, Role.WAREHOUSE_STAFF))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/admin/users").header("Authorization", "Bearer " + jwt.access(admin, Role.ADMIN))
+                .contentType(MediaType.APPLICATION_JSON).content(body.replace("SALES_STAFF", "ADMIN")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/admin/users").header("Authorization", "Bearer " + jwt.access(admin, Role.ADMIN))
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.role").value("SALES_STAFF"))
+                .andExpect(jsonPath("$.data.passwordHash").doesNotExist());
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
+                {"email":"staff-orders@example.com","password":"testPassword123"}
+                """)).andExpect(status().isOk()).andExpect(jsonPath("$.data.user.role").value("SALES_STAFF"));
+    }
 }

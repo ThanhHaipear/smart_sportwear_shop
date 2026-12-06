@@ -16,11 +16,31 @@ public class AdminSalesApi {
     public record StatusBody(String status,String reason,boolean handoverConfirmed){} public record SettingBody(Object value,String type,String description,Boolean isPublic){} public record OrderIds(List<UUID> orderIds){}
     @GetMapping("/orders") ApiResponse<List<Map<String,Object>>> orders(@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int limit,
             @RequestParam(required=false)String keyword,@RequestParam(required=false)String status,@RequestParam(required=false)UUID customerId,
-            @RequestParam(required=false)LocalDate dateFrom,@RequestParam(required=false)LocalDate dateTo,@RequestParam(required=false)UUID productId){
-        dates(dateFrom,dateTo);int p=Math.max(1,page),l=Math.max(1,Math.min(limit,100));long total=repository.orderCount(keyword,status,customerId,dateFrom,dateTo,productId);return ApiResponse.ok(repository.orders(l,(p-1)*l,keyword,status,customerId,dateFrom,dateTo,productId),meta(p,l,total));}
-    @GetMapping("/orders/{id}") ApiResponse<Map<String,Object>> order(@PathVariable UUID id){return ApiResponse.ok(repository.order(id));}
-    @PostMapping("/orders/packing-slip-batch") ApiResponse<List<Map<String,Object>>> packingSlips(@RequestBody OrderIds body){return ApiResponse.ok(body.orderIds()==null?List.of():body.orderIds().stream().distinct().map(repository::order).toList());}
-    @PatchMapping("/orders/{id}/status") ApiResponse<Map<String,Object>> status(@RequestHeader("X-User-Id")UUID actor,@PathVariable UUID id,@RequestBody StatusBody body){return ApiResponse.ok(repository.status(id,body.status(),body.reason(),actor,body.handoverConfirmed()));}
+            @RequestParam(required=false)LocalDate dateFrom,@RequestParam(required=false)LocalDate dateTo,@RequestParam(required=false)UUID productId,
+            @RequestHeader(value="X-User-Role", required=false) String role){
+        dates(dateFrom,dateTo);
+        int p=Math.max(1,page),l=Math.max(1,Math.min(limit,100));
+        if ("WAREHOUSE_STAFF".equals(role)) {
+            long total = repository.orderCount(keyword, status, null, dateFrom, dateTo, productId, true);
+            return ApiResponse.ok(repository.orders(l, (p-1)*l, keyword, status, null, dateFrom, dateTo, productId, true), meta(p,l,total));
+        }
+        long total=repository.orderCount(keyword,status,customerId,dateFrom,dateTo,productId);
+        return ApiResponse.ok(repository.orders(l,(p-1)*l,keyword,status,customerId,dateFrom,dateTo,productId),meta(p,l,total));
+    }
+    @GetMapping("/orders/{id}")
+    ApiResponse<Map<String,Object>> order(@PathVariable UUID id, @RequestHeader(value="X-User-Role", required=false) String role){
+        return ApiResponse.ok("WAREHOUSE_STAFF".equals(role) ? repository.order(id, true) : repository.order(id));
+    }
+    @PostMapping("/orders/packing-slip-batch")
+    ApiResponse<List<Map<String,Object>>> packingSlips(@RequestBody OrderIds body, @RequestHeader(value="X-User-Role", required=false) String role){
+        return ApiResponse.ok(body.orderIds()==null ? List.of() : body.orderIds().stream().distinct()
+                .map(id -> "WAREHOUSE_STAFF".equals(role) ? repository.order(id, true) : repository.order(id)).toList());
+    }
+    @PatchMapping("/orders/{id}/status")
+    ApiResponse<Map<String,Object>> status(@RequestHeader("X-User-Id") UUID actor,
+            @RequestHeader("X-User-Role") String role, @PathVariable UUID id, @RequestBody StatusBody body) {
+        return ApiResponse.ok(repository.status(id, body.status(), body.reason(), actor, body.handoverConfirmed(), role));
+    }
     @GetMapping("/orders/{id}/refunds") ApiResponse<List<Map<String,Object>>> refunds(@PathVariable UUID id){return ApiResponse.ok(repository.refunds(id));}
     @GetMapping("/reports/overview") ApiResponse<Map<String,Object>> overview(){return ApiResponse.ok(repository.overview());}
     @GetMapping("/reports/orders") ApiResponse<Map<String,Object>> orderReport(){return ApiResponse.ok(repository.orderReport());}

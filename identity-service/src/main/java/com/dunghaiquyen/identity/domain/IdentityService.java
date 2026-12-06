@@ -36,6 +36,22 @@ public class IdentityService {
     }
 
     @Transactional
+    public User createStaff(String fullName, String email, String password, IdentityModels.Role role) {
+        if (role != IdentityModels.Role.SALES_STAFF && role != IdentityModels.Role.WAREHOUSE_STAFF) {
+            throw new ApiFailure(HttpStatus.BAD_REQUEST, "Select an employee role");
+        }
+        if (password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new ApiFailure(HttpStatus.BAD_REQUEST, "Password is too long");
+        }
+        try {
+            return repository.createLocal(fullName.trim(), email.trim().toLowerCase(java.util.Locale.ROOT),
+                    null, passwords.encode(password), role);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ApiFailure(HttpStatus.CONFLICT, "Email already exists");
+        }
+    }
+
+    @Transactional
     public AuthResult login(String email,String password) {
         User user=repository.userByEmail(email.trim().toLowerCase()).orElseThrow(()->new ApiFailure(HttpStatus.UNAUTHORIZED,"Invalid email or password"));
         if(!"LOCAL".equals(user.loginProvider())) throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY,"This account uses Google sign-in");

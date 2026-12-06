@@ -1,5 +1,7 @@
 package com.dunghaiquyen.identity.security;
 
+import com.dunghaiquyen.identity.domain.IdentityModels.Status;
+import com.dunghaiquyen.identity.persistence.IdentityRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -40,11 +42,16 @@ public class SecurityConfig {
     @Component
     public static class JwtFilter extends OncePerRequestFilter {
         private final JwtService jwt;
-        public JwtFilter(JwtService jwt) { this.jwt = jwt; }
+        private final IdentityRepository users;
+        public JwtFilter(JwtService jwt, IdentityRepository users) { this.jwt = jwt; this.users = users; }
         @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                 throws ServletException, IOException {
             String value = request.getHeader(HttpHeaders.AUTHORIZATION);
             if (value != null && value.startsWith("Bearer ")) jwt.parseAccess(value.substring(7)).ifPresent(p -> {
+                if (request.getRequestURI().startsWith("/api/v1/admin/") && users.userById(p.userId())
+                        .filter(user -> user.status() == Status.ACTIVE && user.role() == p.role()).isEmpty()) {
+                    return;
+                }
                 var auth = new UsernamePasswordAuthenticationToken(p, null,
                         List.of(new SimpleGrantedAuthority("ROLE_" + p.role().name())));
                 SecurityContextHolder.getContext().setAuthentication(auth);

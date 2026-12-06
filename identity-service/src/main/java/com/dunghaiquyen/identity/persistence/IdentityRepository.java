@@ -38,7 +38,13 @@ public class IdentityRepository {
     }
 
     public User createLocal(String fullName, String email, String phone, String passwordHash) {
-        UUID id=UUID.randomUUID(); jdbc.update("insert into users(id,email,password_hash,full_name,phone) values(?,?,?,?,?)",id,email,passwordHash,fullName,phone); return userById(id).orElseThrow();
+        return createLocal(fullName, email, phone, passwordHash, Role.CUSTOMER);
+    }
+    public User createLocal(String fullName, String email, String phone, String passwordHash, Role role) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into users(id,email,password_hash,full_name,phone,role_code) values(?,?,?,?,?,?)",
+                id, email, passwordHash, fullName, phone, role.name());
+        return userById(id).orElseThrow();
     }
     public User createGoogle(String fullName,String email,String subject) {
         UUID id=UUID.randomUUID(); jdbc.update("insert into users(id,email,full_name,last_login_at) values(?,?,?,?)",id,email,fullName,Timestamp.from(Instant.now()));
