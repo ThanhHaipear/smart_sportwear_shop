@@ -387,6 +387,11 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
                   {(item.discountAmount ?? 0) > 0 && <p className="text-sm text-ivy-text-muted">
                     {item.promotionName ?? "Giảm giá"} · -{money(item.discountAmount ?? 0)}
                   </p>}
+                  {order.orderStatus === "DELIVERED" && (
+                    <Link href={`/sanpham/${item.productId}#danh-gia`} className="mt-2 inline-block text-sm font-medium text-ivy-dark underline underline-offset-4">
+                      Đánh giá sản phẩm
+                    </Link>
+                  )}
                 </div>
               </div>
             ))}

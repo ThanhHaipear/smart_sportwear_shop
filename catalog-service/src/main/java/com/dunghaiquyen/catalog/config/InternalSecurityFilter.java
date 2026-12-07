@@ -12,11 +12,16 @@ import java.util.Map;
 import java.util.UUID;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.server.RequestPath;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.pattern.PathPattern;
+import org.springframework.web.util.pattern.PathPatternParser;
 
 @Component
 public class InternalSecurityFilter extends OncePerRequestFilter {
+    private static final PathPattern REVIEW_SUBMISSION = PathPatternParser.defaultInstance.parse("/api/v1/products/{product}/reviews");
+    private static final PathPattern REVIEW_ELIGIBILITY = PathPatternParser.defaultInstance.parse("/api/v1/me/products/{product}/review-eligibility");
     private final byte[] expected;
     private final ObjectMapper mapper;
 
@@ -36,8 +41,11 @@ public class InternalSecurityFilter extends OncePerRequestFilter {
         }
         response.setHeader("X-Correlation-Id", correlationId);
         try {
-            String path = request.getRequestURI();
-            if ((path.startsWith("/internal/") || path.startsWith("/api/v1/admin/"))
+            var requestPath = RequestPath.parse(request.getRequestURI(), request.getContextPath()).pathWithinApplication();
+            String path = requestPath.value();
+            boolean customerReview = REVIEW_ELIGIBILITY.matches(requestPath)
+                    || ("POST".equals(request.getMethod()) && REVIEW_SUBMISSION.matches(requestPath));
+            if ((path.startsWith("/internal/") || path.startsWith("/api/v1/admin/") || customerReview)
                     && !matches(request.getHeader("X-Internal-Service-Token"))) {
                 response.setStatus(401); response.setContentType("application/json");
                 mapper.writeValue(response.getOutputStream(), Map.of("status", 401, "message", "Invalid service token", "correlationId", correlationId));

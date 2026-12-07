@@ -208,6 +208,32 @@ def test_phase11_new_workflow_routes_reach_their_owners():
         assert observed[-1] == owner
 
 
+def test_review_writes_and_eligibility_use_authenticated_customer():
+    customer = "00000000-0000-0000-0000-000000000123"
+    reviews = "/api/v1/products/sample/reviews"
+    eligibility = "/api/v1/me/products/sample/review-eligibility"
+    observed = []
+
+    def upstream(request):
+        observed.append(request)
+        return httpx.Response(204)
+
+    client = gateway(upstream, catalog_internal_token="catalog-private", gateway_rate_limit_per_minute=20)
+    assert client.get(reviews).status_code == 204
+    assert "x-user-id" not in observed[0].headers
+    assert client.post(reviews).status_code == 401
+    assert client.get(eligibility).status_code == 401
+    assert len(observed) == 1
+
+    session = {"Authorization": "Bearer " + access_token(customer)}
+    assert client.post(reviews, headers=session).status_code == 204
+    assert client.get(eligibility, headers=session).status_code == 204
+    for request in observed[1:]:
+        assert request.url.host == "catalog-service"
+        assert request.headers["x-user-id"] == customer
+        assert request.headers["x-internal-service-token"] == "catalog-private"
+
+
 def test_staff_permissions_use_current_account_and_allow_only_work_routes():
     role = "WAREHOUSE_STAFF"
     status = "ACTIVE"

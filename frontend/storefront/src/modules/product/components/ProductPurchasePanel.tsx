@@ -79,7 +79,7 @@ export function ProductPurchasePanel({
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
 
   const selectedColor = colors.find((color) => color.label === selectedColorLabel);
-  const filledStars = Math.floor(ratingPercentage / 20);
+  const filledStars = Math.round(ratingPercentage / 20);
 
   // Every size the product offers (across all colors), in natural order — so the
   // customer always sees the full size run, not just what's in stock right now.
@@ -245,7 +245,7 @@ export function ProductPurchasePanel({
 
       <div className="mb-4 flex flex-wrap items-center gap-3 text-[14px] text-ivy-text-muted">
         <span>SKU: {sku}</span>
-        <span className="flex items-center gap-0.5" aria-label={`${filledStars} trên 5 sao`}>
+        <span className="flex items-center gap-0.5" aria-label={`${(ratingPercentage / 20).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} trên 5 sao`}>
           {Array.from({ length: 5 }).map((_, index) => (
             <Star
               key={index}
@@ -254,7 +254,7 @@ export function ProductPurchasePanel({
             />
           ))}
         </span>
-        <span>({reviewCount} đánh giá)</span>
+        <a href="#danh-gia" className="underline underline-offset-4">({reviewCount} đánh giá)</a>
       </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-3">

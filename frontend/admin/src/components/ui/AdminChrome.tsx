@@ -12,6 +12,7 @@ import { Receipt } from "@phosphor-icons/react/Receipt";
 import { Scroll } from "@phosphor-icons/react/Scroll";
 import { ShieldCheck } from "@phosphor-icons/react/ShieldCheck";
 import { SignOut } from "@phosphor-icons/react/SignOut";
+import { Star } from "@phosphor-icons/react/Star";
 import { TreeStructure } from "@phosphor-icons/react/TreeStructure";
 import { TShirt } from "@phosphor-icons/react/TShirt";
 import { Users } from "@phosphor-icons/react/Users";
@@ -54,6 +55,7 @@ const navGroups: NavGroup[] = [
     title: "Catalog",
     items: [
       { label: "Sản phẩm", href: "/products", icon: TShirt },
+      { label: "Đánh giá sản phẩm", href: "/reviews", icon: Star },
       { label: "Giảm giá", href: "/discounts", icon: TShirt },
       { label: "Danh mục", href: "/categories", icon: TreeStructure },
       { label: "Thương hiệu", href: "/brands", icon: Flag },
@@ -75,6 +77,7 @@ function getPageMeta(pathname: string) {
     { prefix: "/customer-lookup", title: "Tra cứu khách hàng", subtitle: "Xem lịch sử đơn hàng theo tài khoản." },
     { prefix: "/inventory", title: "Tồn kho", subtitle: "Kiểm soát nhập xuất, điều chỉnh và cảnh báo SKU tồn thấp." },
     { prefix: "/products", title: "Sản phẩm", subtitle: "Quản lý thông tin sản phẩm, SKU, ảnh và dữ liệu nguồn." },
+    { prefix: "/reviews", title: "Đánh giá sản phẩm", subtitle: "Duyệt đánh giá trước khi hiển thị trên trang sản phẩm." },
     { prefix: "/discounts", title: "Giảm giá", subtitle: "Quản lý chương trình giảm giá theo lịch." },
     { prefix: "/categories", title: "Danh mục", subtitle: "Sắp xếp hệ thống danh mục để storefront và tìm kiếm rõ ràng hơn." },
     { prefix: "/brands", title: "Thương hiệu", subtitle: "Tập trung quản trị thương hiệu, nhận diện và trạng thái hiển thị." },

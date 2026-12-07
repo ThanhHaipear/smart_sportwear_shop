@@ -50,7 +50,7 @@ public class SalesApi {
     }
     @GetMapping("/internal/v1/reviews/eligibility") public Map<String,Object> reviewEligibility(@RequestHeader("X-Internal-Service-Token")String token,@RequestParam UUID userId,@RequestParam UUID productId,@RequestParam(required=false)UUID orderItemId){
         if(!MessageDigestSupport.equals(token,properties.internalToken()))throw new SecurityException("Invalid internal service token");
-        List<UUID> items=jdbc.sql("select oi.id from order_items oi join orders o on o.id=oi.order_id where o.user_ref=:user and oi.product_ref=:product and o.order_status='DELIVERED' and (:item is null or oi.id=:item) order by o.delivered_at desc nulls last")
+        List<UUID> items=jdbc.sql("select oi.id from order_items oi join orders o on o.id=oi.order_id where o.user_ref=:user and oi.product_ref=:product and o.order_status='DELIVERED' and (cast(:item as uuid) is null or oi.id=:item) order by o.delivered_at desc nulls last, oi.id limit 1")
                 .param("user",userId).param("product",productId).param("item",orderItemId).query(UUID.class).list();
         return Map.of("eligible",!items.isEmpty(),"orderItemId",items.isEmpty()?"":items.getFirst().toString());
     }
