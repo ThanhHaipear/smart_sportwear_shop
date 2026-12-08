@@ -103,6 +103,28 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/CatalogIndexDocument'}
         '404': {description: Product not found}
+  /internal/v1/sales-priorities/{channel}/product-ids:
+    get:
+      security: [{serviceToken: []}]
+      description: Products the admin marked as sales priorities for one channel. Does not filter by status or stock.
+      parameters:
+        - name: channel
+          in: path
+          required: true
+          schema: {type: string, enum: [PROMOTION, CHATBOT, RECOMMENDATION, VISUAL_SEARCH]}
+      responses:
+        '200':
+          description: Product ids for the channel, sorted by id; empty when the admin selected none
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channel, productIds]
+                properties:
+                  channel: {type: string}
+                  productIds: {type: array, maxItems: 60, items: {type: string, format: uuid}}
+        '400': {description: Unknown channel}
+        '401': {description: Missing or invalid service token}
   /internal/v1/inventory/reservations:
     post:
       security: [{serviceToken: []}]
