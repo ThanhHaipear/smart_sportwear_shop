@@ -5,6 +5,7 @@ import pytest
 
 from app.catalog import PriorityProducts
 from app.domain import Rule, priority_order, priority_slots
+from app.metrics import priority_share_at_k
 from app.repository import MemoryRepository
 from app.schemas import ProductSnapshot
 from app.service import RecommendationService
@@ -150,3 +151,16 @@ def test_api_serves_priority_items_and_accepts_their_feedback():
         event = browser_event(event_type, requestId=response.json()["requestId"], productId=str(uid(9)),
                               dataSource="DEMO", metadata={"position": 0, "algorithm": "PRIORITY"})
         assert post(http, SINGLE_URL, event).status_code == 202
+
+
+# --- offline metric --------------------------------------------------------------------------------------------
+def test_priority_share_counts_priority_positions_over_k():
+    assert priority_share_at_k(["a", "p", "b", "q", "c"], {"p", "q"}, 5) == 0.4
+    assert priority_share_at_k(["p"], {"p"}, 5) == 0.2          # a short list counts as misses, like precision
+    assert priority_share_at_k(["a", "b"], set(), 5) == 0.0
+
+
+def test_slowest_sellers_picks_least_bought_candidates_with_id_ties():
+    from scripts.evaluate_offline import TrainingData, slowest_sellers
+    data = TrainingData(events=[], baskets=[{"a", "b"}, {"a"}, {"c", "a"}, {"x"}], bought_by_user={}, events_by_user={})
+    assert slowest_sellers(data, ["a", "b", "c", "d"], 3) == ["d", "b", "c"]

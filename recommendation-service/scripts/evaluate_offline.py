@@ -16,6 +16,13 @@ Phase 7 (`--stage phase7`) runs on DEV with the phase 6 choices read from the ph
 2. layered hybrid for FBT: association rules -> picked content -> popularity;
 3. HOME: user-profile content alone, and layered profile -> popularity, against popularity.
 
+Priority stage (`--stage priority`, DEV only) measures what the admin sales-priority mode costs
+(docs/recommendation-priority-stock-plan.md step 6). It rebuilds the serving FBT pool (rules -> content ->
+popularity, 30 items) with the final configuration and applies `priority_order` at K = 5. The simulated admin
+list P is the N candidates with the fewest training purchases (ties by id), N in {5, 10}: products a shop would
+want to push. Reported: NDCG@5, HR@5, P@5 and Priority Share@5 with and without the mode, plus a paired
+bootstrap of the NDCG@5 difference. Only @5 numbers are meaningful in this stage (lists hold 5 items).
+
 Final stage (`--stage final`, design 7.9) evaluates the configurations chosen on DEV, under short fixed names,
 and the pre-registered paired comparisons. It may run on DEV as a dry run. On TEST it needs `--final`, and a
 second TEST run is refused unless `--rerun-reason` explains why (both reports are kept).
@@ -44,10 +51,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.content import (  # noqa: E402
     build_items, item_scores, layered, price_thresholds, profile_scores, user_profile)
 from app.domain import (  # noqa: E402
-    ALTERNATIVE_EVENT_WEIGHTS, BasketRow, training_checksum, EVENT_WEIGHTS, WeightedEvent, mine_association_rules, popularity_scores,
-    rank_by_score, rank_rules)
+    ALTERNATIVE_EVENT_WEIGHTS, BasketRow, training_checksum, EVENT_WEIGHTS, PRIORITY_CANDIDATE_POOL, WeightedEvent,
+    mine_association_rules, popularity_scores, priority_order, rank_by_score, rank_rules)
 from app.metrics import (  # noqa: E402
-    METRICS, bootstrap_ci, case_metrics, coverage_at_k, grouped_mean, mean, paired_bootstrap)
+    METRICS, bootstrap_ci, case_metrics, coverage_at_k, grouped_mean, mean, paired_bootstrap, priority_share_at_k)
 from app.offline_split import before, checksum, parse  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -373,6 +380,91 @@ def final(data: TrainingData, cutoff: datetime, split: dict, snapshot: dict, pha
     return results, selection
 
 
+PRIORITY_K = 5
+PRIORITY_SET_SIZES = (5, 10)
+
+
+def slowest_sellers(data: TrainingData, candidates: list[str], size: int) -> list[str]:
+    """The simulated admin list: candidates bought least often in training baskets, ties by id."""
+    counts = {pid: 0 for pid in candidates}
+    for basket in data.baskets:
+        for pid in basket:
+            if pid in counts:
+                counts[pid] += 1
+    return sorted(candidates, key=lambda pid: (counts[pid], pid))[:size]
+
+
+def serving_pool_config(data: TrainingData, cutoff: datetime, split: dict, snapshot: dict, phase6_report: dict,
+                        phase7_report: dict, priority: frozenset[str], name: str) -> Config:
+    """RecommendationService.recommend for one source product, on the final DEV configuration.
+
+    Layers fill a pool of PRIORITY_CANDIDATE_POOL items; rule and positive-score content items count as relevant.
+    With an empty `priority` this returns the normal top K (priority_order leaves the prefix unchanged).
+    """
+    by_name = {r["name"]: r for r in phase6_report["results"]}
+    pop = by_name[phase6_report["selection"]["popularity"]]["params"]
+    rule = by_name[phase6_report["selection"]["association"]]["params"]
+    mode = {r["name"]: r for r in phase7_report["results"]}[phase7_report["selection"]["content"]]["params"]["mode"]
+    pop_scores = popularity_scores(data.events, cutoff, pop["halfLifeDays"], EVENT_WEIGHTS)
+    rules = mine_association_rules(data.baskets, "priority-eval", rule["minSupport"], rule["minConfidence"], 1.0)
+    items = content_items(snapshot, split["candidates"]["productIds"])
+
+    def fbt(source: str, candidates: list[str], key: str) -> list[str]:
+        allowed = set(candidates)
+        rule_layer = [r.consequent for r in rank_rules(rules, {source}, len(rules))
+                      if r.consequent in allowed][:PRIORITY_CANDIDATE_POOL]
+        content = item_scores([source], items, candidates, mode)
+        content_layer = ranked(content, {source}, PRIORITY_CANDIDATE_POOL)
+        popular_layer = rank_by_score(pop_scores, candidates, {source}, PRIORITY_CANDIDATE_POOL)
+        pool = layered([rule_layer, content_layer, popular_layer], PRIORITY_CANDIDATE_POOL)
+        flags = [(pid, layer == 0 or (layer == 1 and content.get(pid, 0) > 0)) for pid, layer in pool]
+        return [flags[index][0] for index, _ in priority_order(flags, priority, PRIORITY_K)]
+
+    params = {"layers": ["association", f"content-{mode.lower()}", "popularity"], "pool": PRIORITY_CANDIDATE_POOL,
+              "k": PRIORITY_K, "priorityProducts": sorted(priority)}
+    return Config(name, "PRIORITY" if priority else "HYBRID_LAYERED", params, fbt=fbt)
+
+
+def priority_stage(data: TrainingData, cutoff: datetime, split: dict, snapshot: dict, phase6_report: dict,
+                   phase7_report: dict) -> tuple[list[dict], dict]:
+    candidates = split["candidates"]["productIds"]
+    cases = split["fbt"]["cases"]
+
+    def run(priority: frozenset[str], name: str) -> tuple[dict, list[list[str]]]:
+        config = serving_pool_config(data, cutoff, split, snapshot, phase6_report, phase7_report, priority, name)
+        lists = [config.fbt(case["sourceProductId"], candidates, case["caseId"]) for case in cases]
+        return evaluate(config, split), lists
+
+    def summary(result: dict, lists: list[list[str]], priority: frozenset[str]) -> dict:
+        rows = result["tasks"]["fbt"]["all"]
+        shares = [priority_share_at_k(ranking, priority, PRIORITY_K) for ranking in lists]
+        groups = [case["orderId"] for case in cases]
+        low, high = bootstrap_ci(shares, groups, SEED)
+        return {**{f"{m}@5": rows[f"{m}@5"] for m in ("ndcg", "hit_rate", "precision")},
+                "priority_share@5": {"mean": round(mean(shares), 4), "ci95": [round(low, 4), round(high, 4)]},
+                "casesWithPriority": sum(1 for share in shares if share > 0)}
+
+    baseline, baseline_lists = run(frozenset(), "serving-normal")
+    results, rows = [baseline], []
+    for size in PRIORITY_SET_SIZES:
+        priority = frozenset(slowest_sellers(data, candidates, size))
+        result, lists = run(priority, f"serving-priority-n{size}")
+        results.append(result)
+        groups = result["_perCase"]["fbt"]["groups"]
+        rows.append({
+            "prioritySetSize": size, "priorityProducts": sorted(priority),
+            "normal": summary(baseline, baseline_lists, priority),
+            "priority": summary(result, lists, priority),
+            "ndcg@5Difference": paired_bootstrap(result["_perCase"]["fbt"]["ndcg@5"],
+                                                 baseline["_perCase"]["fbt"]["ndcg@5"], groups, SEED)})
+    selection = {"purpose": "cost of the admin sales-priority mode on DEV; nothing is selected",
+                 "prioritySet": "N candidates with the fewest training purchases, ties by product id",
+                 "k": PRIORITY_K, "maxPriorityShare": 0.6, "pool": PRIORITY_CANDIDATE_POOL,
+                 "chosenOnDev": {"phase6Report": phase6_report["_path"], "phase7Report": phase7_report["_path"]},
+                 "comparisons": rows}
+    return results, selection
+
+
 def latest_report(dataset: str, split: str, stage: str) -> Path:
     reports = sorted((REPO_ROOT / "evidence/recommendation").glob(f"{dataset}-{split}-{stage}-*.json"))
     if not reports:
@@ -419,7 +511,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset", required=True, type=Path)
     parser.add_argument("--split", required=True, choices=("dev", "test"))
-    parser.add_argument("--stage", required=True, choices=("phase6", "phase7", "final"))
+    parser.add_argument("--stage", required=True, choices=("phase6", "phase7", "final", "priority"))
     parser.add_argument("--final", action="store_true", help="required to evaluate the TEST split")
     parser.add_argument("--rerun-reason", help="required to evaluate TEST again; recorded in the report")
     args = parser.parse_args()
@@ -458,6 +550,9 @@ def main() -> int:
         snapshot = json.loads((REPO_ROOT / config["catalogSnapshot"]).read_text(encoding="utf-8"))
         if args.stage == "phase7":
             results, selection = phase7(data, cutoff, split, snapshot, dev_report("phase6"))
+        elif args.stage == "priority":
+            results, selection = priority_stage(data, cutoff, split, snapshot, dev_report("phase6"),
+                                                dev_report("phase7"))
         else:
             results, selection = final(data, cutoff, split, snapshot, dev_report("phase6"), dev_report("phase7"))
     for result in results:
