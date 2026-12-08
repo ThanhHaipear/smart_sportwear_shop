@@ -16,10 +16,6 @@ def repository(settings: Settings = Depends(get_settings)):
     return PostgresRepository(settings.recommendation_database_url)
 
 
-def service(repo=Depends(repository), settings: Settings = Depends(get_settings)):
-    return RecommendationService(repo, settings.recommendation_fallback_mode, settings.recommendation_content_mode)
-
-
 _interaction_limiters: dict[tuple[int, int], InteractionRateLimiter] = {}
 
 
@@ -40,6 +36,12 @@ def priority_products(settings: Settings = Depends(get_settings)) -> PriorityPro
     if key not in _priority_products:
         _priority_products[key] = catalog_priority_products(settings)
     return _priority_products[key]
+
+
+def service(repo=Depends(repository), settings: Settings = Depends(get_settings),
+            priorities: PriorityProducts = Depends(priority_products)):
+    return RecommendationService(repo, settings.recommendation_fallback_mode, settings.recommendation_content_mode,
+                                 priorities.ids)
 
 
 def catalog_client(settings: Settings = Depends(get_settings)):

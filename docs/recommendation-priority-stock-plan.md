@@ -103,27 +103,36 @@ Recommendation không được đọc bảng của Catalog, nên phải hỏi qu
 
 ### Bước 4. Hàm xếp lại và nối vào service
 
-- [ ] `app/domain.py`: hàm thuần `rerank_priority(items, priority_ids, limit, max_share=0.6)` theo đúng mục 2.
-- [ ] `app/service.py` `recommend`:
-      - Lấy `priority_ids` một lần ở đầu hàm.
-      - Rỗng → **đi đúng nhánh cũ, không đổi dòng logic nào**.
-      - Khác rỗng → chạy các tầng với `candidate_pool`, gọi `rerank_priority`, cắt còn `K`.
-- [ ] Sản phẩm được đẩy lên: `algorithm = "PRIORITY"`, `reason = "Sản phẩm đang được cửa hàng ưu tiên giới thiệu"`,
-      giữ điểm gốc. Sản phẩm không bị đẩy giữ nguyên reason code cũ.
-- [ ] `repository.record_response` ghi `ranking_mode` (`NORMAL` / `PRIORITY`); có cả bản `MemoryRepository`.
-- [ ] Kiểm tra storefront và chatbot vẫn hiển thị đúng khi gặp `algorithm` mới (nếu có `switch` theo algorithm).
+- [x] `app/domain.py`: hàm thuần `priority_order(candidates, priority_ids, limit, max_share=0.6)` theo đúng mục 2,
+      cùng `priority_slots` (⌊0,6 × K⌋) và hằng số `PRIORITY_CANDIDATE_POOL = 30`. Hàm nhận `(product id, có liên quan)`
+      và trả thứ tự mới, nên không phụ thuộc schema. Sản phẩm popularity ưu tiên chỉ được tính vào quota khi nó
+      thực sự hiện trong top K (không chiếm chỗ của sản phẩm liên quan).
+- [x] `app/service.py` `recommend`: tách các tầng cũ thành `_layers` (giữ nguyên logic). Danh sách rỗng → `_layers(limit)`
+      như trước; khác rỗng → `_layers(30)` rồi `priority_order`, cắt còn K.
+- [x] Sản phẩm được đẩy lên: `algorithm = "PRIORITY"`, `reason = "Featured by the store"` (tiếng Anh như các reason khác;
+      chatbot tự dịch), giữ điểm và số liệu luật gốc. Sản phẩm không bị đẩy giữ nguyên reason code cũ.
+- [x] `ranking_mode`: `PRIORITY` khi danh sách của admin khác rỗng (chế độ đang bật), `NORMAL` khi rỗng.
+      `PostgresRepository.record_response` ghi cột này (**cần V6**), `MemoryRepository` ghi vào `request_log`.
+- [x] `app/dependencies.py`: `service` nhận `priority_products().ids`. Các script offline không truyền gì nên luôn chạy chế độ thường.
+- [x] `app/interactions.py`: metadata `algorithm` nhận thêm `PRIORITY`. Nếu không sửa, IMPRESSION/CLICK của sản phẩm
+      được đẩy lên sẽ bị API ghi hành vi từ chối.
+- [x] Storefront chỉ chuyển tiếp `algorithm` (kiểu `string`), không cần sửa. Chatbot: thêm nhãn
+      `"PRIORITY": "Cửa hàng đang ưu tiên giới thiệu"` trong `chatbot-service/app/services/recommendation_service.py`.
+- [x] `contracts/rest/recommendation-service-v1.yaml`: liệt kê giá trị `algorithm`, thêm `PRIORITY` vào metadata phản hồi.
 
 ### Bước 5. Kiểm thử
 
-- [ ] Unit test `rerank_priority`:
+- [x] `tests/test_priority_rerank.py` (27 test). Unit test `priority_order`:
       - `priority_ids` rỗng → giống hệt đầu vào.
       - Sản phẩm ưu tiên thuộc nhóm liên quan được đưa lên đầu, giữ thứ tự liên quan giữa chúng.
       - Không quá `⌊0,6 × K⌋` vị trí ưu tiên.
       - Sản phẩm ưu tiên chỉ từ popularity không vượt ứng viên liên quan.
       - Sản phẩm ưu tiên không có trong tập ứng viên thì không bị chèn vào.
-- [ ] Test service: **danh sách rỗng thì kết quả trùng khớp từng vị trí với code hiện tại**
-      (bảo đảm không làm hỏng số liệu đã báo cáo); có danh sách thì `ranking_mode = PRIORITY` được ghi.
-- [ ] Test client: Catalog trả 500 hoặc quá thời gian → danh sách rỗng, gợi ý vẫn trả 200; cache không gọi lại trong 60 giây.
+- [x] Test service: **danh sách rỗng (cả `None` lẫn tập rỗng) cho kết quả trùng khớp từng vị trí với chế độ thường**,
+      với K = 1, 3, 5, 8, 12, có luật và không có luật; có danh sách thì `ranking_mode = PRIORITY` được ghi;
+      sản phẩm ưu tiên hết hàng hoặc là chính sản phẩm nguồn không bao giờ được gợi ý.
+- [x] Test API: sản phẩm được đẩy lên trả `algorithm = PRIORITY`; IMPRESSION/CLICK với `algorithm = PRIORITY` được nhận (202).
+- [x] Test client (bước 2, `tests/test_priority_products.py`): Catalog trả 500 hoặc quá thời gian → danh sách rỗng, gợi ý vẫn trả 200; cache không gọi lại trong 60 giây.
 - [ ] Chạy lại toàn bộ `pytest -q` (trước khi sửa: 157 passed) và gate `scripts/verify-microservice-phase-5.ps1`.
 - [ ] Thử bằng trình duyệt: ở trang Hệ thống, gắn kênh "Gợi ý sản phẩm" cho một sản phẩm cùng danh mục →
       sau tối đa 1 phút, trang chi tiết và giỏ hàng hiện sản phẩm đó ở đầu; bỏ chọn → trở lại như cũ.

@@ -148,3 +148,40 @@ def precision_recall_at_k(cases: list[tuple[list[UUID], set[UUID]]], k: int) -> 
         precision.append(hits / k)
         recall.append(hits / len(relevant) if relevant else 0.0)
     return sum(precision) / len(precision), sum(recall) / len(recall)
+
+
+# Sales priorities (docs/recommendation-priority-stock-plan.md, section 2).
+PRIORITY_CANDIDATE_POOL = 30
+PRIORITY_MAX_SHARE = 0.6
+
+
+def priority_slots(limit: int, max_share: float = PRIORITY_MAX_SHARE) -> int:
+    """How many of `limit` positions may go to promoted products: floor(max_share * limit), e.g. 3 of 5."""
+    return math.floor(max_share * limit + 1e-9)
+
+
+def priority_order(candidates: list[tuple[UUID, bool]], priority_ids: frozenset[UUID] | set[UUID], limit: int,
+                   max_share: float = PRIORITY_MAX_SHARE) -> list[tuple[int, bool]]:
+    """Re-rank a candidate pool so the admin's priority products come first, without giving up relevance.
+
+    `candidates` is the pool in normal ranking order as (product id, relevant); relevant means the product came
+    from the association-rule or content layer, not from popularity. Returns up to `limit` (index into
+    `candidates`, promoted) pairs. Rules:
+    - at most priority_slots(limit) products are promoted, taken in their normal order;
+    - a relevant priority product moves to the top; relevant products keep their relative order;
+    - a priority product that is only popular moves ahead of other popular products, never ahead of a relevant one;
+    - priority products absent from the pool are never inserted (the pool already holds only ACTIVE, in-stock items).
+    With no priority product in the pool the result is the pool's first `limit` entries, unchanged.
+    """
+    budget = priority_slots(limit, max_share)
+    relevant = [index for index, (_, is_relevant) in enumerate(candidates) if is_relevant]
+    filler = [index for index, (_, is_relevant) in enumerate(candidates) if not is_relevant]
+    promoted_relevant = [i for i in relevant if candidates[i][0] in priority_ids][:budget]
+    # Popular priority products only count when they can still be shown below every relevant product.
+    visible_filler = max(0, limit - len(relevant))
+    promoted_filler = [i for i in filler if candidates[i][0] in priority_ids][
+        :min(budget - len(promoted_relevant), visible_filler)]
+    promoted = set(promoted_relevant) | set(promoted_filler)
+    ordered =([i for i in relevant if i in promoted] + [i for i in relevant if i not in promoted]
+               + [i for i in filler if i in promoted] + [i for i in filler if i not in promoted])
+    return [(index, index in promoted) for index in ordered[:limit]]
