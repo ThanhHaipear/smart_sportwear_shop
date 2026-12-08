@@ -79,10 +79,16 @@ Recommendation không được đọc bảng của Catalog, nên phải hỏi qu
 
 ### Bước 2. Recommendation đọc danh sách ưu tiên
 
-- [ ] `app/catalog.py`: thêm `priority_product_ids(channel) -> set[UUID]` vào `CatalogPort` và `HttpCatalogClient`.
-- [ ] Cache trong bộ nhớ 60 giây. **Catalog lỗi hoặc quá thời gian thì coi như danh sách rỗng** và ghi log cảnh báo,
-      giống cách `VisualSearchApi.visualPriorityIds` xử lý. Gợi ý không bao giờ hỏng vì Catalog chậm.
-- [ ] Bản giả cho test (`FakeCatalog` hoặc tham số truyền vào service) để không cần Catalog thật.
+- [x] `app/catalog.py`: `HttpCatalogClient.priority_product_ids(channel, timeout_seconds)`. Lỗi mạng, HTTP ≥ 400
+      hoặc body sai đều thành `CatalogUnavailable`. Riêng lần gọi này chờ tối đa 1 giây (không phải 5 giây như mặc định).
+- [x] Lớp `PriorityProducts`: cache 60 giây, có khóa để an toàn khi nhiều request chạy song song.
+      **Catalog lỗi hoặc quá thời gian thì trả tập rỗng**, ghi log cảnh báo, và kết quả rỗng cũng được nhớ 60 giây,
+      nên khi Catalog sập mỗi phút chỉ chờ một lần. Lỗi xảy ra sau khi đã có danh sách thì bỏ danh sách cũ, không đẩy hàng theo dữ liệu cũ.
+- [x] `catalog_priority_products(settings)`: thiếu `CATALOG_SERVICE_TOKEN` thì trả bộ luôn rỗng, không làm hỏng API gợi ý.
+- [x] `app/dependencies.py`: dependency `priority_products` dùng chung một cache cho cả tiến trình (giống `interaction_limiter`).
+- [x] `tests/test_priority_products.py` (10 test): đọc đúng đường dẫn và token; lỗi/timeout/body sai; cache hết hạn đúng lúc;
+      Catalog lỗi trả rỗng và không gọi lại liên tục; thiếu token. Toàn bộ `pytest -q`: 167 passed.
+- Bản giả cho test của bước 4: truyền thẳng `PriorityProducts(lambda: {...})`, không cần Catalog thật.
 
 ### Bước 3. Migration V6: ghi chế độ xếp hạng vào log
 

@@ -2,7 +2,7 @@ import hmac
 
 from fastapi import Depends, Header, HTTPException
 
-from app.catalog import HttpCatalogClient
+from app.catalog import HttpCatalogClient, PriorityProducts, catalog_priority_products
 from app.config import Settings, get_settings
 from app.enrichment import EventEnricher
 from app.interactions import InteractionRateLimiter
@@ -29,6 +29,17 @@ def interaction_limiter(settings: Settings = Depends(get_settings)) -> Interacti
     if key not in _interaction_limiters:
         _interaction_limiters[key] = InteractionRateLimiter(*key)
     return _interaction_limiters[key]
+
+
+_priority_products: dict[tuple[str, str], PriorityProducts] = {}
+
+
+def priority_products(settings: Settings = Depends(get_settings)) -> PriorityProducts:
+    # One cache per Catalog configuration for the lifetime of the process, like the interaction limiter.
+    key = (settings.catalog_api_url, settings.catalog_service_token)
+    if key not in _priority_products:
+        _priority_products[key] = catalog_priority_products(settings)
+    return _priority_products[key]
 
 
 def catalog_client(settings: Settings = Depends(get_settings)):
