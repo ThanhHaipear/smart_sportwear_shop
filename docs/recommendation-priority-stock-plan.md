@@ -92,11 +92,14 @@ Recommendation không được đọc bảng của Catalog, nên phải hỏi qu
 
 ### Bước 3. Migration V6: ghi chế độ xếp hạng vào log
 
-- [ ] `migrations/V6__recommendation_ranking_mode.sql`: thêm cột
-      `ranking_mode varchar(20) not null default 'NORMAL' check (ranking_mode in ('NORMAL','PRIORITY'))`
-      vào `recommendation_requests`.
-- [ ] Cấp quyền cho role runtime `recommendation_app` nếu cần; viết hướng dẫn áp dụng như runbook V3
-      (cần role quản trị để chạy trên Supabase).
+- [x] `migrations/V6__recommendation_ranking_mode.sql`: thêm cột
+      `ranking_mode varchar(20) not null default 'NORMAL'` và ràng buộc `chk_recommendation_requests_ranking_mode`
+      (`NORMAL`/`PRIORITY`) vào `recommendation_requests`. Chạy lại nhiều lần không lỗi.
+- [x] Không cần cấp quyền thêm: `recommendation_app` có quyền ở mức bảng từ V1.
+- [x] `scripts/verify_migration_v6.py` (thử trên DB tạm, hoặc `--check-only` chỉ đọc trên Supabase):
+      10/10 đạt trên PostgreSQL 15.20 và 17.10, bằng chứng trong `evidence/recommendation/migration-v6-rehearsal-pg{15,17}-20261208.json`.
+- [x] Runbook `docs/recommendation-migration-v6-runbook.md`. **Phải chạy V6 lên Supabase trước khi triển khai code bước 4.**
+- [ ] Chạy V6 lên Supabase (người được giao, cần role quản trị).
 
 ### Bước 4. Hàm xếp lại và nối vào service
 

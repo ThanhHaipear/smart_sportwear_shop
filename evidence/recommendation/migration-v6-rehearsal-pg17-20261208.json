@@ -1,0 +1,89 @@
+{
+  "migration": "V6__recommendation_ranking_mode.sql",
+  "postgres": "17.10",
+  "commit": "8f5ce2c5",
+  "ranAt": "2026-12-08T03:03:01Z",
+  "passed": true,
+  "checks": [
+    {
+      "check": "clean: V1->V6 creates ranking_mode varchar(20) not null default 'NORMAL' and the constraint",
+      "passed": true,
+      "detail": {
+        "column": [
+          "character varying",
+          20,
+          "NO",
+          "'NORMAL'::character varying"
+        ],
+        "constraint": true,
+        "v6Applied": true
+      }
+    },
+    {
+      "check": "upgrade: NEW app statement fails on V5 schema (apply V6 before deploying step 4)",
+      "passed": true,
+      "detail": "UndefinedColumn"
+    },
+    {
+      "check": "upgrade: V6 applied twice, column and constraint present",
+      "passed": true,
+      "detail": {
+        "column": [
+          "character varying",
+          20,
+          "NO",
+          "'NORMAL'::character varying"
+        ],
+        "constraint": true,
+        "v6Applied": true
+      }
+    },
+    {
+      "check": "upgrade: existing requests unchanged",
+      "passed": true,
+      "detail": {
+        "rows": 2
+      }
+    },
+    {
+      "check": "upgrade: existing requests are NORMAL",
+      "passed": true,
+      "detail": {
+        "NORMAL": 2
+      }
+    },
+    {
+      "check": "upgrade: row counts of every table unchanged",
+      "passed": true,
+      "detail": {
+        "catalog_products": 0,
+        "user_interactions": 0,
+        "order_baskets": 0,
+        "association_rules": 0,
+        "processed_events": 0,
+        "recommendation_models": 0,
+        "evaluation_runs": 0,
+        "recommendation_requests": 2,
+        "recommendation_items": 2
+      }
+    },
+    {
+      "check": "upgrade: runtime role writes a PRIORITY request with the NEW statement",
+      "passed": true
+    },
+    {
+      "check": "rollback: OLD app statement still writes on V6 (defaults to NORMAL)",
+      "passed": true
+    },
+    {
+      "check": "upgrade: constraint rejects an unknown ranking_mode",
+      "passed": true,
+      "detail": "CheckViolation"
+    },
+    {
+      "check": "upgrade: permission probe (runtime writes own schema, cannot write public)",
+      "passed": true,
+      "detail": "recommendation_app write/deny permission probe passed"
+    }
+  ]
+}
