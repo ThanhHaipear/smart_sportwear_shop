@@ -22,7 +22,8 @@ record CheckoutQuote(List<Line> lines, BigDecimal shipping) {
         OrderLine toOrderLine() {
             return new OrderLine(UUID.randomUUID(),variant.productId(),variant.variantId(),variant.sku(),
                     variant.productName(),variant.size(),variant.color(),variant.basePrice(),request.quantity(),
-                    variant.price(),variant.promotionId(),variant.promotionName(),variant.promotionIds());
+                    variant.price(),variant.promotionId(),variant.promotionName(),variant.promotionIds(),
+                    variant.thumbnail());
         }
     }
 

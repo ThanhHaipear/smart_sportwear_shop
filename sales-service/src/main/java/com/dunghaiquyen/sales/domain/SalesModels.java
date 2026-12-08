@@ -33,10 +33,10 @@ public final class SalesModels {
     public record Reservation(UUID id, Instant expiresAt) {}
     public record OrderLine(UUID id, UUID productId, UUID variantId, String sku, String productName, String size,
                             String color, BigDecimal unitPrice, int quantity, BigDecimal salePrice,
-                            UUID promotionId, String promotionName, List<UUID> promotionIds) {
+                            UUID promotionId, String promotionName, List<UUID> promotionIds, String thumbnail) {
         public OrderLine(UUID id, UUID productId, UUID variantId, String sku, String productName, String size,
                          String color, BigDecimal unitPrice, int quantity) {
-            this(id,productId,variantId,sku,productName,size,color,unitPrice,quantity,unitPrice,null,null,List.of());
+            this(id,productId,variantId,sku,productName,size,color,unitPrice,quantity,unitPrice,null,null,List.of(),null);
         }
         public BigDecimal total() { return unitPrice.multiply(BigDecimal.valueOf(quantity)); }
         public BigDecimal netTotal() { return salePrice.multiply(BigDecimal.valueOf(quantity)); }

@@ -44,12 +44,13 @@ public class SalesQueryRepository {
         return jdbc.sql("""
                 select id,product_ref,variant_ref,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,
                        unit_price_snapshot,quantity,line_total,discount_allocated,net_line_amount,promotion_name_snapshot,
-                       promotion_refs
+                       promotion_refs,thumbnail_snapshot
                   from order_items where order_id=:id order by id
                 """).param("id", orderId).query((rs, row) -> map(
                 "id", uuid(rs,"id"), "productId", uuid(rs,"product_ref"), "variantId", uuid(rs,"variant_ref"),
                 "productName", rs.getString("product_name_snapshot"), "sku", rs.getString("sku_snapshot"),
-                "size", rs.getString("size_snapshot"), "color", rs.getString("color_snapshot"), "thumbnail", null,
+                "size", rs.getString("size_snapshot"), "color", rs.getString("color_snapshot"),
+                "thumbnail", rs.getString("thumbnail_snapshot"),
                 "unitPrice", rs.getBigDecimal("unit_price_snapshot"), "quantity", rs.getInt("quantity"),
                 "lineTotal", rs.getBigDecimal("line_total"), "discountAmount", rs.getBigDecimal("discount_allocated"),
                 "netLineAmount",rs.getBigDecimal("net_line_amount"),"promotionName",rs.getString("promotion_name_snapshot"),

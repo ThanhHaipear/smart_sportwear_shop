@@ -17,6 +17,18 @@ class SalesDomainServiceTest {
   when(catalog.reserve(any(),any())).thenReturn(new Reservation(UUID.randomUUID(),Instant.now().plusSeconds(900)));
   when(repo.createOrder(any())).thenAnswer(i->{var o=(OrderAggregate)i.getArgument(0);return new OrderResponse(o.id(),o.orderCode(),"PENDING_CONFIRMATION","PENDING",o.paymentMethod(),o.total(),o.transactionRef(),o.paymentExpiresAt());});}
  @Test void vietQrCheckoutHoldsInventoryUntilWarehouseHandover(){var r=service.createOrder(new CreateOrderRequest(UUID.randomUUID(),List.of(new OrderLineRequest(variant,2)),PaymentMethod.VIETQR,Map.of("city","HCM"),new BigDecimal("30000"),null));assertThat(r.total()).isEqualByComparingTo("230000");verify(catalog).reserve(any(),any());verify(catalog,never()).confirm(any(),any());verify(catalog,never()).release(any());}
+ @Test void codCheckoutKeepsTheCatalogThumbnailInTheOrderLine() {
+  var thumbnail="/api/v1/catalog-images/jersey.jpg";
+  when(catalog.snapshots(List.of(variant))).thenReturn(Map.of(variant,new VariantSnapshot(
+          variant,UUID.randomUUID(),"SKU","Jersey","M","Blue",new BigDecimal("100000"),true,5,thumbnail)));
+
+  service.createOrder(new CreateOrderRequest(UUID.randomUUID(),List.of(new OrderLineRequest(variant,1)),
+          PaymentMethod.COD,Map.of(),BigDecimal.ZERO,null));
+
+  var order=org.mockito.ArgumentCaptor.forClass(OrderAggregate.class);
+  verify(repo).createOrder(order.capture());
+  assertThat(order.getValue().items()).singleElement().extracting(OrderLine::thumbnail).isEqualTo(thumbnail);
+ }
  @Test void changedScheduleRequiresConfirmationAndPersistsDiscountSnapshot() {
   var request=request();
   var promotion=UUID.randomUUID();
