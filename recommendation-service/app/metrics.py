@@ -45,6 +45,11 @@ def case_metrics(predicted: Sequence[Hashable], relevant: dict, k: int) -> dict[
             "hit_rate": hit_rate_at_k(predicted, relevant, k), "ndcg": ndcg_at_k(predicted, relevant, k)}
 
 
+def priority_share_at_k(predicted: Sequence[Hashable], priority: set | frozenset, k: int) -> float:
+    """Share of the K positions held by sales-priority products; like precision, a short list counts as misses."""
+    return sum(1 for item in predicted[:k] if item in priority) / k
+
+
 def coverage_at_k(lists: Sequence[Sequence[Hashable]], candidates: Sequence[Hashable], k: int) -> float:
     if not candidates:
         return 0.0

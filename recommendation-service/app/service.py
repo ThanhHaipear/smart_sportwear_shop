@@ -1,9 +1,11 @@
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from uuid import UUID
 
 from app.content import MODES, build_items, item_scores, price_thresholds
-from app.domain import ModelMetadata, mine_association_rules, rank_rules, training_checksum
+from app.domain import (PRIORITY_CANDIDATE_POOL, ModelMetadata, mine_association_rules, priority_order, rank_rules,
+                        training_checksum)
 from app.repository import Repository
 from app.schemas import ProductSnapshot, RecommendationItem, RecommendationResponse
 
@@ -28,16 +30,38 @@ class RecommendationService:
     the layer that produced it. `content_mode="OFF"` skips the content layer.
     """
 
-    def __init__(self, repository: Repository, fallback_mode: str = "POPULAR", content_mode: str = "OFF"):
+    def __init__(self, repository: Repository, fallback_mode: str = "POPULAR", content_mode: str = "OFF",
+                 priorities: Callable[[], frozenset[UUID]] | None = None):
         if content_mode != "OFF" and content_mode not in MODES:
             raise ValueError(f"unknown content mode {content_mode}")
         self.repository = repository
         self.fallback_mode = fallback_mode
         self.content_mode = content_mode
+        # Admin sales priorities for the RECOMMENDATION channel; None or an empty set keeps normal ranking.
+        self.priorities = priorities
 
     def recommend(self, sources: set[UUID], limit: int, kind: str,
                   user_ref: str | None = None) -> RecommendationResponse:
         started = time.perf_counter()
+        priority_ids = self.priorities() if self.priorities else frozenset()
+        # Priority mode ranks a wider pool, then promotes relevant priority products into the first `limit`.
+        items, rules = self._layers(sources, max(limit, PRIORITY_CANDIDATE_POOL) if priority_ids else limit)
+        ranking_mode = "NORMAL"
+        if priority_ids:
+            ranking_mode = "PRIORITY"
+            order = priority_order([(item.product.id, self._relevant(item)) for item in items], priority_ids, limit)
+            items = [self._promoted(items[index]) if promoted else items[index] for index, promoted in order]
+        versions = {rule.model_version for rule in rules}
+        response = RecommendationResponse(sourceProductId=next(iter(sources)) if len(sources)==1 else None,
+            sourceProductIds=sorted(sources, key=str), type=kind,
+            modelVersion=next(iter(versions)) if len(versions)==1 else "popularity-v1", items=items[:limit])
+        # Latency covers ranking only (rules, content, popularity), not the logging write itself.
+        latency_ms = round((time.perf_counter() - started) * 1000)
+        self.repository.record_response(response, latency_ms, user_ref, ranking_mode)
+        return response
+
+    def _layers(self, sources: set[UUID], limit: int) -> tuple[list[RecommendationItem], list]:
+        """Association rules, then content, then popularity, each filling what the previous layer left."""
         rules = rank_rules(self.repository.rules_for(sources), sources, limit)
         products = {product.id: product for product in self.repository.products([rule.consequent for rule in rules])}
         items = [RecommendationItem(product=products[rule.consequent], score=rule.confidence * rule.lift,
@@ -50,14 +74,16 @@ class RecommendationService:
             excluded = sources | {item.product.id for item in items}
             items.extend(RecommendationItem(product=product, score=0, algorithm="POPULARITY",
                          reason="Popular active product") for product in self.repository.popular(excluded, limit-len(items)))
-        versions = {rule.model_version for rule in rules}
-        response = RecommendationResponse(sourceProductId=next(iter(sources)) if len(sources)==1 else None,
-            sourceProductIds=sorted(sources, key=str), type=kind,
-            modelVersion=next(iter(versions)) if len(versions)==1 else "popularity-v1", items=items[:limit])
-        # Latency covers ranking only (rules, content, popularity), not the logging write itself.
-        latency_ms = round((time.perf_counter() - started) * 1000)
-        self.repository.record_response(response, latency_ms, user_ref)
-        return response
+        return items, rules
+
+    @staticmethod
+    def _relevant(item: RecommendationItem) -> bool:
+        """Only rule and content matches may be pushed above other products; popularity is not relevance."""
+        return item.algorithm == "ASSOCIATION_RULE" or (item.algorithm == "SIMILAR_CONTENT" and item.score > 0)
+
+    @staticmethod
+    def _promoted(item: RecommendationItem) -> RecommendationItem:
+        return item.model_copy(update={"algorithm": "PRIORITY", "reason": "Featured by the store"})
 
     def _content(self, sources: set[UUID], excluded: set[UUID], limit: int) -> list[RecommendationItem]:
         candidates = [p for p in self.repository.candidates() if p.id not in excluded]
