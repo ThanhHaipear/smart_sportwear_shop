@@ -13,6 +13,7 @@ REASONS = {
     "ASSOCIATION_RULE": "Thường được mua cùng",
     "SIMILAR_CONTENT": "Hợp với sản phẩm bạn đang xem",
     "POPULARITY": "Đang được nhiều người mua",
+    "PRIORITY": "Cửa hàng đang ưu tiên giới thiệu",
 }
 
 

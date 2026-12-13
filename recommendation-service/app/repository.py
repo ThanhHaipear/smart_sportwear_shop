@@ -29,7 +29,7 @@ class Repository(Protocol):
     def baskets_before(self, cutoff: datetime) -> list[BasketRow]: ...
     def replace_rules(self, model_version: str, rules: list[Rule], metadata: ModelMetadata) -> None: ...
     def record_response(self, response: RecommendationResponse, latency_ms: int | None = None,
-                        user_ref: str | None = None) -> None: ...
+                        user_ref: str | None = None, ranking_mode: str = "NORMAL") -> None: ...
     def save_evaluation(self, result: EvaluationResult) -> None: ...
     def has_product(self, product_id: UUID) -> bool: ...
     def upsert_product(self, product: ProductSnapshot, source_version: int) -> None: ...
@@ -89,9 +89,10 @@ class MemoryRepository:
         for key, model in self.models.items():
             if key[0] == metadata.algorithm: model["status"] = "ARCHIVED"
         self.models[(metadata.algorithm, model_version)] = {"status": "ACTIVE", "metadata": metadata}
-    def record_response(self, response, latency_ms=None, user_ref=None):
+    def record_response(self, response, latency_ms=None, user_ref=None, ranking_mode="NORMAL"):
         self.responses.append(response)
-        self.request_log.append({"requestId": response.requestId, "latencyMs": latency_ms, "userRef": user_ref})
+        self.request_log.append({"requestId": response.requestId, "latencyMs": latency_ms, "userRef": user_ref,
+                                 "rankingMode": ranking_mode})
     def save_evaluation(self, result): self.evaluations.append(result)
     def has_product(self, product_id): return product_id in self.product_by_id
     def upsert_product(self, product, source_version):
@@ -209,9 +210,10 @@ class PostgresRepository:
             for rule in rules:
                 connection.execute("insert into association_rules(antecedent_product_id,consequent_product_id,support,confidence,lift,pair_count,model_version,status) values(%s,%s,%s,%s,%s,%s,%s,'ACTIVE')", (rule.antecedent,rule.consequent,rule.support,rule.confidence,rule.lift,rule.pair_count,model_version))
             connection.execute("insert into recommendation_models(algorithm,version,config,training_cutoff_at,training_event_checksum,status,trained_at) values(%s,%s,%s,%s,%s,'ACTIVE',now()) on conflict(algorithm,version) do update set config=excluded.config,training_cutoff_at=excluded.training_cutoff_at,training_event_checksum=excluded.training_event_checksum,status='ACTIVE',trained_at=excluded.trained_at", (metadata.algorithm, model_version, Jsonb(metadata.config), metadata.training_cutoff_at, metadata.training_event_checksum))
-    def record_response(self, response, latency_ms=None, user_ref=None):
+    def record_response(self, response, latency_ms=None, user_ref=None, ranking_mode="NORMAL"):
         with self.connection() as connection:
-            connection.execute("insert into recommendation_requests(id,model_version,user_ref,context_type,source_product_ids,latency_ms) values(%s,%s,%s,%s,%s,%s)", (response.requestId,response.modelVersion,user_ref,response.type,response.sourceProductIds,latency_ms))
+            # ranking_mode comes from migration V6: apply V6 before deploying this version.
+            connection.execute("insert into recommendation_requests(id,model_version,user_ref,context_type,source_product_ids,latency_ms,ranking_mode) values(%s,%s,%s,%s,%s,%s,%s)", (response.requestId,response.modelVersion,user_ref,response.type,response.sourceProductIds,latency_ms,ranking_mode))
             for rank, item in enumerate(response.items, 1):
                 connection.execute("insert into recommendation_items(request_id,rank,product_id,score,reason_code) values(%s,%s,%s,%s,%s)", (response.requestId,rank,item.product.id,item.score,item.algorithm))
     def save_evaluation(self, result):

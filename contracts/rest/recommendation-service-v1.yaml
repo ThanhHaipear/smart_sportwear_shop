@@ -118,7 +118,13 @@ components:
       properties:
         product: { $ref: '#/components/schemas/ProductSnapshot' }
         score: { type: number }
-        algorithm: { type: string }
+        algorithm:
+          type: string
+          description: >-
+            Layer that produced the item: ASSOCIATION_RULE, SIMILAR_CONTENT or POPULARITY. PRIORITY marks a product
+            the admin selected for the RECOMMENDATION sales-priority channel that was moved up (at most 60% of the
+            positions, and never above a related product when it is only popular).
+          enum: [ASSOCIATION_RULE, SIMILAR_CONTENT, POPULARITY, PRIORITY]
         reason: { type: string }
         support: { type: number }
         confidence: { type: number }
@@ -190,7 +196,7 @@ components:
       description: The server-side recommendation request provides the source products through requestId. Older clients may send one of the deprecated source fields.
       properties:
         position: { type: [integer, 'null'], minimum: 0, maximum: 99 }
-        algorithm: { type: [string, 'null'], enum: [ASSOCIATION_RULE, SIMILAR_CONTENT, POPULARITY, null] }
+        algorithm: { type: [string, 'null'], enum: [ASSOCIATION_RULE, SIMILAR_CONTENT, POPULARITY, PRIORITY, null] }
         modelVersion: { type: [string, 'null'], minLength: 1, maxLength: 50, deprecated: true, description: Accepted for older clients and discarded. Join requestId to the server-side recommendation request for attribution. }
         sourceProductId: { type: [string, 'null'], format: uuid, deprecated: true }
         sourceProductIds:

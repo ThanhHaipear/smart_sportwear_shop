@@ -56,7 +56,7 @@ class _PositionMetadata(_NoMetadata):
 
 
 class _RecommendationFeedbackMetadata(_PositionMetadata):
-    algorithm: Literal["ASSOCIATION_RULE", "SIMILAR_CONTENT", "POPULARITY"] | None = None
+    algorithm: Literal["ASSOCIATION_RULE", "SIMILAR_CONTENT", "POPULARITY", "PRIORITY"] | None = None
     modelVersion: Annotated[StrictStr, Field(min_length=1, max_length=50)] | None = None
     # Detail page: the one product being viewed; cart: every product in the cart.
     sourceProductId: _ProductId | None = None

@@ -4,7 +4,8 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app.config import Settings, get_settings
-from app.dependencies import catalog_client, interaction_limiter, repository
+from app.catalog import PriorityProducts
+from app.dependencies import catalog_client, interaction_limiter, priority_products, repository
 from app.interactions import InteractionRateLimiter, SlidingWindowLimiter
 from tests.fakes import FakeCatalog
 from app.main import create_app
@@ -18,8 +19,11 @@ def settings(**overrides):
                     recommendation_internal_token="test-token", **({"interaction_real_enabled": True} | overrides))
 
 
-def client(repo=None, limiter=None, **setting_overrides):
+def client(repo=None, limiter=None, priority_ids=(), **setting_overrides):
     app = create_app()
+    # Never reach a real Catalog from tests, even when a local .env sets CATALOG_SERVICE_TOKEN.
+    priorities = PriorityProducts(lambda: set(priority_ids))
+    app.dependency_overrides[priority_products] = lambda: priorities
     app.dependency_overrides[get_settings] = lambda: settings(**setting_overrides)
     app.dependency_overrides[repository] = lambda: repo or MemoryRepository()
     app.dependency_overrides[catalog_client] = FakeCatalog

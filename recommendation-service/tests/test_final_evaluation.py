@@ -27,6 +27,7 @@ def test_guard_allows_test_once_and_only_final():
     assert guard_test_split("dev", "final", False, ["x"], None) is None          # DEV dry runs are free
     assert "--final" in guard_test_split("test", "final", False, [], None)
     assert "final stage" in guard_test_split("test", "phase6", True, [], None)
+    assert "final stage" in guard_test_split("test", "priority", True, [], None)   # priority cost is DEV only
     assert guard_test_split("test", "final", True, [], None) is None
     assert "already evaluated" in guard_test_split("test", "final", True, ["run1.json"], None)
     assert "already evaluated" in guard_test_split("test", "final", True, ["run1.json"], "  ")
