@@ -69,6 +69,10 @@ async def policy_guard_node(state: AgentState) -> dict:
             "pending_action_display": "",
         }
 
+    if tool_name == "cancel_order" and not (state.get("tool_args") or {}).get("order_code"):
+        return {"policy_allowed": False, "policy_reason": "order_code_required", "execution_blocked": True,
+                "requires_confirmation": False, "pending_action_display": ""}
+
     # Phase 9: bypass confirmation check if user just confirmed this action
     if state.get("intent") == "CONFIRM_ACTION":
         logger.info(f"[{sid}] policy_guard | tool={tool_name} user_confirmed=true allowed=true")

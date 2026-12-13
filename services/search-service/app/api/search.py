@@ -1,10 +1,12 @@
 import asyncio
 import hmac
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from uuid import UUID
 
+from fastapi.responses import JSONResponse
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 
@@ -13,6 +15,8 @@ from app.persistence.repository import SearchRepository
 from app.providers.factory import build_provider
 from app.services.errors import ImagePipelineError
 from app.services.image_pipeline import ImagePipeline
+from app.services.query_terms import keyword_query
+from app.services.retrieval_metrics import measure
 from app.services.text_embeddings import TextEmbedder
 from app.services.visual_pilot import pilot_image_rows, rank_pilot
 from app.services.visual_regions import (
@@ -122,17 +126,29 @@ async def search_text(request: TextSearchRequest, settings: Settings = Depends(g
     if not settings.search_enabled:
         raise HTTPException(status_code=503, detail="Search is disabled")
     started = time.perf_counter()
+    failure_stage='embedding'
     try:
-        vector = await TextEmbedder(settings).embed(request.query)
+        with measure("embedding"):
+            vector = await TextEmbedder(settings).embed(request.query)
+        failure_stage='retrieval'
         rows = await SearchRepository(settings).text_search(
-            request.query, vector, min(400, request.page * request.limit * 2),
+            keyword_query(request.query), vector, min(400, request.page * request.limit * 2),
             request.filters.model_dump(mode="json"),
         )
     except Exception as error:
+        # Never log exception text, traceback, query, filters or credentials.
+        sqlstate=getattr(error,'sqlstate',None)
+        safe_sqlstate=sqlstate if isinstance(sqlstate,str) and re.fullmatch(r'[A-Z0-9]{5}',sqlstate) else 'unknown'
+        error_class=type(error).__name__
+        safe_class=error_class if re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,63}',error_class) else 'UnknownError'
+        logging.getLogger('search.failure').warning(
+            'text_search_failed stage=%s error_class=%s sqlstate=%s',failure_stage,safe_class,safe_sqlstate,
+        )
         raise HTTPException(status_code=503, detail="Search is temporarily unavailable") from error
-    start = (request.page - 1) * request.limit
-    selected = rows[start:start + request.limit]
-    return {
+    with measure("ranking_filtering"):
+        start = (request.page - 1) * request.limit
+        selected = rows[start:start + request.limit]
+    payload = {
         "items": [{
             "productId": str(row["product_id"]),
             "keywordRank": row.get("keyword_rank"),
@@ -161,6 +177,8 @@ async def search_text(request: TextSearchRequest, settings: Settings = Depends(g
         "processingTimeMs": round((time.perf_counter() - started) * 1000),
         "cacheHit": False,
     }
+    with measure("serialization"):
+        return JSONResponse(payload)
 
 
 @router.post("/search/image", dependencies=[Depends(require_token)])

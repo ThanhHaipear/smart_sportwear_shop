@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Header
 from app.schemas.chat import ChatRequest, ChatResponse, SessionState, ToolCallRecord
 from app.graph.chat_graph import run_chat_graph
 from app.memory import session_store
@@ -14,12 +14,22 @@ router = APIRouter()
 logger = get_logger(__name__)
 
 
-async def _update_normal_session(session_id: str, intent: str, result: dict) -> None:
+async def _update_normal_session(session_id: str, intent: str, result: dict, previous_context: dict | None = None) -> None:
     """Persist product context to session after a normal (non-blocked) turn."""
     ctx_update: dict = {"last_intent": intent}
+    if intent in {"PRODUCT_SEARCH", "SKU_LOOKUP", "RECOMMEND_PRODUCTS", "PRODUCT_COMPARE"}:
+        ctx_update.update(last_product_ids=[], last_products_summary=[], selected_product_id=None,
+                          selected_product_name=None, selected_variant_hints={})
 
-    if intent == "PRODUCT_SEARCH" and result:
+    if intent in {"PRODUCT_SEARCH", "RECOMMEND_PRODUCTS", "PRODUCT_COMPARE"} and result:
         items = result.get("items") or []
+        if intent == 'PRODUCT_COMPARE':
+            previous = previous_context if previous_context is not None else await session_store.get_context(session_id)
+            request = previous.get('shopping_request') or {}
+            owners = set(request.get('product_ids') or [])
+            compared = {item['productId'] for item in items}
+            if request and (not compared or not compared.issubset(owners)):
+                ctx_update['shopping_request'] = {}
         if items:
             ctx_update.update({
                 "last_product_ids": [it["productId"] for it in items],
@@ -52,6 +62,16 @@ async def _update_normal_session(session_id: str, intent: str, result: dict) -> 
             })
 
     elif intent == "PRODUCT_DETAIL" and result.get("found"):
+        previous=previous_context if previous_context is not None else await session_store.get_context(session_id)
+        product_id=result.get('productId')
+        old_ids=previous.get('last_product_ids') or []
+        request=previous.get('shopping_request') or {}
+        owners=request.get('product_ids',old_ids)
+        if request and product_id not in owners:
+            ctx_update['shopping_request']={}
+        if product_id not in old_ids:
+            ctx_update.update(last_product_ids=[product_id],last_products_summary=[{
+                'id':product_id,'name':result.get('name'),'slug':result.get('slug') or product_id}])
         hints = {
             k: v for k, v in {
                 "size": result.get("sizeHint"),
@@ -82,6 +102,9 @@ async def apply_turn_session_updates(
     result = state.get("tool_result") or {}
     blocked = state.get("execution_blocked", False)
     tool_name = state.get("selected_tool", "none")
+    keep_comparison = state.get('shortlist_choice_needs_preference') or (
+        state.get('comparison_focus') and (state.get('errors') or result.get('error'))
+    )
     pending_event = ""
     try:
         if intent in ("CONFIRM_ACTION", "REJECT_ACTION", "EXPIRED_CONFIRMATION"):
@@ -113,8 +136,22 @@ async def apply_turn_session_updates(
                 pending_action_created_at=session_store.now_iso(),
             )
 
-        elif not blocked:
-            await _update_normal_session(storage_session_id, intent, result)
+        elif not blocked and not keep_comparison:
+            if session_context.get("pending_action"):
+                await session_store.clear_pending(storage_session_id)
+            await _update_normal_session(storage_session_id, intent, result,previous_context=session_context)
+            if intent=='SIZE_ADVISOR':
+                from app.services.size_advisor_service import _parse_height_cm,_parse_weight_kg
+                previous=dict(session_context.get('size_measurements') or {}) if session_context.get('last_intent')=='SIZE_ADVISOR' else {}
+                for key,value in (('height_cm',_parse_height_cm(state['message'])),('weight_kg',_parse_weight_kg(state['message']))):
+                    if value is not None:previous[key]=value
+                await session_store.update_context(storage_session_id,size_measurements=previous)
+            if intent in {'PRODUCT_SEARCH','RECOMMEND_PRODUCTS','SHOPPING_CLARIFY'} and not state.get('preference_withdrawn'):
+                from app.memory.shopping_request import snapshot
+                request=snapshot(state)
+                if request:
+                    request['product_ids']=list(dict.fromkeys(i['productId'] for i in (result.get('items') or []) if i.get('productId')))
+                    await session_store.update_context(storage_session_id,shopping_request=request)
 
     except Exception as _sess_err:
         logger.warning(f"[{storage_session_id}] session_update failed — {_sess_err!r}")
@@ -122,8 +159,8 @@ async def apply_turn_session_updates(
 
 
 @router.post("/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest) -> ChatResponse:
-    t_start = time.monotonic()
+async def chat(request: ChatRequest, idempotency_key: str | None = Header(default=None,alias='Idempotency-Key',min_length=16,max_length=128,pattern=r'^[A-Za-z0-9_-]+$')) -> ChatResponse:
+    t_start = time.perf_counter()
     identity = verify_access_token(request.accessToken)
     verified_token = request.accessToken if identity is not None else None
     user_id = identity.user_id if identity is not None else None
@@ -149,6 +186,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
     # chat_history cold-start load is now handled inside the graph by load_context_node
 
     state = await run_chat_graph(
+        request_id=idempotency_key if isinstance(idempotency_key,str) else None,
         session_id=storage_session_id,
         user_id=user_id,
         channel=request.channel,
@@ -163,7 +201,9 @@ async def chat(request: ChatRequest) -> ChatResponse:
     result      = state.get("tool_result") or {}
     blocked     = state.get("execution_blocked", False)
     tool_name   = state["selected_tool"]
-    latency_ms  = (time.monotonic() - t_start) * 1000
+    latency_ms  = (time.perf_counter() - t_start) * 1000
+    from app.observability.llm_metrics import record_chat
+    record_chat(latency_ms/1000)
 
     # ── Phase 9: session update based on turn outcome ──────────────────────
     pending_event = await apply_turn_session_updates(

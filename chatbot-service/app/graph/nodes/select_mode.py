@@ -27,6 +27,8 @@ _ALWAYS_FAST = frozenset({
 
 # Intents có tool đã biết sẵn → fast khi confidence đủ cao
 _KNOWN_INTENTS = frozenset({
+    "CAPABILITIES",
+    "PRODUCT_COMPARE",
     "SKU_LOOKUP",
     "PRODUCT_SEARCH",
     "PRODUCT_DETAIL",
@@ -43,6 +45,19 @@ async def select_mode_node(state: AgentState) -> dict:
     intent     = state.get("intent") or ""
     confidence = state.get("intent_confidence", 0.0)
     sid        = state["session_id"]
+    from app.services.greetings import unbound_confirmation
+    if unbound_confirmation(state['message'],state.get('session_context') or {}):return {'execution_mode':'clarify'}
+    if state.get('shopping_understanding_status')=='clarify':return {'execution_mode':'clarify'}
+    if intent=='SHOPPING_CLARIFY':return {'execution_mode':'clarify'}
+    from app.services.greetings import is_greeting
+    if is_greeting(state.get('message','')):
+        return {'execution_mode':'clarify'}
+    if intent == 'PRODUCT_DETAIL':
+        from app.memory.context_resolver import resolve_product_reference
+        from app.services.product_answers import question_subject
+        ctx = state.get('session_context') or {}
+        if not resolve_product_reference(state.get('message',''), ctx) and not ctx.get('selected_product_id') and not question_subject(state.get('message','')):
+            return {'execution_mode':'clarify'}
 
     # Special intents — luôn fast, không cần LLM
     if intent in _ALWAYS_FAST:

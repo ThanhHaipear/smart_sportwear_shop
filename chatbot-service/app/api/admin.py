@@ -46,3 +46,9 @@ def update_capability(body: CapabilityUpdate) -> dict:
 @router.get("/tools", dependencies=[Depends(require_admin)])
 def list_tools() -> dict:
     return {"tools": registry.all_metadata()}
+
+
+@router.get('/performance',dependencies=[Depends(require_admin)])
+def performance() -> dict:
+    from app.observability.graph_metrics import snapshot
+    return snapshot()

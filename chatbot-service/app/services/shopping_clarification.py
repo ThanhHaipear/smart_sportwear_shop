@@ -1,0 +1,102 @@
+"""One bounded clarification decision, without generating unsupported facts."""
+import json,re
+from app.retrieval.product.parser.query_parser import normalize_text
+from app.retrieval.product.facts import safe_text
+
+INTENT='SHOPPING_CLARIFY'
+_CATEGORY=r'\b(?:ao|quan|giay|vot|binh nuoc|gang tay)\b'
+_FOCUS_PATTERNS = {
+    'price': (r'gia(?: ca| re)?|muc gia|ngan sach|re (?:hon|nhat)|'
+              r'(?:mau|cai|doi|chiec) nao (?:re (?:hon|nhat)|gia tot hon|gia thap (?:hon|nhat))'),
+    'style': r'kieu dang|dang ao|kieu ao|phom|form',
+    'feature': r'tinh nang|cong nang|cong dung',
+}
+
+
+def vague_need(message):
+    text=normalize_text(message)
+    if re.search(_CATEGORY,text):return False
+    return bool(re.search(r'\b(?:tu van giup|tu van cho|chua biet chon|muon mua do|can mua do|do tap|do the thao)\b',text))
+
+
+def shortlist_preference(message,context):
+    from app.services.context_dictionary import lookup
+    entry=lookup(message,context)
+    return bool(entry and entry.kind=='shortlist_preference')
+
+
+def needs_comparison_preference(message, context):
+    if context.get('last_intent') != 'PRODUCT_COMPARE' or not 2 <= len(context.get('last_products_summary') or []) <= 3:
+        return False
+    text = ' '.join(re.sub(r'[^\w\s]', ' ', normalize_text(message)).split())
+    # Match an open-ended choice over the shortlist. A stated criterion, use,
+    # model name or filter leaves additional text and goes to normal routing.
+    return bool(re.fullmatch(
+        r'(?:(?:minh|toi|em) (?:dang )?phan van )?'
+        r'(?:(?:giua )?(?:hai|ba|2|3) mau (?:nay|do) )?'
+        r'(?:nen chon (?:mau|cai|doi|chiec) nao|'
+        r'(?:mau|cai|doi|chiec) nao (?:nen chon|(?:on|tot|hop|phu hop|dang mua) hon|hop voi (?:minh|toi|em)))'
+        r'(?: cho (?:minh|toi|em))?(?: (?:nhi|nhe|nha|a|vay))?', text,
+    ))
+
+
+def comparison_focus(message, context):
+    """Recognize a standalone criterion for the products already compared."""
+    if context.get('last_intent') != 'PRODUCT_COMPARE':
+        return None
+    shortlist = context.get('last_products_summary') or []
+    ids = [product.get('id') for product in shortlist]
+    if not 2 <= len(ids) <= 3 or not all(isinstance(product_id, str) and product_id for product_id in ids):
+        return None
+    if len(set(ids)) != len(ids):
+        return None
+    text = ' '.join(re.sub(r'[^\w\s]', ' ', normalize_text(message)).split())
+    for focus, pattern in _FOCUS_PATTERNS.items():
+        if re.fullmatch(rf'(?:(?:minh |toi |em )?uu tien )?(?:ve )?(?:{pattern})(?: (?:nhe|nha|a|vay))?', text):
+            return focus
+    return None
+
+
+def choices(state):
+    ctx=state.get('session_context') or {}
+    names=list(dict.fromkeys(safe_text(p.get('name'),100) for p in (ctx.get('last_products_summary') or [])[:3]))
+    names=[name for name in names if name]
+    if names:
+        product={'kind':'product','question':'Bạn muốn mình xem kỹ mẫu nào trước?','options':names}
+        if len(names)==1:return [product]
+        # A displayed shortlist already answers the category question. Keep
+        # every allowed model choice (and the default) within that context.
+        preference = {'kind':'preference','question':'Giữa các mẫu vừa xem, bạn ưu tiên mức giá, kiểu dáng hay tính năng nào để mình giúp chọn?','options':names}
+        return [preference] if state.get('shortlist_choice_needs_preference') else [preference, product]
+    previous=(ctx.get('shopping_request') or {}).get('parsed') or {}
+    if previous.get('product_type'):
+        return [{'kind':'constraints','question':'Bạn muốn điều chỉnh size, màu hay ngân sách cho nhu cầu vừa nêu?','options':['Size','Màu','Ngân sách']}]
+    return [{'kind':'category','question':'Bạn đang cần áo, quần hay giày để tập?','options':['Áo','Quần','Giày']}]
+
+
+async def reply(state):
+    from app.config.settings import settings
+    from app.routing import fallback_router
+    from app.routing.model_router import targets
+    from app.evaluation.phase4 import SecurityStop,scan_public
+    plans=choices(state);selected=0
+    if len(plans)>1 and state.get('shopping_understanding_status')!='accepted' and targets(settings,'fast'):
+        # The model chooses the most useful next question, never invents product
+        # facts/options or dispatches a business operation. No raw history,
+        # internal identifiers or stock quantities are projected.
+        messages=[{'role':'system','content':'Chọn đúng một câu hỏi làm rõ nhu cầu mua hàng. Nếu khách chưa biết chọn giữa các mẫu vừa xem, ưu tiên hỏi tiêu chí còn phân vân; nếu muốn xem kỹ một mẫu, hỏi mẫu. Chỉ hỏi loại khi chưa có mẫu nào. Chỉ trả JSON {"question_index": số nguyên} theo các phương án được cung cấp. Không gọi công cụ hay tự thêm phương án.'},
+                  {'role':'user','content':json.dumps({'question':state['message'][:500],'clarifications':plans},ensure_ascii=False)}]
+        schema={'type':'object','properties':{'question_index':{'type':'integer','enum':list(range(len(plans)))}},'required':['question_index'],'additionalProperties':False}
+        secrets=tuple(getattr(settings,key,'') for key in ('OPENAI_API_KEY','ANTHROPIC_API_KEY','GEMINI_API_KEY','JWT_ACCESS_SECRET','SEARCH_SERVICE_TOKEN','CATALOG_SERVICE_TOKEN','CHATBOT_DATABASE_URL','DB_WRITE_URL'))
+        try:
+            scan_public(messages,secrets)
+            config=settings.model_copy(update={'OPENAI_RESPONSE_SCHEMA':schema})
+            result=await fallback_router.complete(config,messages,tier='fast',operation='shopping_clarification',temperature=0,max_tokens=48)
+            if result:
+                data=json.loads(result.text)
+                if isinstance(data,dict) and set(data)=={'question_index'} and type(data['question_index']) is int and data['question_index'] in range(len(plans)):
+                    selected=data['question_index']
+        except (SecurityStop,ValueError,TypeError):pass
+    plan=plans[selected]
+    options=', '.join(plan['options'])
+    return plan['question']+(' Các mẫu vừa xem: '+options+'.' if plan['kind'] in {'product','preference'} else '')

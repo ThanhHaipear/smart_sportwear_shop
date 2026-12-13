@@ -1,0 +1,2204 @@
+{
+  "version": 1,
+  "frozen_at_utc": "2026-11-25T09:35:19.646188+00:00",
+  "corpus_sha256": "85d78a985f6da7c8ff368014eab7a1d4d3422967a5b44a27124abd6717c2f8ef",
+  "independent_human_gold": false,
+  "policy": "Developer proposals only; do not tune on final held-out. Pending judgments remain pending.",
+  "semantic_vs_eligible": "Empty eligible labels may still have semantically related products; explicit unsupported requirements are not inferred.",
+  "cases": [
+    {
+      "id": "p6-003",
+      "group": "identity",
+      "split": "held_out",
+      "question": "Tìm Bộ bóng đá nữ Royal Wave",
+      "filters": {},
+      "semantic_relevance": {
+        "16c5fb26-3d97-425b-ada3-570940ff5296": 2
+      },
+      "eligible_relevance": {
+        "16c5fb26-3d97-425b-ada3-570940ff5296": 2
+      },
+      "evidence": {
+        "16c5fb26-3d97-425b-ada3-570940ff5296": {
+          "name": "Bộ bóng đá nữ Royal Wave",
+          "description": "Bộ bóng đá nữ xanh dương và navy gồm áo và quần. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "POLYESTER_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "L",
+              "color": "Xanh dương",
+              "price": 699000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Xanh dương",
+              "price": 699000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Xanh dương",
+              "price": 699000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Xanh dương",
+              "price": 699000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Xanh dương",
+              "price": 699000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-006",
+      "group": "identity",
+      "split": "held_out",
+      "question": "Tìm Giày chạy bộ nữ Coral Cloud",
+      "filters": {},
+      "semantic_relevance": {
+        "36f7387d-1f6e-42cb-b284-0dd6cf6d04b5": 2
+      },
+      "eligible_relevance": {
+        "36f7387d-1f6e-42cb-b284-0dd6cf6d04b5": 2
+      },
+      "evidence": {
+        "36f7387d-1f6e-42cb-b284-0dd6cf6d04b5": {
+          "name": "Giày chạy bộ nữ Coral Cloud",
+          "description": "Giày chạy bộ nữ màu coral với thân lưới nhẹ. ",
+          "attributes": {
+            "fit": "NEUTRAL",
+            "material": "ENGINEERED_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "39",
+              "color": "Hồng",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "36",
+              "color": "Hồng",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "41",
+              "color": "Hồng",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "38",
+              "color": "Hồng",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "37",
+              "color": "Hồng",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "40",
+              "color": "Hồng",
+              "price": 1399000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-009",
+      "group": "identity",
+      "split": "held_out",
+      "question": "Tìm Áo chạy bộ nam Aero Navy",
+      "filters": {},
+      "semantic_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "eligible_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "M",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-012",
+      "group": "identity",
+      "split": "held_out",
+      "question": "Tìm England 2026 Stadium Home Jersey",
+      "filters": {},
+      "semantic_relevance": {
+        "6097e7d9-4f3f-4378-9cae-da3626da0b47": 2
+      },
+      "eligible_relevance": {
+        "6097e7d9-4f3f-4378-9cae-da3626da0b47": 2
+      },
+      "evidence": {
+        "6097e7d9-4f3f-4378-9cae-da3626da0b47": {
+          "name": "England 2026 Stadium Home Jersey",
+          "description": "England 2026 Stadium Home Jersey, brand product code IB5290-100. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship.",
+          "attributes": {},
+          "variant_facts": [
+            {
+              "size": "M",
+              "color": "Trắng",
+              "price": 2490000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Trắng",
+              "price": 2490000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Trắng",
+              "price": 2490000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Trắng",
+              "price": 2490000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Trắng",
+              "price": 2490000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-015",
+      "group": "identity",
+      "split": "held_out",
+      "question": "Tìm Bộ bóng đá Uni Forest Line",
+      "filters": {},
+      "semantic_relevance": {
+        "6a3f7f37-3340-4432-94e9-fd46990a3878": 2
+      },
+      "eligible_relevance": {
+        "6a3f7f37-3340-4432-94e9-fd46990a3878": 2
+      },
+      "evidence": {
+        "6a3f7f37-3340-4432-94e9-fd46990a3878": {
+          "name": "Bộ bóng đá Uni Forest Line",
+          "description": "Bộ bóng đá unisex xanh lá gồm áo và quần đồng bộ. ",
+          "attributes": {
+            "fit": "REGULAR",
+            "material": "POLYESTER_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "XXL",
+              "color": "Xanh lá",
+              "price": 729000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Xanh lá",
+              "price": 729000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Xanh lá",
+              "price": 729000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Xanh lá",
+              "price": 729000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Xanh lá",
+              "price": 729000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Xanh lá",
+              "price": 729000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-018",
+      "group": "identity",
+      "split": "held_out",
+      "question": "Tìm Tất bóng đá White Match",
+      "filters": {},
+      "semantic_relevance": {
+        "770314ec-4470-4d79-a42c-d779c2ce616c": 2
+      },
+      "eligible_relevance": {
+        "770314ec-4470-4d79-a42c-d779c2ce616c": 2
+      },
+      "evidence": {
+        "770314ec-4470-4d79-a42c-d779c2ce616c": {
+          "name": "Tất bóng đá White Match",
+          "description": "Cặp tất bóng đá cao cổ màu trắng, dệt gân và có đệm chân. ",
+          "attributes": {
+            "fit": "ONE_SIZE",
+            "material": "POLYESTER_ELASTANE"
+          },
+          "variant_facts": [
+            {
+              "size": "Một kích cỡ",
+              "color": "Trắng",
+              "price": 159000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-021",
+      "group": "identity",
+      "split": "held_out",
+      "question": "Tìm Argentina 2026 Home Jersey",
+      "filters": {},
+      "semantic_relevance": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": 2
+      },
+      "eligible_relevance": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": 2
+      },
+      "evidence": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": {
+          "name": "Argentina 2026 Home Jersey",
+          "description": "Argentina 2026 Home Jersey, brand product code JM8396. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship.",
+          "attributes": {},
+          "variant_facts": [
+            {
+              "size": "XL",
+              "color": "Trắng",
+              "price": 2490000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Trắng",
+              "price": 2490000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Trắng",
+              "price": 2490000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Trắng",
+              "price": 2490000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Trắng",
+              "price": 2490000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-024",
+      "group": "identity",
+      "split": "held_out",
+      "question": "Tìm Giày chạy bộ Uni Pure Step",
+      "filters": {},
+      "semantic_relevance": {
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "eligible_relevance": {
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "evidence": {
+        "90df2223-3c14-49cf-822f-207603429950": {
+          "name": "Giày chạy bộ Uni Pure Step",
+          "description": "Giày chạy bộ unisex màu trắng, đế ổn định và êm. ",
+          "attributes": {
+            "fit": "STABLE",
+            "material": "KNIT_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "43",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "39",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "42",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "44",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "40",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "41",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "38",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-027",
+      "group": "identity",
+      "split": "held_out",
+      "question": "Tìm Áo gió chạy bộ nam Orange Pace",
+      "filters": {},
+      "semantic_relevance": {
+        "a40c8829-74a7-4fbd-beab-63efcdf6efe1": 2
+      },
+      "eligible_relevance": {
+        "a40c8829-74a7-4fbd-beab-63efcdf6efe1": 2
+      },
+      "evidence": {
+        "a40c8829-74a7-4fbd-beab-63efcdf6efe1": {
+          "name": "Áo gió chạy bộ nam Orange Pace",
+          "description": "Áo gió chạy bộ nam màu cam, có lưng thông khí. ",
+          "attributes": {
+            "fit": "REGULAR",
+            "material": "WATER_RESISTANT_SHELL"
+          },
+          "variant_facts": [
+            {
+              "size": "XL",
+              "color": "Cam",
+              "price": 789000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Cam",
+              "price": 789000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Cam",
+              "price": 789000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Cam",
+              "price": 789000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Cam",
+              "price": 789000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-030",
+      "group": "identity",
+      "split": "held_out",
+      "question": "Tìm Bộ bóng đá nữ Violet Star",
+      "filters": {},
+      "semantic_relevance": {
+        "b5da50aa-e125-4d69-9993-78c3bf3b9774": 2
+      },
+      "eligible_relevance": {
+        "b5da50aa-e125-4d69-9993-78c3bf3b9774": 2
+      },
+      "evidence": {
+        "b5da50aa-e125-4d69-9993-78c3bf3b9774": {
+          "name": "Bộ bóng đá nữ Violet Star",
+          "description": "Bộ bóng đá nữ màu tím viền trắng gồm áo và quần. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "POLYESTER_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "XL",
+              "color": "Tím",
+              "price": 729000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Tím",
+              "price": 729000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Tím",
+              "price": 729000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Tím",
+              "price": 729000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Tím",
+              "price": 729000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-033",
+      "group": "identity",
+      "split": "held_out",
+      "question": "Tìm Quần tập bóng đá nữ Black Drive",
+      "filters": {},
+      "semantic_relevance": {
+        "cab1d97c-88c8-4f4e-8de7-2b7d575197b7": 2
+      },
+      "eligible_relevance": {
+        "cab1d97c-88c8-4f4e-8de7-2b7d575197b7": 2
+      },
+      "evidence": {
+        "cab1d97c-88c8-4f4e-8de7-2b7d575197b7": {
+          "name": "Quần tập bóng đá nữ Black Drive",
+          "description": "Quần tập bóng đá nữ màu đen, co giãn và thoáng khí. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "STRETCH_WOVEN"
+          },
+          "variant_facts": [
+            {
+              "size": "L",
+              "color": "Đen",
+              "price": 349000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Đen",
+              "price": 349000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Đen",
+              "price": 349000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Đen",
+              "price": 349000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Đen",
+              "price": 349000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-036",
+      "group": "identity",
+      "split": "held_out",
+      "question": "Tìm Quần short chạy bộ nam Swift Black",
+      "filters": {},
+      "semantic_relevance": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "eligible_relevance": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "evidence": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": {
+          "name": "Quần short chạy bộ nam Swift Black",
+          "description": "Quần short chạy bộ nam màu đen, nhẹ và linh hoạt. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "WOVEN_POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "XXL",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-039",
+      "group": "unaccented",
+      "split": "held_out",
+      "question": "cho toi xem quan short chay bo nam swift black",
+      "filters": {},
+      "semantic_relevance": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "eligible_relevance": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "evidence": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": {
+          "name": "Quần short chạy bộ nam Swift Black",
+          "description": "Quần short chạy bộ nam màu đen, nhẹ và linh hoạt. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "WOVEN_POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "XXL",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-042",
+      "group": "unaccented",
+      "split": "held_out",
+      "question": "cho toi xem giay chay bo uni pure step",
+      "filters": {},
+      "semantic_relevance": {
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "eligible_relevance": {
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "evidence": {
+        "90df2223-3c14-49cf-822f-207603429950": {
+          "name": "Giày chạy bộ Uni Pure Step",
+          "description": "Giày chạy bộ unisex màu trắng, đế ổn định và êm. ",
+          "attributes": {
+            "fit": "STABLE",
+            "material": "KNIT_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "43",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "39",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "42",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "44",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "40",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "41",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "38",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-045",
+      "group": "typo",
+      "split": "held_out",
+      "question": "áo chay bô Aero Navy",
+      "filters": {},
+      "semantic_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "eligible_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "M",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending",
+      "uncertainty": "Typo intent is proposed, must be confirmed by an independent reviewer"
+    },
+    {
+      "id": "p6-048",
+      "group": "typo",
+      "split": "held_out",
+      "question": "Áo giử nhiệt Uni Core",
+      "filters": {},
+      "semantic_relevance": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": 2
+      },
+      "eligible_relevance": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": 2
+      },
+      "evidence": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": {
+          "name": "Áo giữ nhiệt bóng đá Uni Core",
+          "description": "Áo giữ nhiệt bóng đá unisex màu đen, thiết kế dài tay. ",
+          "attributes": {
+            "fit": "SLIM",
+            "material": "THERMAL_POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "S",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending",
+      "uncertainty": "Typo intent is proposed, must be confirmed by an independent reviewer"
+    },
+    {
+      "id": "p6-051",
+      "group": "natural",
+      "split": "held_out",
+      "question": "Áo giữ ấm khi đá bóng",
+      "filters": {},
+      "semantic_relevance": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": 2
+      },
+      "eligible_relevance": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": 2
+      },
+      "evidence": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": {
+          "name": "Áo giữ nhiệt bóng đá Uni Core",
+          "description": "Áo giữ nhiệt bóng đá unisex màu đen, thiết kế dài tay. ",
+          "attributes": {
+            "fit": "SLIM",
+            "material": "THERMAL_POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "S",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-054",
+      "group": "natural",
+      "split": "held_out",
+      "question": "Áo tank nhẹ thoáng khí",
+      "filters": {},
+      "semantic_relevance": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": 2
+      },
+      "eligible_relevance": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": 2
+      },
+      "evidence": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": {
+          "name": "Áo tank chạy bộ nữ Coral Flow",
+          "description": "Áo tank chạy bộ nữ màu coral, nhẹ và thoáng khí. ",
+          "attributes": {
+            "fit": "SLIM",
+            "material": "POLYESTER_ELASTANE"
+          },
+          "variant_facts": [
+            {
+              "size": "S",
+              "color": "Hồng",
+              "price": 389000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Hồng",
+              "price": 389000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Hồng",
+              "price": 389000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Hồng",
+              "price": 389000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Hồng",
+              "price": 389000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-057",
+      "group": "constraints",
+      "split": "held_out",
+      "question": "Quần Swift Black size L dưới 400k",
+      "filters": {
+        "size": "L",
+        "maxPrice": 400000
+      },
+      "semantic_relevance": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "eligible_relevance": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "evidence": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": {
+          "name": "Quần short chạy bộ nam Swift Black",
+          "description": "Quần short chạy bộ nam màu đen, nhẹ và linh hoạt. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "WOVEN_POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "XXL",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-060",
+      "group": "constraints",
+      "split": "held_out",
+      "question": "Giày Cobalt Ride size 42 từ 1tr đến 1tr5",
+      "filters": {
+        "size": "42",
+        "minPrice": 1000000,
+        "maxPrice": 1500000
+      },
+      "semantic_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "eligible_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "evidence": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. ",
+          "attributes": {
+            "fit": "NEUTRAL",
+            "material": "ENGINEERED_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "40",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "43",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "42",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "41",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "44",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "45",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-063",
+      "group": "constraints",
+      "split": "held_out",
+      "question": "Giày Pure Step size 41 dưới 2tr",
+      "filters": {
+        "size": "41",
+        "maxPrice": 2000000
+      },
+      "semantic_relevance": {
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "eligible_relevance": {
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "evidence": {
+        "90df2223-3c14-49cf-822f-207603429950": {
+          "name": "Giày chạy bộ Uni Pure Step",
+          "description": "Giày chạy bộ unisex màu trắng, đế ổn định và êm. ",
+          "attributes": {
+            "fit": "STABLE",
+            "material": "KNIT_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "43",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "39",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "42",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "44",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "40",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "41",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "38",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-066",
+      "group": "constraints",
+      "split": "held_out",
+      "question": "Giày Uni Red Court size 42 màu đỏ",
+      "filters": {
+        "size": "42",
+        "color": "Đỏ"
+      },
+      "semantic_relevance": {
+        "6fcb00e0-cee9-410f-9c3d-9094769ce3bc": 2
+      },
+      "eligible_relevance": {
+        "6fcb00e0-cee9-410f-9c3d-9094769ce3bc": 2
+      },
+      "evidence": {
+        "6fcb00e0-cee9-410f-9c3d-9094769ce3bc": {
+          "name": "Giày futsal Uni Red Court",
+          "description": "Giày futsal unisex màu đỏ với đế cao su bám sân. ",
+          "attributes": {
+            "fit": "INDOOR",
+            "material": "SYNTHETIC_UPPER"
+          },
+          "variant_facts": [
+            {
+              "size": "43",
+              "color": "Đỏ",
+              "price": 1099000.0,
+              "available": true
+            },
+            {
+              "size": "44",
+              "color": "Đỏ",
+              "price": 1099000.0,
+              "available": true
+            },
+            {
+              "size": "42",
+              "color": "Đỏ",
+              "price": 1099000.0,
+              "available": true
+            },
+            {
+              "size": "39",
+              "color": "Đỏ",
+              "price": 1099000.0,
+              "available": true
+            },
+            {
+              "size": "40",
+              "color": "Đỏ",
+              "price": 1099000.0,
+              "available": true
+            },
+            {
+              "size": "38",
+              "color": "Đỏ",
+              "price": 1099000.0,
+              "available": true
+            },
+            {
+              "size": "41",
+              "color": "Đỏ",
+              "price": 1099000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-069",
+      "group": "recommendation",
+      "split": "held_out",
+      "question": "Gợi ý áo chạy bộ thoáng khí",
+      "filters": {},
+      "semantic_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2,
+        "a1192013-eeb9-4302-80d2-28f5f609857d": 2
+      },
+      "eligible_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2,
+        "a1192013-eeb9-4302-80d2-28f5f609857d": 2
+      },
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "M",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            }
+          ]
+        },
+        "a1192013-eeb9-4302-80d2-28f5f609857d": {
+          "name": "Áo tank chạy bộ nữ Coral Flow",
+          "description": "Áo tank chạy bộ nữ màu coral, nhẹ và thoáng khí. ",
+          "attributes": {
+            "fit": "SLIM",
+            "material": "POLYESTER_ELASTANE"
+          },
+          "variant_facts": [
+            {
+              "size": "S",
+              "color": "Hồng",
+              "price": 389000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Hồng",
+              "price": 389000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Hồng",
+              "price": 389000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Hồng",
+              "price": 389000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Hồng",
+              "price": 389000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending",
+      "uncertainty": "Suitability must be limited to the quoted facts, not performance guarantees"
+    },
+    {
+      "id": "p6-072",
+      "group": "recommendation",
+      "split": "held_out",
+      "question": "Gợi ý áo bóng đá giữ ấm",
+      "filters": {},
+      "semantic_relevance": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": 2
+      },
+      "eligible_relevance": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": 2
+      },
+      "evidence": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": {
+          "name": "Áo giữ nhiệt bóng đá Uni Core",
+          "description": "Áo giữ nhiệt bóng đá unisex màu đen, thiết kế dài tay. ",
+          "attributes": {
+            "fit": "SLIM",
+            "material": "THERMAL_POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "S",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending",
+      "uncertainty": "Suitability must be limited to the quoted facts, not performance guarantees"
+    },
+    {
+      "id": "p6-075",
+      "group": "recommendation",
+      "split": "held_out",
+      "question": "Gợi ý giày chạy bộ êm",
+      "filters": {},
+      "semantic_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2,
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "eligible_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2,
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "evidence": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. ",
+          "attributes": {
+            "fit": "NEUTRAL",
+            "material": "ENGINEERED_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "40",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "43",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "42",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "41",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "44",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "45",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            }
+          ]
+        },
+        "90df2223-3c14-49cf-822f-207603429950": {
+          "name": "Giày chạy bộ Uni Pure Step",
+          "description": "Giày chạy bộ unisex màu trắng, đế ổn định và êm. ",
+          "attributes": {
+            "fit": "STABLE",
+            "material": "KNIT_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "43",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "39",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "42",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "44",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "40",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "41",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "38",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending",
+      "uncertainty": "Suitability must be limited to the quoted facts, not performance guarantees"
+    },
+    {
+      "id": "p6-078",
+      "group": "negation",
+      "split": "held_out",
+      "question": "Áo dài tay không phải áo tank",
+      "filters": {},
+      "semantic_relevance": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": 2,
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": 2
+      },
+      "eligible_relevance": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": 2,
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": 2
+      },
+      "evidence": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": {
+          "name": "Áo chạy bộ dài tay Uni Cloud",
+          "description": "Áo chạy bộ dài tay unisex màu trắng, phù hợp thời tiết mát. ",
+          "attributes": {
+            "fit": "REGULAR",
+            "material": "POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "XL",
+              "color": "Trắng",
+              "price": 499000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Trắng",
+              "price": 499000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Trắng",
+              "price": 499000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Trắng",
+              "price": 499000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Trắng",
+              "price": 499000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Trắng",
+              "price": 499000.0,
+              "available": true
+            }
+          ]
+        },
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": {
+          "name": "Áo giữ nhiệt bóng đá Uni Core",
+          "description": "Áo giữ nhiệt bóng đá unisex màu đen, thiết kế dài tay. ",
+          "attributes": {
+            "fit": "SLIM",
+            "material": "THERMAL_POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "S",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-081",
+      "group": "negation",
+      "split": "held_out",
+      "question": "Áo Aero Navy không cotton",
+      "filters": {},
+      "semantic_relevance": {},
+      "eligible_relevance": {},
+      "evidence": {},
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-084",
+      "group": "comparison",
+      "split": "held_out",
+      "question": "So sánh Pure Step với Cobalt Ride",
+      "filters": {},
+      "semantic_relevance": {
+        "90df2223-3c14-49cf-822f-207603429950": 2,
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "eligible_relevance": {
+        "90df2223-3c14-49cf-822f-207603429950": 2,
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "evidence": {
+        "90df2223-3c14-49cf-822f-207603429950": {
+          "name": "Giày chạy bộ Uni Pure Step",
+          "description": "Giày chạy bộ unisex màu trắng, đế ổn định và êm. ",
+          "attributes": {
+            "fit": "STABLE",
+            "material": "KNIT_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "43",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "39",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "42",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "44",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "40",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "41",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            },
+            {
+              "size": "38",
+              "color": "Trắng",
+              "price": 1499000.0,
+              "available": true
+            }
+          ]
+        },
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. ",
+          "attributes": {
+            "fit": "NEUTRAL",
+            "material": "ENGINEERED_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "40",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "43",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "42",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "41",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "44",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "45",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending",
+      "expected_outcome": "complete"
+    },
+    {
+      "id": "p6-087",
+      "group": "comparison",
+      "split": "held_out",
+      "question": "So sánh Uni Core với Violet Air",
+      "filters": {},
+      "semantic_relevance": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": 2,
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": 2
+      },
+      "eligible_relevance": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": 2,
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": 2
+      },
+      "evidence": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": {
+          "name": "Áo giữ nhiệt bóng đá Uni Core",
+          "description": "Áo giữ nhiệt bóng đá unisex màu đen, thiết kế dài tay. ",
+          "attributes": {
+            "fit": "SLIM",
+            "material": "THERMAL_POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "S",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Đen",
+              "price": 579000.0,
+              "available": true
+            }
+          ]
+        },
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": {
+          "name": "Áo khoác chạy bộ nữ Violet Air",
+          "description": "Áo khoác chạy bộ nữ màu tím, nhẹ và cản gió. ",
+          "attributes": {
+            "fit": "SLIM",
+            "material": "LIGHTWEIGHT_SHELL"
+          },
+          "variant_facts": [
+            {
+              "size": "XL",
+              "color": "Tím",
+              "price": 749000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Tím",
+              "price": 749000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Tím",
+              "price": 749000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Tím",
+              "price": 749000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Tím",
+              "price": 749000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending",
+      "expected_outcome": "complete"
+    },
+    {
+      "id": "p6-090",
+      "group": "comparison",
+      "split": "held_out",
+      "question": "So sánh hai mẫu này",
+      "filters": {},
+      "semantic_relevance": {},
+      "eligible_relevance": {},
+      "evidence": {},
+      "review_status": "developer_proposed_independent_human_review_pending",
+      "expected_outcome": "clarify"
+    },
+    {
+      "id": "p6-093",
+      "group": "multi_turn",
+      "split": "held_out",
+      "question": "Mẫu vừa xem còn size 42 không?",
+      "filters": {
+        "size": "42"
+      },
+      "semantic_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "eligible_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "evidence": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. ",
+          "attributes": {
+            "fit": "NEUTRAL",
+            "material": "ENGINEERED_MESH"
+          },
+          "variant_facts": [
+            {
+              "size": "40",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "43",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "42",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "41",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "44",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            },
+            {
+              "size": "45",
+              "color": "Xanh dương",
+              "price": 1399000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending",
+      "turns": [
+        "Tìm Giày chạy bộ nam Cobalt Ride",
+        "Mẫu vừa xem còn size 42 không?"
+      ]
+    },
+    {
+      "id": "p6-096",
+      "group": "multi_turn",
+      "split": "held_out",
+      "question": "Mẫu vừa xem còn size M không?",
+      "filters": {
+        "size": "M"
+      },
+      "semantic_relevance": {
+        "192ae5aa-1f59-49ed-a7c4-eecf49c51443": 2
+      },
+      "eligible_relevance": {
+        "192ae5aa-1f59-49ed-a7c4-eecf49c51443": 2
+      },
+      "evidence": {
+        "192ae5aa-1f59-49ed-a7c4-eecf49c51443": {
+          "name": "Quần legging chạy bộ nữ Navy Flex",
+          "description": "Quần legging chạy bộ nữ màu navy, cạp cao và co giãn. ",
+          "attributes": {
+            "fit": "COMPRESSION",
+            "material": "POLYESTER_ELASTANE"
+          },
+          "variant_facts": [
+            {
+              "size": "S",
+              "color": "Xanh navy",
+              "price": 529000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Xanh navy",
+              "price": 529000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Xanh navy",
+              "price": 529000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Xanh navy",
+              "price": 529000.0,
+              "available": true
+            },
+            {
+              "size": "XS",
+              "color": "Xanh navy",
+              "price": 529000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending",
+      "turns": [
+        "Tìm Quần legging chạy bộ nữ Navy Flex",
+        "Mẫu vừa xem còn size M không?"
+      ]
+    },
+    {
+      "id": "p6-099",
+      "group": "no_result",
+      "split": "held_out",
+      "question": "Áo Aero Navy cotton",
+      "filters": {
+        "material": "COTTON"
+      },
+      "semantic_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "eligible_relevance": {},
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "M",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "XXL",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Xanh navy",
+              "price": 429000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-102",
+      "group": "no_result",
+      "split": "held_out",
+      "question": "Vợt Wilson ZX999",
+      "filters": {},
+      "semantic_relevance": {},
+      "eligible_relevance": {},
+      "evidence": {},
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-105",
+      "group": "no_result",
+      "split": "held_out",
+      "question": "Quần Swift Black size 99",
+      "filters": {
+        "size": "99"
+      },
+      "semantic_relevance": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "eligible_relevance": {},
+      "evidence": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": {
+          "name": "Quần short chạy bộ nam Swift Black",
+          "description": "Quần short chạy bộ nam màu đen, nhẹ và linh hoạt. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "WOVEN_POLYESTER"
+          },
+          "variant_facts": [
+            {
+              "size": "XXL",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "S",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "L",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "M",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            },
+            {
+              "size": "XL",
+              "color": "Đen",
+              "price": 359000.0,
+              "available": true
+            }
+          ]
+        }
+      },
+      "review_status": "developer_proposed_independent_human_review_pending"
+    },
+    {
+      "id": "p6-108",
+      "group": "direct",
+      "split": "held_out",
+      "question": "Chào shop",
+      "filters": {},
+      "semantic_relevance": {},
+      "eligible_relevance": {},
+      "evidence": {},
+      "review_status": "developer_proposed_independent_human_review_pending",
+      "expected_outcome": "direct"
+    }
+  ]
+}

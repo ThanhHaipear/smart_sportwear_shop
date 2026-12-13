@@ -35,7 +35,7 @@ def test_product_search_uses_ambiguous_rewrite_before_original(monkeypatch):
     async def fake_rewrite(query: str) -> str:
         return "áo khoác giữ ấm"
 
-    async def fake_pipeline(query: str, limit: int, parsed=None) -> ProductSearchResult:
+    async def fake_pipeline(query: str, limit: int, parsed=None, session_id=None) -> ProductSearchResult:
         calls.append(query)
         total = 1 if query == "áo khoác giữ ấm" else 0
         return ProductSearchResult(items=[], total=total, appliedFilters=AppliedFilters())
@@ -58,7 +58,7 @@ def test_ambiguous_rewrite_with_no_match_does_not_retry_broad_original(monkeypat
     async def fake_rewrite(_query: str) -> str:
         return "áo khoác giữ ấm"
 
-    async def fake_pipeline(query: str, limit: int, parsed=None) -> ProductSearchResult:
+    async def fake_pipeline(query: str, limit: int, parsed=None, session_id=None) -> ProductSearchResult:
         calls.append(query)
         return ProductSearchResult(items=[], total=0, appliedFilters=AppliedFilters())
 

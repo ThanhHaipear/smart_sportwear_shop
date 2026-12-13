@@ -35,6 +35,8 @@
     "test:unit": "node --test \"tests/unit/*.test.mjs\"",
     "smoke:visual-search": "node scripts/smoke-visual-search.mjs",
     "qa:visual-search": "node scripts/qa-visual-search.mjs",
+    "qa:chat-stream": "node scripts/qa-chat-stream.mjs",
+    "qa:chat-widget": "node scripts/qa-chat-widget.mjs",
     "check": "npm run lint && npm run typecheck && npm run build"
   },
   "dependencies": {

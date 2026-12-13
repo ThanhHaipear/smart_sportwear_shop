@@ -23,6 +23,12 @@ class ParsedQuery:
     price_min: float | None = None
     price_max: float | None = None
     feature_hints: list[str] = field(default_factory=list)
+    material: str | None = None
+    fit: str | None = None
+    required_features: list[str] = field(default_factory=list)
+    excluded_colors: list[str] = field(default_factory=list)
+    excluded_brands: list[str] = field(default_factory=list)
+    unsupported_constraints: list[str] = field(default_factory=list)
 
 
 GENDERS = ((("unisex", "cho ca hai"), "UNISEX"), (("nu", "women", "womens", "female"), "WOMEN"), (("nam", "men", "mens", "male"), "MEN"))
@@ -52,7 +58,7 @@ SURFACES = (
     (("futsal", "san trong nha", "ic"), "IC"),
 )
 COLORS = (
-    (("xanh duong", "xanh bien", "blue", "navy"), "BLUE"),
+    (("xanh duong", "xanh bien", "xanh navy", "blue", "navy"), "BLUE"),
     (("xanh la", "green"), "GREEN"),
     (("den", "black"), "BLACK"),
     (("trang", "white"), "WHITE"),
@@ -62,7 +68,7 @@ COLORS = (
     (("xam", "gray", "grey"), "GRAY"),
     (("nau", "brown"), "BROWN"),
     (("cam", "orange"), "ORANGE"),
-    (("tim", "purple", "violet"), "PURPLE"),
+    (("mau tim", "purple", "violet"), "PURPLE"),
     (("beige", "mau be"), "BEIGE"),
 )
 FEATURES = (
@@ -74,7 +80,10 @@ FEATURES = (
     (("tien dao",), "tiền đạo"),
 )
 
+DEFAULT_BRANDS = ["Under Armour", "New Balance", "Nike", "Adidas", "Puma", "Mizuno", "Joma", "Hummel", "Reebok", "Asics", "Decathlon"]
+
 SIZE_RE = re.compile(r"\b(?:size|co)\s*[:\-]?\s*(?P<size>xxl|xl|xs|s|m|l|\d+(?:\.\d)?)\b", re.I)
+SIZE_CHANGE_RE = re.compile(r"\b(?:doi sang|chuyen sang)\s+(?P<size>xxl|xl|xs|s|m|l)\b", re.I)
 SKU_SIZE_RE = re.compile(
     r"(?:(?:-|_)EU(?P<eu>\d{2}(?:\.\d)?)|(?:-|_)(?P<alpha>XXL|XL|XS|S|M|L)(?:-|_|$))",
     re.I,
@@ -125,7 +134,25 @@ def _money(value: str, borrowed_unit: str | None = None) -> float:
     return amount
 
 
-def parse_query(
+def _without_terms(query: str, terms: list[str]) -> str:
+    """Remove parsed facets while preserving Vietnamese spelling for keyword search."""
+    folded, positions = [], []
+    for index, char in enumerate(query):
+        fragment = " " if char.isspace() else normalize_text(char)
+        for letter in fragment:
+            if letter == " " and folded and folded[-1] == " ":
+                continue
+            folded.append(letter)
+            positions.append(index)
+    text = "".join(folded)
+    removed = set()
+    for term in terms:
+        for match in re.finditer(rf"(?<!\w){re.escape(term)}(?!\w)", text):
+            removed.update(range(positions[match.start()], positions[match.end() - 1] + 1))
+    return " ".join("".join(" " if index in removed else char for index, char in enumerate(query)).split()) or query
+
+
+def _parse_query_uncached(
     query: str,
     *,
     brands: list[str] | None = None,
@@ -141,11 +168,14 @@ def parse_query(
     gender, gender_term = _first(match_text, GENDERS)
     surface, surface_term = _first(match_text, SURFACES)
     color_family, color_term = _first(match_text, COLORS)
+    if re.search(r"(?<!\w)tím(?!\w)", normalized):
+        color_family, color_term = "PURPLE", None
     if re.search(r"(?<!\w)đỏ(?!\w)", normalized):
         color_family, color_term = "RED", None
     feature_hints = [value for aliases, value in FEATURES if any(alias in match_text for alias in aliases)]
 
-    brand = next((value for value in brands or [] if normalize_text(value) in match_text), None)
+    brand = next((value for value in (DEFAULT_BRANDS if brands is None else brands)
+                  if re.search(rf"(?<!\w){re.escape(normalize_text(value))}(?!\w)", match_text)), None)
     category = next(
         (
             value for value in sorted(categories or [], key=len, reverse=True)
@@ -153,7 +183,7 @@ def parse_query(
         ),
         None,
     )
-    size_match = SIZE_RE.search(match_text)
+    size_match = SIZE_RE.search(match_text) or SIZE_CHANGE_RE.search(match_text)
     size = size_match.group("size").upper() if size_match else None
     if size is None and ("-" in query or "_" in query):
         sku_size_match = SKU_SIZE_RE.search(query)
@@ -181,6 +211,8 @@ def parse_query(
     removable = consumed + [
         term for term in (gender_term, surface_term, color_term, size_match.group(0) if size_match else None) if term
     ]
+    if color_term:
+        removable.append("mau " + color_term)
     for term in removable:
         semantic = re.sub(rf"(?<!\w){re.escape(term)}(?!\w)", " ", semantic)
     semantic = " ".join(semantic.split()) or normalized
@@ -189,7 +221,7 @@ def parse_query(
         raw=query,
         normalized=normalized,
         keyword=semantic,
-        semantic_text=semantic,
+        semantic_text=_without_terms(query, removable),
         product_type=product_type,
         sport_type_hint=sport,
         gender=gender,
@@ -212,4 +244,22 @@ def parse_query(
     for source, target in field_map.items():
         if overrides.get(source) is not None:
             result = replace(result, **{target: overrides[source]})
+    from app.config.settings import settings
+    if settings.RETRIEVAL_INTELLIGENCE_ENABLED:
+        from app.retrieval.product.understanding import enhance
+        result = enhance(result, overrides)
+    return result
+
+
+def parse_query(query: str, *, brands=None, categories=None, explicit_filters=None) -> ParsedQuery:
+    import copy,json
+    from app.retrieval.product.request_context import current
+    from app.observability.retrieval_metrics import stage
+    ctx=current.get()
+    from app.config.settings import settings
+    key=json.dumps([query,brands,categories,explicit_filters,settings.RETRIEVAL_INTELLIGENCE_ENABLED],sort_keys=True,ensure_ascii=False,default=str)
+    if ctx is not None and key in ctx.queries:return copy.deepcopy(ctx.queries[key])
+    with stage('parsing'):
+        result=_parse_query_uncached(query,brands=brands,categories=categories,explicit_filters=explicit_filters)
+    if ctx is not None and len(ctx.queries)<32:ctx.queries[key]=copy.deepcopy(result)
     return result

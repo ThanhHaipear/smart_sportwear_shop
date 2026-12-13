@@ -93,7 +93,7 @@ async def rewrite(query: str) -> str:
 
     try:
         response = await llm_client.chat_complete(
-            [{"role": "user", "content": prompt}], temperature=0, max_tokens=80
+            [{"role": "user", "content": prompt}], temperature=0, max_tokens=80, operation="rewrite"
         )
         rewritten = (response or "").strip().strip('"')
         if not rewritten:
@@ -130,6 +130,7 @@ async def rewrite_ambiguous_need(query: str) -> str:
             [{"role": "user", "content": _AMBIGUOUS_NEED_PROMPT.format(catalog=catalog, query=query)}],
             temperature=0,
             max_tokens=60,
+            operation="rewrite",
         )
         rewritten = " ".join((response or "").strip().strip('"').split())
         if not rewritten or len(rewritten) > 180:

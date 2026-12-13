@@ -49,4 +49,8 @@ async def metrics() -> Response:
         lines.append(
             f'chatbot_http_request_duration_seconds_total{{method="{method}",path="{path}"}} {value:.6f}'
         )
+    from app.observability.llm_metrics import prometheus_lines
+    lines.extend(prometheus_lines())
+    from app.observability.retrieval_metrics import prometheus_lines as retrieval_lines
+    lines.extend(retrieval_lines(settings.RETRIEVAL_INTELLIGENCE_ENABLED))
     return Response("\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")

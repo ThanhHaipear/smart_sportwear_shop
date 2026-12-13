@@ -2,6 +2,7 @@ import asyncio
 
 from app.config import get_settings
 from app.messaging.consumer import CatalogConsumer
+from app.persistence.pool import close_pools
 from app.providers.factory import build_provider, close_provider_clients
 
 
@@ -18,6 +19,7 @@ async def main() -> None:
     finally:
         await consumer.close()
         await close_provider_clients()
+        await close_pools()
 
 
 if __name__ == "__main__":

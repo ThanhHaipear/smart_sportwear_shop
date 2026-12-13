@@ -53,6 +53,15 @@ public class CatalogApi {
         return repository.findIndexDocument(id).orElseThrow(() -> new NotFoundException("Product not found"));
     }
 
+    public record BatchIndexRequest(@jakarta.validation.constraints.NotEmpty
+            @jakarta.validation.constraints.Size(max=20)
+            java.util.List<@jakarta.validation.constraints.NotNull UUID> productIds) {}
+
+    @PostMapping("/products/index-documents")
+    public java.util.List<Map<String,Object>> indexDocuments(@Valid @RequestBody BatchIndexRequest request){
+        return repository.findIndexDocuments(request.productIds());
+    }
+
     @PostMapping("/inventory/reservations")
     @ResponseStatus(HttpStatus.CREATED)
     public ReservationResponse reserve(@Valid @RequestBody ReservationRequest request) {

@@ -13,7 +13,7 @@ _ORDINAL_MAP: list[tuple[str, int]] = [
 
 _THIS_REFS = frozenset({
     "mẫu này", "cái này", "sản phẩm này",
-    "mẫu đó", "cái đó", "giày đó", "áo đó", "quần đó",
+    "mẫu đó", "cái đó", "giày đó", "áo đó", "quần đó", "áo này", "giày này", "quần này",
 })
 
 _SIZE_RE = re.compile(r"\bsize\s+([smlxXSML]{1,3}|\d{2,3})\b", re.IGNORECASE)
@@ -33,7 +33,7 @@ def resolve_product_reference(message: str, ctx: dict) -> str | None:
 
     Priority:
     1. Explicit ordinal ("mẫu thứ 2") → last_product_ids[1]
-    2. Proximal reference ("mẫu này") → selected_product_id or last_product_ids[0]
+    2. Proximal reference ("mẫu này") → selected_product_id or the sole last product
     3. Name substring match in last_products_summary
     4. None when context is ambiguous
 
@@ -41,8 +41,23 @@ def resolve_product_reference(message: str, ctx: dict) -> str | None:
     """
     lower = message.lower()
     last_ids: list[str] = ctx.get("last_product_ids") or []
-    summary: list[dict] = ctx.get("last_products_summary") or []
+    summary: list[dict] = list(ctx.get("last_products_summary") or [])
     selected = ctx.get("selected_product_id")
+    if selected and ctx.get('selected_product_name') and selected not in {item.get('id') for item in summary}:
+        summary.append({'id':selected,'name':ctx['selected_product_name']})
+
+    # An explicit unique model name wins over an incidental proximal phrase.
+    from app.retrieval.product.parser.query_parser import normalize_text
+    generic=set('ao quan giay chay bo nam nu the thao dai tay unisex tap gio giu nhiet bong da futsal tank khoac'.split())
+    named=[]
+    for item in summary:
+        full=normalize_text(item.get('name') or '')
+        identity=' '.join(w for w in full.split() if w not in generic)
+        if len(full)>=4 and re.search(r'(?<!\w)'+re.escape(full)+r'(?!\w)',normalize_text(message)) or (
+            len(identity.split())>=2 and re.search(r'(?<!\w)'+re.escape(identity)+r'(?!\w)',normalize_text(message))):
+            named.append(item.get('id'))
+    if len(set(named))==1:return named[0]
+    if len(set(named))>1:return None
 
     # 1. Ordinal reference (longest match wins — list is ordered longest-first per group)
     for phrase, idx in _ORDINAL_MAP:
@@ -54,7 +69,8 @@ def resolve_product_reference(message: str, ctx: dict) -> str | None:
     # 2. Proximal reference
     for ref in _THIS_REFS:
         if ref in lower:
-            return selected or (last_ids[0] if last_ids else None)
+            # A list is not a selection. Do not silently choose its first item.
+            return selected or (last_ids[0] if len(last_ids) == 1 else None)
 
     # 3. Name match (require at least 4 chars to avoid single-word false positives)
     for item in summary:
@@ -72,14 +88,18 @@ def parse_variant_hints(message: str) -> dict[str, str]:
     """
     hints: dict[str, str] = {}
 
-    m = _SIZE_RE.search(message)
-    if m:
-        hints["size"] = m.group(1).upper()
+    from app.retrieval.product.parser.query_parser import parse_query
+    parsed = parse_query(message)
+    if parsed.size:
+        hints["size"] = parsed.size
 
     lower = message.lower()
     for color_key, color_val in _COLOR_MAP:
-        if color_key in lower:
+        if re.search(rf"(?<!\w){re.escape(color_key)}(?!\w)", lower):
             hints["color"] = color_val
             break
+
+    if not hints.get("color") and parsed.color_family:
+        hints["color"] = parsed.color_family
 
     return hints

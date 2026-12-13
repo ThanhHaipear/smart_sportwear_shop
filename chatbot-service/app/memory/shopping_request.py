@@ -1,0 +1,49 @@
+"""Keep a bounded shopping request across filter-only follow-ups, including outages."""
+from dataclasses import asdict,fields,replace
+import re
+from app.retrieval.product.parser.query_parser import ParsedQuery,parse_query,normalize_text
+
+def refinement(message,ctx):
+    previous=(ctx or {}).get('shopping_request') or {}
+    if not previous.get('parsed'):return False
+    p=parse_query(message);text=normalize_text(message)
+    if ctx.get('last_intent')=='SHOPPING_CLARIFY' and re.fullmatch(r'(?:ao|quan|giay)(?: (?:nhe|a|nha))?[.!?]*',text):return True
+    if len(message)>180 or p.product_type or p.brand or p.sport_type_hint:return False
+    if re.search(r'\b(?:don hang|gio|doi tra|doi size|cao|nang|vua|so sanh|mau dau|mau nay|mau do|cai dau)\b',text):return False
+    if not (p.size or p.color_family or p.price_min is not None or p.price_max is not None or p.excluded_colors or p.excluded_brands):return False
+    explicit=bool(re.match(r'^(?:uu tien|chi|loc|bo|loai|doi sang|chuyen sang|them dieu kien)\b',text))
+    # With an existing category request, "similar but white" refines that
+    # request rather than treating conversational words as a product name.
+    explicit |= bool(previous['parsed'].get('product_type') and p.color_family and
+                     re.search(r'\b(?:mau nao tuong tu|tuong tu nhung)\b',text))
+    return explicit or (not ctx.get('selected_product_id') and bool(re.match(r'^(?:mau|size|co|gia|duoi|tren|khong qua|toi da|ngan sach)\b',text)))
+
+def merged_query(message,ctx):
+    new=parse_query(message)
+    if not refinement(message,ctx):return new
+    data=ctx['shopping_request']['parsed'];names={f.name for f in fields(ParsedQuery)}
+    old=ParsedQuery(**{k:v for k,v in data.items() if k in names})
+    changes={k:getattr(new,k) for k in names-{'raw','normalized','keyword','semantic_text'}
+             if getattr(new,k) is not None and not isinstance(getattr(new,k),list)}
+    for key in ('excluded_colors','excluded_brands','required_features','feature_hints','unsupported_constraints'):
+        changes[key]=list(dict.fromkeys([*getattr(old,key),*getattr(new,key)]))
+    if new.color_family:
+        changes['excluded_colors']=[v for v in changes['excluded_colors'] if v!=new.color_family]
+    elif old.color_family in new.excluded_colors:changes.update(color=None,color_family=None)
+    changes.update(raw=(old.raw+'; '+message)[-4000:],normalized=normalize_text(old.raw+'; '+message)[-4000:])
+    if ctx.get('last_intent')=='SHOPPING_CLARIFY':
+        changes.update(keyword=new.keyword,semantic_text=new.semantic_text)
+    return replace(old,**changes)
+
+def snapshot(state):
+    data=state.get('parsed_query') or {}
+    if not data:return None
+    # Parsed user constraints only; no tool records, tokens or product facts.
+    names={f.name for f in fields(ParsedQuery)}
+    saved={k:v for k,v in data.items() if k in names}
+    saved.setdefault('raw',state.get('message') or '')
+    saved.setdefault('normalized',normalize_text(saved['raw']))
+    saved.setdefault('keyword',saved['raw'])
+    return {'parsed':saved,
+            'query':str(data.get('keyword') or state.get('message') or '')[:300],
+            'unavailable':bool(state.get('errors') or (state.get('tool_result') or {}).get('error'))}

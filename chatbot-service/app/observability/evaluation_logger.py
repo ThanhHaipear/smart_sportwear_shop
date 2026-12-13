@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from app.observability.trace_logger import get_logger
+from app.observability.trace_logger import get_logger,session_reference
 
 logger = get_logger("chatbot.evaluation")
 
@@ -29,9 +29,9 @@ def log_turn(
     try:
         record = {
             "ts": datetime.now(timezone.utc).isoformat(),
-            "session_id": session_id,
-            "user_id": user_id,
-            "query": query,
+            "session_ref": session_reference(session_id),
+            "authenticated": user_id is not None,
+            "query_len": len(query),
             "intent": intent,
             "tool": tool,
             "latency_ms": round(latency_ms, 1),

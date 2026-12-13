@@ -145,3 +145,8 @@ def search(query: str, limit: int = 3) -> list[KnowledgeChunk]:
 def chunk_count() -> int:
     _ensure_loaded()
     return len(_corpus)
+
+
+def get_section(source: str, section: str) -> KnowledgeChunk | None:
+    _ensure_loaded()
+    return next((chunk for chunk in _corpus if chunk.source == source and chunk.section == section), None)

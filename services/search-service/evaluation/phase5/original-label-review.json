@@ -1,0 +1,567 @@
+{
+  "reviewed_original_cases": 32,
+  "product_count": 36,
+  "original_labels_overwritten": false,
+  "new_dataset": "dataset.json",
+  "independent_gold": false,
+  "reviews": [
+    {
+      "id": "argentina",
+      "question": "Tìm áo Argentina",
+      "referenced_products_exist": true,
+      "evidence": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": {
+          "name": "Argentina 2026 Home Jersey",
+          "description": "Argentina 2026 Home Jersey, brand product code JM8396. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship.",
+          "attributes": {}
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "france",
+      "question": "France 2026 Stadium Home Jersey",
+      "referenced_products_exist": true,
+      "evidence": {
+        "773289df-121a-4124-beba-bee575eb3b24": {
+          "name": "France 2026 Stadium Home Jersey",
+          "description": "France 2026 Stadium Home Jersey, brand product code IB5300-480. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship.",
+          "attributes": {}
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "cobalt",
+      "question": "Giày Cobalt Ride",
+      "referenced_products_exist": true,
+      "evidence": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. ",
+          "attributes": {
+            "fit": "NEUTRAL",
+            "material": "ENGINEERED_MESH"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "bottle",
+      "question": "Bình nước Black Flow 750ml",
+      "referenced_products_exist": true,
+      "evidence": {
+        "0f192014-452e-44d8-93bb-aacfa55399ab": {
+          "name": "Bình nước thể thao Black Flow 750ml",
+          "description": "Bình nước thể thao màu đen dung tích 750 ml, nắp bật. ",
+          "attributes": {
+            "fit": "ONE_SIZE",
+            "material": "BPA_FREE_PLASTIC"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "leggings",
+      "question": "Quần legging Navy Flex",
+      "referenced_products_exist": true,
+      "evidence": {
+        "192ae5aa-1f59-49ed-a7c4-eecf49c51443": {
+          "name": "Quần legging chạy bộ nữ Navy Flex",
+          "description": "Quần legging chạy bộ nữ màu navy, cạp cao và co giãn. ",
+          "attributes": {
+            "fit": "COMPRESSION",
+            "material": "POLYESTER_ELASTANE"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "shorts",
+      "question": "Quần short chạy bộ Swift Black",
+      "referenced_products_exist": true,
+      "evidence": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": {
+          "name": "Quần short chạy bộ nam Swift Black",
+          "description": "Quần short chạy bộ nam màu đen, nhẹ và linh hoạt. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "WOVEN_POLYESTER"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "sweat",
+      "question": "Áo thấm hút mồ hôi tốt",
+      "referenced_products_exist": true,
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "POLYESTER"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "wind",
+      "question": "Áo khoác nhẹ cản gió",
+      "referenced_products_exist": true,
+      "evidence": {
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": {
+          "name": "Áo khoác chạy bộ nữ Violet Air",
+          "description": "Áo khoác chạy bộ nữ màu tím, nhẹ và cản gió. ",
+          "attributes": {
+            "fit": "SLIM",
+            "material": "LIGHTWEIGHT_SHELL"
+          }
+        },
+        "a40c8829-74a7-4fbd-beab-63efcdf6efe1": {
+          "name": "Áo gió chạy bộ nam Orange Pace",
+          "description": "Áo gió chạy bộ nam màu cam, có lưng thông khí. ",
+          "attributes": {
+            "fit": "REGULAR",
+            "material": "WATER_RESISTANT_SHELL"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "cool",
+      "question": "Áo chạy bộ thời tiết mát",
+      "referenced_products_exist": true,
+      "evidence": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": {
+          "name": "Áo chạy bộ dài tay Uni Cloud",
+          "description": "Áo chạy bộ dài tay unisex màu trắng, phù hợp thời tiết mát. ",
+          "attributes": {
+            "fit": "REGULAR",
+            "material": "POLYESTER"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "hot",
+      "question": "Áo nam thoáng khí khi chạy trời nóng",
+      "referenced_products_exist": true,
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "POLYESTER"
+          }
+        }
+      },
+      "review_findings": [
+        "Breathability is documented; hot-weather benefit is an inference, not a verified temperature claim."
+      ],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "soft_shoes",
+      "question": "Giày chạy bộ đệm êm",
+      "referenced_products_exist": true,
+      "evidence": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. ",
+          "attributes": {
+            "fit": "NEUTRAL",
+            "material": "ENGINEERED_MESH"
+          }
+        },
+        "90df2223-3c14-49cf-822f-207603429950": {
+          "name": "Giày chạy bộ Uni Pure Step",
+          "description": "Giày chạy bộ unisex màu trắng, đế ổn định và êm. ",
+          "attributes": {
+            "fit": "STABLE",
+            "material": "KNIT_MESH"
+          }
+        },
+        "36f7387d-1f6e-42cb-b284-0dd6cf6d04b5": {
+          "name": "Giày chạy bộ nữ Coral Cloud",
+          "description": "Giày chạy bộ nữ màu coral với thân lưới nhẹ. ",
+          "attributes": {
+            "fit": "NEUTRAL",
+            "material": "ENGINEERED_MESH"
+          }
+        }
+      },
+      "review_findings": [
+        "Coral Cloud: remove cushioning judgment; only light mesh upper is documented."
+      ],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "turf",
+      "question": "Giày đá sân cỏ nhân tạo",
+      "referenced_products_exist": true,
+      "evidence": {
+        "aa1c42f1-880b-46c2-ae7c-e8b4fe7fa98c": {
+          "name": "Giày đá bóng nam Turf Shadow",
+          "description": "Giày đá bóng sân cỏ nhân tạo nam màu đen, đế đinh thấp. ",
+          "attributes": {
+            "fit": "TURF",
+            "material": "SYNTHETIC_UPPER"
+          }
+        },
+        "7d5358ac-bc24-4c8e-b3a0-52523f3d390a": {
+          "name": "Giày đá bóng nữ Turf Spark",
+          "description": "Giày đá bóng sân cỏ nhân tạo nữ màu vàng nổi bật. ",
+          "attributes": {
+            "fit": "TURF",
+            "material": "SYNTHETIC_UPPER"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "indoor",
+      "question": "Giày đá bóng trong nhà futsal",
+      "referenced_products_exist": true,
+      "evidence": {
+        "6fcb00e0-cee9-410f-9c3d-9094769ce3bc": {
+          "name": "Giày futsal Uni Red Court",
+          "description": "Giày futsal unisex màu đỏ với đế cao su bám sân. ",
+          "attributes": {
+            "fit": "INDOOR",
+            "material": "SYNTHETIC_UPPER"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "thermal",
+      "question": "Áo giữ ấm khi đá bóng",
+      "referenced_products_exist": true,
+      "evidence": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": {
+          "name": "Áo giữ nhiệt bóng đá Uni Core",
+          "description": "Áo giữ nhiệt bóng đá unisex màu đen, thiết kế dài tay. ",
+          "attributes": {
+            "fit": "SLIM",
+            "material": "THERMAL_POLYESTER"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "gym",
+      "question": "Có quần co giãn tập gym thoải mái không?",
+      "referenced_products_exist": true,
+      "evidence": {
+        "192ae5aa-1f59-49ed-a7c4-eecf49c51443": {
+          "name": "Quần legging chạy bộ nữ Navy Flex",
+          "description": "Quần legging chạy bộ nữ màu navy, cạp cao và co giãn. ",
+          "attributes": {
+            "fit": "COMPRESSION",
+            "material": "POLYESTER_ELASTANE"
+          }
+        },
+        "2da4e727-c52a-4adf-b3bf-0cdb9d42a6e4": {
+          "name": "Quần jogger thể thao Uni Motion",
+          "description": "Quần jogger thể thao unisex màu xám, phom thuôn gọn. ",
+          "attributes": {
+            "fit": "TAPERED",
+            "material": "TECHNICAL_KNIT"
+          }
+        }
+      },
+      "review_findings": [
+        "Uni Motion: tapered fit is not elasticity/gym evidence; suitability unresolved."
+      ],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "typo_arg",
+      "question": "ao argentina",
+      "referenced_products_exist": true,
+      "evidence": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": {
+          "name": "Argentina 2026 Home Jersey",
+          "description": "Argentina 2026 Home Jersey, brand product code JM8396. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship.",
+          "attributes": {}
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "typo_shoe",
+      "question": "giay chay bo cobalt ride",
+      "referenced_products_exist": true,
+      "evidence": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. ",
+          "attributes": {
+            "fit": "NEUTRAL",
+            "material": "ENGINEERED_MESH"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "typo_shirt",
+      "question": "áo chay bô aero navy",
+      "referenced_products_exist": true,
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "POLYESTER"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "typo_bottle",
+      "question": "binh nuoc black flow",
+      "referenced_products_exist": true,
+      "evidence": {
+        "0f192014-452e-44d8-93bb-aacfa55399ab": {
+          "name": "Bình nước thể thao Black Flow 750ml",
+          "description": "Bình nước thể thao màu đen dung tích 750 ml, nắp bật. ",
+          "attributes": {
+            "fit": "ONE_SIZE",
+            "material": "BPA_FREE_PLASTIC"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "sleeveless",
+      "question": "Tìm áo thể thao không có tay",
+      "referenced_products_exist": true,
+      "evidence": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": {
+          "name": "Áo tank chạy bộ nữ Coral Flow",
+          "description": "Áo tank chạy bộ nữ màu coral, nhẹ và thoáng khí. ",
+          "attributes": {
+            "fit": "SLIM",
+            "material": "POLYESTER_ELASTANE"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "long_sleeve",
+      "question": "Áo chạy bộ dài tay không phải áo tank",
+      "referenced_products_exist": true,
+      "evidence": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": {
+          "name": "Áo chạy bộ dài tay Uni Cloud",
+          "description": "Áo chạy bộ dài tay unisex màu trắng, phù hợp thời tiết mát. ",
+          "attributes": {
+            "fit": "REGULAR",
+            "material": "POLYESTER"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "brand",
+      "question": "Áo Nike France",
+      "referenced_products_exist": true,
+      "evidence": {
+        "773289df-121a-4124-beba-bee575eb3b24": {
+          "name": "France 2026 Stadium Home Jersey",
+          "description": "France 2026 Stadium Home Jersey, brand product code IB5300-480. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship.",
+          "attributes": {}
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "size42",
+      "question": "Giày Cobalt Ride size 42",
+      "referenced_products_exist": true,
+      "evidence": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. ",
+          "attributes": {
+            "fit": "NEUTRAL",
+            "material": "ENGINEERED_MESH"
+          }
+        }
+      },
+      "review_findings": [
+        "Separate all semantically related shoes from only size-42-eligible shoes."
+      ],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "budget",
+      "question": "Quần Swift Black dưới 400 nghìn",
+      "referenced_products_exist": true,
+      "evidence": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": {
+          "name": "Quần short chạy bộ nam Swift Black",
+          "description": "Quần short chạy bộ nam màu đen, nhẹ và linh hoạt. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "WOVEN_POLYESTER"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "black",
+      "question": "Bình nước thể thao màu đen",
+      "referenced_products_exist": true,
+      "evidence": {
+        "0f192014-452e-44d8-93bb-aacfa55399ab": {
+          "name": "Bình nước thể thao Black Flow 750ml",
+          "description": "Bình nước thể thao màu đen dung tích 750 ml, nắp bật. ",
+          "attributes": {
+            "fit": "ONE_SIZE",
+            "material": "BPA_FREE_PLASTIC"
+          }
+        }
+      },
+      "review_findings": [
+        "BLACK eligibility requires confirmed legacy normalization; raw Catalog family is null."
+      ],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "many_facets",
+      "question": "Quần short Swift Black size L dưới 400k",
+      "referenced_products_exist": true,
+      "evidence": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": {
+          "name": "Quần short chạy bộ nam Swift Black",
+          "description": "Quần short chạy bộ nam màu đen, nhẹ và linh hoạt. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "WOVEN_POLYESTER"
+          }
+        }
+      },
+      "review_findings": [],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "no_size",
+      "question": "Giày size 99",
+      "referenced_products_exist": true,
+      "evidence": {},
+      "review_findings": [
+        "Separate textual relevance from no eligible variant; do not infer semantic irrelevance from a budget/size failure."
+      ],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "no_price",
+      "question": "Áo Argentina dưới 100k",
+      "referenced_products_exist": true,
+      "evidence": {},
+      "review_findings": [
+        "Separate textual relevance from no eligible variant; do not infer semantic irrelevance from a budget/size failure."
+      ],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "no_product",
+      "question": "Vợt tennis Wilson",
+      "referenced_products_exist": true,
+      "evidence": {},
+      "review_findings": [
+        "Separate textual relevance from no eligible variant; do not infer semantic irrelevance from a budget/size failure."
+      ],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "no_cheap",
+      "question": "Áo đá bóng nam màu đen dưới 300k",
+      "referenced_products_exist": true,
+      "evidence": {},
+      "review_findings": [
+        "Separate textual relevance from no eligible variant; do not infer semantic irrelevance from a budget/size failure."
+      ],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "context_size",
+      "question": "Có size 42 không?",
+      "referenced_products_exist": true,
+      "evidence": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. ",
+          "attributes": {
+            "fit": "NEUTRAL",
+            "material": "ENGINEERED_MESH"
+          }
+        }
+      },
+      "review_findings": [
+        "Supplied resolved query is not an end-to-end context-resolution test."
+      ],
+      "independent_human_review": "pending"
+    },
+    {
+      "id": "context_color",
+      "question": "Có màu khác không?",
+      "referenced_products_exist": true,
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. ",
+          "attributes": {
+            "fit": "ATHLETIC",
+            "material": "POLYESTER"
+          }
+        }
+      },
+      "review_findings": [
+        "Supplied resolved query is not an end-to-end context-resolution test."
+      ],
+      "independent_human_review": "pending"
+    }
+  ]
+}
