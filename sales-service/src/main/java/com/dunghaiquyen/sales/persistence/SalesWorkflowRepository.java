@@ -14,7 +14,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class SalesWorkflowRepository {
     private final JdbcClient jdbc;
-    public SalesWorkflowRepository(JdbcClient jdbc){this.jdbc=jdbc;}
+    private final OrderNotifications notifications;
+
+    public SalesWorkflowRepository(JdbcClient jdbc, OrderNotifications notifications) {
+        this.jdbc = jdbc;
+        this.notifications = notifications;
+    }
 
     public record RefundDestination(String bankCode,String bankName,String accountNumber,String accountName){}
     public record CancelRequest(String reason,String bankCode,String bankName,String accountNumber,String accountName){}
@@ -102,6 +107,7 @@ public class SalesWorkflowRepository {
         jdbc.sql("insert into integration_outbox(event_type,aggregate_type,aggregate_id,payload) values('sales.order.cancelled.v1','order',:id,jsonb_build_object('orderId',:id,'reason',:reason))")
                 .param("id",orderId).param("reason",request==null?null:request.reason()).update();
         if (!alreadyShipped) queueInventoryRestore(orderId, orderId, null);
+        notifications.statusChanged(orderId, "CANCELLED");
         return order(userId,orderId);
     }
 

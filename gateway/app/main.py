@@ -66,6 +66,7 @@ class Settings(BaseSettings):
 
 VISUAL_SEARCH_PATH = "/api/v1/products/search-by-image"
 VISUAL_SEARCH_STATUS_PATH = "/api/v1/visual-search/status"
+NOTIFICATION_STREAM_PATH = "/api/v1/notifications/me/stream"
 VISUAL_SEARCH_GATEWAY_HEADER = "x-visual-search-gateway-token"
 VISUAL_SEARCH_MAX_BODY = 5_242_880 + 65_536
 
@@ -252,7 +253,7 @@ def _access_claims(authorization: str, settings: Settings) -> dict | None:
 
 def _request_claims(request: Request, settings: Settings) -> dict | None:
     authorization = request.headers.get("authorization", "")
-    if not authorization and request.url.path == "/api/v1/notifications/me/stream":
+    if not authorization and request.url.path == NOTIFICATION_STREAM_PATH:
         token = request.query_params.get("access_token", "")
         authorization = "Bearer " + token if token else ""
     return _access_claims(authorization, settings)
@@ -383,7 +384,12 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                     )
                 if cohort_route:
                     headers[VISUAL_SEARCH_GATEWAY_HEADER] = config.visual_search_gateway_token
-                upstream = await client.send(client.build_request(request.method, target, headers=headers, content=await _request_body(request)), stream=True)
+                request_options = {}
+                if request.url.path == NOTIFICATION_STREAM_PATH:
+                    request_options["timeout"] = httpx.Timeout(config.gateway_request_timeout_seconds, read=60.0)
+                upstream_request = client.build_request(request.method, target, headers=headers,
+                                                        content=await _request_body(request), **request_options)
+                upstream = await client.send(upstream_request, stream=True)
                 status_code = upstream.status_code
                 response_headers = {key: value for key, value in upstream.headers.items() if key.lower() not in HOP_BY_HOP}
                 if upstream.is_stream_consumed:

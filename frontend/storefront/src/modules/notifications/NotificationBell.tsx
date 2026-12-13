@@ -48,8 +48,10 @@ export function NotificationBell() {
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const loadVersion = useRef(0);
 
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     if (!getAccessToken()) {
       setAuthed(false);
       setItems([]);
@@ -62,6 +64,7 @@ export function NotificationBell() {
         listMyNotifications({ limit: 15 }),
         getUnreadCount(),
       ]);
+      if (version !== loadVersion.current) return;
       setItems(list);
       setUnread(count);
     } catch {
@@ -88,16 +91,19 @@ export function NotificationBell() {
     if (typeof EventSource === "undefined") return;
     let es: EventSource | null = null;
 
+    const refreshOrders = (orderId?: string) => {
+      window.dispatchEvent(new CustomEvent(CUSTOMER_ORDER_CHANGED_EVENT, { detail: { orderId } }));
+    };
+
     const handler = (evt: MessageEvent) => {
       try {
         const item = JSON.parse(evt.data) as NotificationItem;
-        setItems((prev) => [item, ...prev.filter((n) => n.id !== item.id)].slice(0, 30));
-        setUnread((c) => c + 1);
+        void load();
         if (item.orderId && (item.type.startsWith("ORDER_")
           || item.type.startsWith("CANCELLATION_")
           || item.type.startsWith("PAYMENT_")
           || item.type.startsWith("REFUND_"))) {
-          window.dispatchEvent(new CustomEvent(CUSTOMER_ORDER_CHANGED_EVENT, { detail: { orderId: item.orderId } }));
+          refreshOrders(item.orderId);
         }
       } catch {
         // Ignore malformed payloads.
@@ -110,6 +116,16 @@ export function NotificationBell() {
       if (!url) return;
       es = new EventSource(url);
       es.addEventListener("notification", handler as EventListener);
+      es.addEventListener("order-changed", (event: MessageEvent<string>) => {
+        void load();
+        refreshOrders(event.data);
+      });
+      es.addEventListener("ready", () => {
+        void load();
+        refreshOrders();
+      });
+      es.addEventListener("notification-read", () => void load());
+      es.addEventListener("notifications-read", () => void load());
     };
 
     connect();
@@ -118,7 +134,7 @@ export function NotificationBell() {
       es?.close();
       unsubscribe();
     };
-  }, []);
+  }, [load]);
 
   // Close the dropdown on outside click.
   useEffect(() => {

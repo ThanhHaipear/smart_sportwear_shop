@@ -310,6 +310,7 @@ def test_notification_sse_accepts_eventsource_token_without_forwarding_it():
     assert response.status_code == 200
     assert observed[-1].headers["x-user-id"] == "00000000-0000-0000-0000-000000000123"
     assert "access_token" not in str(observed[-1].url)
+    assert observed[-1].extensions["timeout"]["read"] == 60.0
 
 
 def test_metrics_and_health_surface():

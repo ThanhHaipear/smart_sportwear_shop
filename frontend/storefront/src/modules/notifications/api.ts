@@ -4,12 +4,12 @@ import { getAccessToken } from "@/lib/session";
 import type { NotificationItem, UnreadCount } from "@/modules/notifications/types";
 
 export async function listMyNotifications(query?: { page?: number; limit?: number }) {
-  const result = await apiFetch<NotificationItem[]>(endpoints.notifications.mine, { query });
+  const result = await apiFetch<NotificationItem[]>(endpoints.notifications.mine, { query, cache: "no-store" });
   return result.data;
 }
 
 export async function getUnreadCount() {
-  const result = await apiFetch<UnreadCount>(endpoints.notifications.unreadCount);
+  const result = await apiFetch<UnreadCount>(endpoints.notifications.unreadCount, { cache: "no-store" });
   return result.data.unread;
 }
 

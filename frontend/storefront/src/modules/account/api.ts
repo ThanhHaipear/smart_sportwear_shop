@@ -86,12 +86,13 @@ export async function listMyOrders(query?: { page?: number; limit?: number; stat
   const result = await apiFetch<OrderResponse[]>(endpoints.orders.mine, {
     method: "GET",
     query,
+    cache: "no-store",
   });
   return result as PagedResult<OrderResponse[]>;
 }
 
 export async function getOrderDetail(id: string) {
-  const result = await apiFetch<OrderResponse>(endpoints.orders.detail(id));
+  const result = await apiFetch<OrderResponse>(endpoints.orders.detail(id), { cache: "no-store" });
   await fillMissingOrderThumbnails(result.data);
   return result.data;
 }
