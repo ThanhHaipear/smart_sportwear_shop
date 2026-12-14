@@ -3,6 +3,7 @@ package com.dunghaiquyen.catalog.persistence;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -16,8 +17,37 @@ public class CatalogReviewRepository {
         try{return jdbc.sql("select id from products where id=:id").param("id",UUID.fromString(idOrSlug)).query(UUID.class).optional().orElseThrow();}
         catch(Exception ignored){return jdbc.sql("select id from products where slug=:slug").param("slug",idOrSlug).query(UUID.class).optional().orElseThrow(()->new IllegalArgumentException("Product not found"));}
     }
-    public long count(UUID product,String status){return jdbc.sql("select count(*) from product_reviews where (:product is null or product_id=:product) and (:status is null or status=:status)").param("product",product).param("status",status).query(Long.class).single();}
-    public List<Map<String,Object>> list(UUID product,String status,int limit,int offset){return jdbc.sql("select * from product_reviews where (:product is null or product_id=:product) and (:status is null or status=:status) order by created_at desc,id limit :limit offset :offset").param("product",product).param("status",status).param("limit",limit).param("offset",offset).query((rs,n)->map("id",rs.getObject("id",UUID.class),"productId",rs.getObject("product_id",UUID.class),"userId",rs.getObject("user_ref",UUID.class),"reviewerName","Verified customer","rating",rs.getInt("rating"),"title",rs.getString("title"),"content",rs.getString("content"),"status",rs.getString("status"),"verifiedPurchase",rs.getObject("order_item_ref")!=null,"createdAt",rs.getTimestamp("created_at").toInstant())).list();}
+    private static final String REVIEW_FILTER = """
+            where (cast(:product as uuid) is null or r.product_id=:product)
+              and (cast(:status as varchar) is null or r.status=:status)
+            """;
+
+    public long count(UUID product, String status) {
+        return jdbc.sql("select count(*) from product_reviews r " + REVIEW_FILTER)
+                .param("product", product).param("status", status).query(Long.class).single();
+    }
+
+    public List<Map<String, Object>> list(UUID product, String status, int limit, int offset) {
+        return jdbc.sql("select r.*, p.name as product_name from product_reviews r join products p on p.id=r.product_id "
+                + REVIEW_FILTER + " order by r.created_at desc, r.id limit :limit offset :offset")
+                .param("product", product).param("status", status).param("limit", limit).param("offset", offset)
+                .query((rs, n) -> {
+                    Map<String, Object> review = map("id", rs.getObject("id", UUID.class),
+                            "productId", rs.getObject("product_id", UUID.class),
+                            "productName", rs.getString("product_name"), "reviewerName", "Verified customer",
+                            "rating", rs.getInt("rating"), "title", rs.getString("title"),
+                            "content", rs.getString("content"), "status", rs.getString("status"),
+                            "verifiedPurchase", rs.getObject("order_item_ref") != null,
+                            "createdAt", rs.getTimestamp("created_at").toInstant());
+                    if (product == null) review.put("userId", rs.getObject("user_ref", UUID.class));
+                    return review;
+                }).list();
+    }
+
+    public Optional<String> findReviewStatus(UUID product, UUID user) {
+        return jdbc.sql("select status from product_reviews where product_id=:product and user_ref=:user")
+                .param("product", product).param("user", user).query(String.class).optional();
+    }
     @Transactional public Map<String,Object> create(UUID product,UUID user,UUID orderItem,int rating,String title,String content){
         if(rating<1||rating>5)throw new IllegalArgumentException("Rating must be between 1 and 5");
         UUID id=UUID.randomUUID();jdbc.sql("insert into product_reviews(id,product_id,user_ref,order_item_ref,rating,title,content,status) values(:id,:product,:user,:item,:rating,:title,:content,'PENDING')")

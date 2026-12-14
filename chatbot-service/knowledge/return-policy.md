@@ -1,40 +1,16 @@
-# Chính Sách Đổi Trả
-
-> Placeholder knowledge content — Phase 4. Cập nhật theo chính sách thực tế của shop.
-
-## Điều kiện đổi trả
-Sản phẩm được đổi trả trong vòng **7 ngày** kể từ ngày nhận hàng, với các điều kiện:
-- Sản phẩm chưa qua sử dụng, còn nguyên tem nhãn
-- Có hóa đơn mua hàng hoặc mã đơn hàng
-- Không áp dụng cho hàng sale trên 50%
-- Sản phẩm không bị bẩn, rách, hoặc có dấu hiệu đã mặc
+# Trả hàng và hoàn tiền
 
 ## Thời hạn đổi trả
-Thời hạn đổi trả là **7 ngày** kể từ ngày giao hàng thành công. Sau thời hạn này, shop không hỗ trợ đổi trả ngoại trừ trường hợp lỗi từ nhà sản xuất.
+Bạn có thể tạo yêu cầu trả hàng trong vòng 7 ngày kể từ thời điểm đơn được ghi nhận giao thành công. Đăng nhập, mở chi tiết đơn để kiểm tra quyền trả hàng; đơn chưa giao, hết hạn hoặc chưa xác lập thời hạn sẽ không tạo được yêu cầu.
 
-## Cách thức đổi trả
-1. Liên hệ với chúng tôi qua hotline hoặc chat để được hỗ trợ
-2. Cung cấp mã đơn hàng và lý do đổi trả
-3. Đóng gói sản phẩm cẩn thận, bao gồm toàn bộ phụ kiện đi kèm
-4. Gửi hàng về địa chỉ của shop hoặc chờ nhân viên đến nhận tận nơi (miễn phí trong nội thành)
+## Điều kiện đổi trả
+Chọn đúng mặt hàng và số lượng đã mua. Tổng số lượng đang yêu cầu trả và đã trả không được vượt số lượng trong đơn. Nhân viên duyệt yêu cầu và kiểm tra tình trạng hàng nhận lại; gửi yêu cầu chưa đồng nghĩa được chấp thuận hoàn tiền.
 
-## Chính sách hoàn tiền
-Sau khi nhận và kiểm tra hàng, shop sẽ hoàn tiền trong **3-5 ngày làm việc** qua:
-- Chuyển khoản ngân hàng
-- Ví điện tử (MoMo, ZaloPay)
-- Hoàn vào tài khoản shop để dùng cho lần mua tiếp
+## Quy trình trả hàng
+Tạo yêu cầu từ đơn đã giao và chờ shop duyệt. Trước khi gửi hàng, hãy liên hệ shop để xác nhận cách gửi, địa chỉ nhận và bên chịu phí gửi trả. Shop kiểm nhận từng mặt hàng trước khi tạo hoàn tiền.
 
-## Lỗi sản phẩm từ nhà sản xuất
-Nếu sản phẩm bị lỗi do nhà sản xuất (không phải do người dùng), shop sẽ:
-- Đổi sản phẩm mới miễn phí trong vòng 30 ngày
-- Hoặc hoàn tiền 100% nếu không có sản phẩm thay thế
-- Phí ship đổi trả do shop chịu hoàn toàn
+## Hoàn tiền
+Khoản hoàn phụ thuộc kết quả kiểm nhận và không vượt giá trị đã thanh toán được phép hoàn. Cung cấp đầy đủ ngân hàng, số tài khoản và tên chủ tài khoản trong yêu cầu hoàn tiền. Tiền được xử lý bằng chuyển khoản ngân hàng và ghi nhận sau xác nhận giao dịch; chatbot không tự chuyển tiền hoặc cam kết ngày tiền về.
 
-## Sản phẩm không được đổi trả
-- Sản phẩm đã qua sử dụng, có mùi, dính bẩn
-- Sản phẩm không có tem nhãn hoặc đã cắt nhãn
-- Đồ lót, tất, vớ, đồ bơi (vì lý do vệ sinh)
-- Hàng sale trên 50%
-
-## Kiểm hàng trước khi nhận
-Khách hàng có quyền **kiểm tra hàng trước khi thanh toán** khi giao hàng COD. Nếu hàng không đúng, hãy từ chối nhận và liên hệ ngay với shop.
+## Đổi size và các phương thức khác
+Luồng hiện tại hỗ trợ trả hàng và hoàn tiền. Đổi trực tiếp sang biến thể khác, ví MoMo/ZaloPay và số dư tài khoản shop chưa được hỗ trợ. Liên hệ shop để được hướng dẫn nhu cầu đổi size.

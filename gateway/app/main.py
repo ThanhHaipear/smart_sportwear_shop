@@ -66,6 +66,7 @@ class Settings(BaseSettings):
 
 VISUAL_SEARCH_PATH = "/api/v1/products/search-by-image"
 VISUAL_SEARCH_STATUS_PATH = "/api/v1/visual-search/status"
+NOTIFICATION_STREAM_PATH = "/api/v1/notifications/me/stream"
 VISUAL_SEARCH_GATEWAY_HEADER = "x-visual-search-gateway-token"
 VISUAL_SEARCH_MAX_BODY = 5_242_880 + 65_536
 
@@ -117,6 +118,7 @@ ROUTES = (
     Route(frozenset({"POST"}), re.compile(r"^/api/v1/recommendations/(cart|interactions|interactions/batch)$"), "recommendation_upstream"),
     Route(frozenset({"GET"}), re.compile(r"^/api/v1/(categories(?:/.*)?|brands|promotions/active)$"), "catalog_upstream"),
     Route(frozenset({"GET", "POST"}), re.compile(r"^/api/v1/products/[^/]+/reviews$"), "catalog_upstream"),
+    Route(frozenset({"GET"}), re.compile(r"^/api/v1/me/products/[^/]+/review-eligibility$"), "catalog_upstream"),
     Route(frozenset({"GET"}), re.compile(r"^/api/v1/products(?:/.*)?$"), "catalog_upstream"),
     Route(frozenset({"GET", "POST", "DELETE"}), re.compile(r"^/api/v1/wishlist(?:/.*)?$"), "catalog_upstream"),
     Route(frozenset({"GET"}), re.compile(r"^/api/v1/(collections(?:/.*)?|banners/active|pages/[^/]+|visual-search/status|catalog-images/[^/]+)$"), "catalog_upstream"),
@@ -125,6 +127,8 @@ ROUTES = (
 
 PROTECTED_PATHS = re.compile(r"^/api/v1/(orders|payments|notifications|checkout|wishlist|me)(?:/|$)")
 ADMIN_PATHS = re.compile(r"^/api/v1/admin(?:/|$)")
+REVIEW_SUBMISSION = re.compile(r"/api/v1/products/[^/]+/reviews")
+REVIEW_ELIGIBILITY = re.compile(r"/api/v1/me/products/[^/]+/review-eligibility")
 RESOURCE_ID = r"[0-9a-fA-F-]{36}"
 STAFF_ORDER_READ = re.compile(rf"/api/v1/admin/orders(?:/{RESOURCE_ID})?")
 STAFF_ORDER_STATUS = re.compile(rf"/api/v1/admin/orders/{RESOURCE_ID}/status")
@@ -249,7 +253,7 @@ def _access_claims(authorization: str, settings: Settings) -> dict | None:
 
 def _request_claims(request: Request, settings: Settings) -> dict | None:
     authorization = request.headers.get("authorization", "")
-    if not authorization and request.url.path == "/api/v1/notifications/me/stream":
+    if not authorization and request.url.path == NOTIFICATION_STREAM_PATH:
         token = request.query_params.get("access_token", "")
         authorization = "Bearer " + token if token else ""
     return _access_claims(authorization, settings)
@@ -323,6 +327,10 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
         visual_route = request.url.path in {VISUAL_SEARCH_PATH, VISUAL_SEARCH_STATUS_PATH}
         cohort_route = visual_route and config.gateway_visual_search_cohort_enabled
         admin_route = bool(ADMIN_PATHS.match(request.url.path))
+        authenticated_review_route = bool(
+            REVIEW_ELIGIBILITY.fullmatch(request.url.path)
+            or (request.method == "POST" and REVIEW_SUBMISSION.fullmatch(request.url.path))
+        )
         claims = _request_claims(request, config)
         cohort_member = bool(claims and claims["sub"].lower() in cohort_users)
         label = "visual_search" if request.method == "POST" and request.url.path == VISUAL_SEARCH_PATH else upstream_setting
@@ -335,7 +343,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             status_code = 403 if claims else 401
             message = "Visual search pilot access required" if claims else "Authentication required"
             response = JSONResponse({"status": status_code, "message": message, "correlationId": correlation_id}, status_code=status_code)
-        elif (PROTECTED_PATHS.match(request.url.path) or admin_route) and claims is None:
+        elif (PROTECTED_PATHS.match(request.url.path) or admin_route or authenticated_review_route) and claims is None:
             status_code = 401
             response = JSONResponse({"status": 401, "message": "Authentication required", "correlationId": correlation_id}, status_code=401)
         elif admin_route and not _allows_admin_action(claims["role"], request.method, request.url.path):
@@ -352,6 +360,8 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                     target += "?" + str(httpx.QueryParams(query))
             try:
                 headers = _request_headers(request, correlation_id, traceparent, config)
+                if authenticated_review_route:
+                    headers["x-internal-service-token"] = config.catalog_internal_token
                 if admin_route and upstream_setting != "identity_upstream":
                     account = await client.get(
                         config.identity_upstream.rstrip("/") + "/api/v1/users/me",
@@ -374,7 +384,12 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                     )
                 if cohort_route:
                     headers[VISUAL_SEARCH_GATEWAY_HEADER] = config.visual_search_gateway_token
-                upstream = await client.send(client.build_request(request.method, target, headers=headers, content=await _request_body(request)), stream=True)
+                request_options = {}
+                if request.url.path == NOTIFICATION_STREAM_PATH:
+                    request_options["timeout"] = httpx.Timeout(config.gateway_request_timeout_seconds, read=60.0)
+                upstream_request = client.build_request(request.method, target, headers=headers,
+                                                        content=await _request_body(request), **request_options)
+                upstream = await client.send(upstream_request, stream=True)
                 status_code = upstream.status_code
                 response_headers = {key: value for key, value in upstream.headers.items() if key.lower() not in HOP_BY_HOP}
                 if upstream.is_stream_consumed:

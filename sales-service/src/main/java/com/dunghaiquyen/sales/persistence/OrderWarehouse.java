@@ -18,11 +18,14 @@ public class OrderWarehouse {
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
     private final CatalogClient catalog;
+    private final OrderNotifications notifications;
 
-    public OrderWarehouse(JdbcClient jdbc, TransactionTemplate transactions, CatalogClient catalog) {
+    public OrderWarehouse(JdbcClient jdbc, TransactionTemplate transactions, CatalogClient catalog,
+                          OrderNotifications notifications) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.catalog = catalog;
+        this.notifications = notifications;
     }
 
     private enum Outcome { COMPLETED, PENDING, REJECTED }
@@ -141,6 +144,7 @@ public class OrderWarehouse {
                 values(:id,:before,:next,:reason,:actor)
                 """).param("id", id).param("before", before).param("next", next).param("reason", reason)
                 .param("actor", actor).update();
+        notifications.statusChanged(id, next);
     }
 
     private Order lock(UUID id) {

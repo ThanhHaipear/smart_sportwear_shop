@@ -7,6 +7,7 @@ import type {
   RefundResponse,
   WishlistResponse,
 } from "@/modules/account/types";
+import type { ProductListItem } from "@/modules/product/types";
 
 export async function getWishlist() {
   const result = await apiFetch<WishlistResponse>(endpoints.wishlist.root);
@@ -85,13 +86,31 @@ export async function listMyOrders(query?: { page?: number; limit?: number; stat
   const result = await apiFetch<OrderResponse[]>(endpoints.orders.mine, {
     method: "GET",
     query,
+    cache: "no-store",
   });
   return result as PagedResult<OrderResponse[]>;
 }
 
 export async function getOrderDetail(id: string) {
-  const result = await apiFetch<OrderResponse>(endpoints.orders.detail(id));
+  const result = await apiFetch<OrderResponse>(endpoints.orders.detail(id), { cache: "no-store" });
+  await fillMissingOrderThumbnails(result.data);
   return result.data;
+}
+
+async function fillMissingOrderThumbnails(order: OrderResponse) {
+  const items = order.items.filter((item) => !item.thumbnail);
+  const productIds = [...new Set(items.map((item) => item.productId))];
+  const batches: Promise<Pick<ProductListItem, "id" | "thumbnail">[]>[] = [];
+  for (let start = 0; start < productIds.length; start += 100) {
+    batches.push(apiFetch<Pick<ProductListItem, "id" | "thumbnail">[]>(endpoints.productCards, {
+      query: { ids: productIds.slice(start, start + 100).join(",") },
+    }).then(({ data }) => data).catch(() => []));
+  }
+  const cards = (await Promise.all(batches)).flat();
+  const thumbnails = new Map(cards.map((card) => [card.id, card.thumbnail]));
+  for (const item of items) {
+    item.thumbnail = thumbnails.get(item.productId) ?? null;
+  }
 }
 
 /**
@@ -125,6 +144,7 @@ export async function cancelOrder(
       accountName: input?.accountName || null,
     }),
   });
+  await fillMissingOrderThumbnails(result.data);
   return result.data;
 }
 

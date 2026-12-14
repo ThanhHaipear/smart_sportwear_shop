@@ -40,7 +40,11 @@ const PRODUCT_IMAGE_MAX_BATCH = 10;
 const PRODUCT_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const genderOptions = ["MEN", "WOMEN", "UNISEX"] as const;
 const productTypeOptions = ["SPORTS_TOP", "SPORTS_BOTTOM", "SPORTS_SHOES", "SPORTS_UNIFORM", "SPORTS_ACCESSORY"] as const;
-const sportOptions = ["FOOTBALL", "RUNNING"] as const;
+const sportOptions = [
+  { value: "FOOTBALL", label: "Bóng đá" },
+  { value: "RUNNING", label: "Chạy bộ" },
+  { value: "BADMINTON", label: "Cầu lông" },
+] as const;
 const productTypeLabels = {
   SPORTS_TOP: "Áo thể thao",
   SPORTS_BOTTOM: "Quần thể thao",
@@ -593,6 +597,8 @@ export function AdminProductsCatalogClient({
       setSaving("product");
       setMessage(null);
 
+      const sportType = productForm.sportType || null;
+      const sportChanged = sportType !== (detail?.sportType ?? null);
       const payload = {
         name: productForm.name.trim(),
         slug: productForm.slug.trim(),
@@ -601,7 +607,8 @@ export function AdminProductsCatalogClient({
         categoryId: productForm.categoryId,
         brandId: productForm.brandId,
         gender: productForm.gender || null,
-        sportType: productForm.sportType || null,
+        sportType,
+        ...(sportChanged ? { attributes: { sportCodes: sportType ? [sportType] : [] } } : {}),
         productType: productForm.productType,
         isFeatured: productForm.isFeatured
       };
@@ -1275,8 +1282,8 @@ export function AdminProductsCatalogClient({
                     Môn thể thao
                     <select className="select" value={productForm.sportType} onChange={(event) => setProductForm((current) => ({ ...current, sportType: event.target.value }))}>
                       <option value="">Không phân loại</option>
-                      {productForm.sportType && !sportOptions.some((item) => item === productForm.sportType) ? <option value={productForm.sportType}>{productForm.sportType}</option> : null}
-                      {sportOptions.map((item) => <option value={item} key={item}>{item === "FOOTBALL" ? "Bóng đá" : "Chạy bộ"}</option>)}
+                      {productForm.sportType && !sportOptions.some(({ value }) => value === productForm.sportType) ? <option value={productForm.sportType}>{productForm.sportType}</option> : null}
+                      {sportOptions.map(({ value, label }) => <option value={value} key={value}>{label}</option>)}
                     </select>
                   </label>
                   <label className="admin-check">

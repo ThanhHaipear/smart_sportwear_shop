@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "entries": [
+    {"id":"prefer_breathable","kind":"shortlist_preference","features":["breathable"],"phrases":["Ưu tiên thoáng khí","Ưu tiên thoáng mát","Mình thích thoáng khí","Đỡ bí"],"review":"Existing contextual comparison regression"},
+    {"id":"prefer_long_sleeve","kind":"shortlist_preference","features":["long_sleeve"],"phrases":["Ưu tiên dài tay"],"review":"Existing contextual comparison regression"},
+    {"id":"remove_budget","kind":"clear_budget","features":[],"phrases":["Bỏ giới hạn giá"],"review":"Remove whole price range; preserve other facets"},
+    {"id":"remove_price_ceiling","kind":"clear_price_max","features":[],"phrases":["Bỏ trần ngân sách giúp mình","Bỏ giá tối đa"],"review":"Upper-bound-only regression preserves original lower bound"},
+    {"id":"remove_price_floor","kind":"clear_price_min","features":[],"phrases":["Bỏ giá sàn","Bỏ giá tối thiểu"],"review":"Lower-bound-only regression preserves original ceiling"},
+    {"id":"size_up","kind":"size_up","features":[],"phrases":["Nới lên một cỡ giúp mình","Tăng lên một cỡ"],"review":"Verified M-to-L evaluation; bounded alphabetic size sequence"}
+  ]
+}

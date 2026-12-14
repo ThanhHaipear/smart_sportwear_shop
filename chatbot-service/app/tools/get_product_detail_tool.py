@@ -13,13 +13,21 @@ DEFINITION = ToolDefinition(
         "product_id": {"type": "string", "description": "UUID của sản phẩm"},
         "size_hint": {"type": "string", "description": "Size cần kiểm tra (S/M/L/XL/39...)"},
         "color_hint": {"type": "string", "description": "Màu cần kiểm tra (đen, trắng...)"},
+        "query": {"type": "string", "description": "Tên sản phẩm cần xác định khi chưa có product_id; không gồm tính năng đang được hỏi"},
     },
 )
 
 
 async def run(args: dict) -> dict:
+    product_id=args.get('product_id') or ''
+    if not product_id and args.get('query'):
+        # Search only the named subject, never impose the questioned feature
+        # as a required filter before checking its evidence.
+        from app.services.product_search_service import search
+        found=await search(args['query'],limit=5)
+        if len(found.items)==1:product_id=found.items[0].productId
     result = await get_detail(
-        args.get("product_id") or "",
+        product_id,
         args.get("size_hint"),
         args.get("color_hint"),
     )

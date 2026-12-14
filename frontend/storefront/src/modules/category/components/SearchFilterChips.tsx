@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SPORT_OPTIONS } from "@/modules/category/catalogTaxonomy";
 
 const LABELS: Record<string, string> = {
   gender: "Giới tính",
@@ -15,6 +16,12 @@ const LABELS: Record<string, string> = {
   sportType: "Môn thể thao",
   colorFamily: "Màu",
 };
+
+function filterValueLabel(key: string, value: unknown) {
+  if (key === "sportType") return SPORT_OPTIONS.find((sport) => sport.value === value)?.label ?? String(value);
+  if (key.toLowerCase().includes("price")) return Number(value).toLocaleString("vi-VN") + "đ";
+  return String(value);
+}
 
 export function SearchFilterChips({
   params,
@@ -46,7 +53,7 @@ export function SearchFilterChips({
             href={`/tim-kiem?${next.toString()}`}
             className="rounded-full border border-gray-300 px-3 py-1.5 text-xs text-gray-700 hover:border-gray-600"
           >
-            {LABELS[key]}: {key.toLowerCase().includes("price") ? Number(value).toLocaleString("vi-VN") + "đ" : value} ×
+            {LABELS[key]}: {filterValueLabel(key, value)} ×
           </Link>
         );
       })}
@@ -56,7 +63,7 @@ export function SearchFilterChips({
           title="Bộ lọc được hiểu từ câu tìm kiếm"
           className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs text-blue-800"
         >
-          {LABELS[key]}: {String(value)}
+          {LABELS[key]}: {key === "sportType" ? filterValueLabel(key, value) : String(value)}
         </span>
       ))}
     </div>

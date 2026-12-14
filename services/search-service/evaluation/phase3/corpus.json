@@ -1,0 +1,3360 @@
+[
+  {
+    "productId": "0f192014-452e-44d8-93bb-aacfa55399ab",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Bình nước thể thao Black Flow 750ml",
+    "description": "Bình nước thể thao màu đen dung tích 750 ml, nắp bật. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "22a8a00f-e4a0-4795-97bb-1f66891cb095",
+    "category": "Phụ kiện thể thao",
+    "categorySlug": "phu-kien-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ONE_SIZE",
+      "material": "BPA_FREE_PLASTIC",
+      "pilot_code": "PILOT-ACCESSORY-001",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "9f837939-5143-4049-9a97-f8882495e553",
+        "sku": "PILOT-ACCESSORY-001-BLACK-ONE_SIZE",
+        "size": "Một kích cỡ",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 219000.0,
+        "availableQuantity": 29,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "5ef669c5-26cd-4218-9d3b-4e983e9459a7",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707555/smart-sportswear/products/i9l8ucu2g6fxftnfevr7.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "10aed1aa-6ca7-4efd-958c-4145db7966d0",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707559/smart-sportswear/products/fpdxdua3ut5o53xdgqzj.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "1624d2e1-047a-4e36-aa9b-d2266a468ade",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Áo tập bóng đá nữ Royal Motion",
+    "description": "Áo tập bóng đá nữ màu xanh dương, phom thể thao gọn. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ATHLETIC",
+      "material": "POLYESTER_MESH",
+      "pilot_code": "PILOT-TOP-005",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "1c80f55d-5b14-4b2f-bb75-9cb50136ab73",
+        "sku": "PILOT-TOP-005-BLUE-L",
+        "size": "L",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 459000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "30b53e10-1e7d-44b3-b3af-780ea9d84a61",
+        "sku": "PILOT-TOP-005-BLUE-M",
+        "size": "M",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 459000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "3ed6d4c1-15f0-4b0c-9999-ce188c1f162c",
+        "sku": "PILOT-TOP-005-BLUE-S",
+        "size": "S",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 459000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "97b49b93-19dc-46c1-a964-dfd1ef11bb16",
+        "sku": "PILOT-TOP-005-BLUE-XS",
+        "size": "XS",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 459000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "ee4ed6d7-c5b1-4047-893b-2288a72d7b26",
+        "sku": "PILOT-TOP-005-BLUE-XL",
+        "size": "XL",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 459000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "aa02032c-4c69-4fcd-bfca-4a300c8a31fa",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707190/smart-sportswear/products/x1ucb4r7nrskgya2spij.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "ce50a9d4-2743-43ae-9f30-3149778b7e8e",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707195/smart-sportswear/products/nxi1lkkfjsfiaqqt9s1e.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "16c5fb26-3d97-425b-ada3-570940ff5296",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Bộ bóng đá nữ Royal Wave",
+    "description": "Bộ bóng đá nữ xanh dương và navy gồm áo và quần. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "a80d50be-58ad-4de7-be3b-1614cf11acb2",
+    "category": "Đồng phục thể thao",
+    "categorySlug": "dong-phuc-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ATHLETIC",
+      "material": "POLYESTER_MESH",
+      "pilot_code": "PILOT-UNIFORM-002",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "2b0e05b8-12b2-45cf-bd25-6c469caf39a3",
+        "sku": "PILOT-UNIFORM-002-BLUE-L",
+        "size": "L",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 699000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "388aaab7-e8d1-4de1-a617-48b3aeee77d6",
+        "sku": "PILOT-UNIFORM-002-BLUE-S",
+        "size": "S",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 699000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "70ff0112-e542-4f6f-a162-dd1a69598a3a",
+        "sku": "PILOT-UNIFORM-002-BLUE-XS",
+        "size": "XS",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 699000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "ac18c580-8547-44fa-87a8-5251fa2020fa",
+        "sku": "PILOT-UNIFORM-002-BLUE-M",
+        "size": "M",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 699000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "e0016930-00d4-44ba-bf34-edceeb7b9c96",
+        "sku": "PILOT-UNIFORM-002-BLUE-XL",
+        "size": "XL",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 699000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "8ba51a04-5cc4-4bbe-a46e-f0bda5a41caa",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707456/smart-sportswear/products/gh7gdixd4v2stckiid6k.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "20bdcdc6-5167-4bcc-a40f-1ae9a1b98fff",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707461/smart-sportswear/products/twr6bk2ionn15pyk3s0o.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "192ae5aa-1f59-49ed-a7c4-eecf49c51443",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Quần legging chạy bộ nữ Navy Flex",
+    "description": "Quần legging chạy bộ nữ màu navy, cạp cao và co giãn. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "5804f7be-bc21-4e2c-8ea2-82847a7be1fe",
+    "category": "Quần thể thao",
+    "categorySlug": "quan-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "COMPRESSION",
+      "material": "POLYESTER_ELASTANE",
+      "pilot_code": "PILOT-BOTTOM-002",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "2e794f75-e577-4313-81e5-0197adda914e",
+        "sku": "PILOT-BOTTOM-002-NAVY-S",
+        "size": "S",
+        "color": "Xanh navy",
+        "colorFamily": null,
+        "price": 529000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "7de589f0-3e15-46d8-9373-023d67aaa32f",
+        "sku": "PILOT-BOTTOM-002-NAVY-M",
+        "size": "M",
+        "color": "Xanh navy",
+        "colorFamily": null,
+        "price": 529000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "b1e47f49-95d0-4ca1-9d20-fb89de569ab2",
+        "sku": "PILOT-BOTTOM-002-NAVY-L",
+        "size": "L",
+        "color": "Xanh navy",
+        "colorFamily": null,
+        "price": 529000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "b1e85a1d-8cbd-4e05-9571-6ae949b5cf1b",
+        "sku": "PILOT-BOTTOM-002-NAVY-XL",
+        "size": "XL",
+        "color": "Xanh navy",
+        "colorFamily": null,
+        "price": 529000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "dc25e20a-8111-4e51-8957-3f294b0ad273",
+        "sku": "PILOT-BOTTOM-002-NAVY-XS",
+        "size": "XS",
+        "color": "Xanh navy",
+        "colorFamily": null,
+        "price": 529000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "ac9b1f8d-a4a6-4cff-a015-ba51f9a6608f",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707256/smart-sportswear/products/ue9mug9cu2xhpofawo10.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "bcc92668-b60a-4506-9158-5c3d49d011a7",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707260/smart-sportswear/products/esbdehatntojvexcmpt1.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "2da4e727-c52a-4adf-b3bf-0cdb9d42a6e4",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Quần jogger thể thao Uni Motion",
+    "description": "Quần jogger thể thao unisex màu xám, phom thuôn gọn. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "5804f7be-bc21-4e2c-8ea2-82847a7be1fe",
+    "category": "Quần thể thao",
+    "categorySlug": "quan-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "TAPERED",
+      "material": "TECHNICAL_KNIT",
+      "pilot_code": "PILOT-BOTTOM-003",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "1214ea63-cefa-4617-bac0-96546edeaa9c",
+        "sku": "PILOT-BOTTOM-003-GRAY-XXL",
+        "size": "XXL",
+        "color": "Xám",
+        "colorFamily": null,
+        "price": 549000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "239013d3-6d61-4213-a609-9b8d7a17cd2d",
+        "sku": "PILOT-BOTTOM-003-GRAY-M",
+        "size": "M",
+        "color": "Xám",
+        "colorFamily": null,
+        "price": 549000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "42035b3a-0f77-49e5-ad82-4d210b4e6dc7",
+        "sku": "PILOT-BOTTOM-003-GRAY-XS",
+        "size": "XS",
+        "color": "Xám",
+        "colorFamily": null,
+        "price": 549000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "468acc9e-2a29-4bc7-b9bc-0178f7511f50",
+        "sku": "PILOT-BOTTOM-003-GRAY-L",
+        "size": "L",
+        "color": "Xám",
+        "colorFamily": null,
+        "price": 549000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "671f2afa-bca3-430a-aa09-24151d034d94",
+        "sku": "PILOT-BOTTOM-003-GRAY-S",
+        "size": "S",
+        "color": "Xám",
+        "colorFamily": null,
+        "price": 549000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "8e8cc271-dbbc-4eac-b806-8058b456f242",
+        "sku": "PILOT-BOTTOM-003-GRAY-XL",
+        "size": "XL",
+        "color": "Xám",
+        "colorFamily": null,
+        "price": 549000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "57bd0c25-8304-4690-9423-b426f3305799",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707269/smart-sportswear/products/o2ahdxflf0ocejiipt87.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "54198e2e-f4c5-4232-8b90-46a58023ef5a",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707273/smart-sportswear/products/e5vqdldai8elkxzq0etz.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "36f7387d-1f6e-42cb-b284-0dd6cf6d04b5",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Giày chạy bộ nữ Coral Cloud",
+    "description": "Giày chạy bộ nữ màu coral với thân lưới nhẹ. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "2c9866f0-f27c-48a8-992c-9eee08989850",
+    "category": "Giày thể thao",
+    "categorySlug": "giay-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "NEUTRAL",
+      "material": "ENGINEERED_MESH",
+      "pilot_code": "PILOT-SHOE-002",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "0af82b16-6d76-4ecd-98b5-cc428e5fbfca",
+        "sku": "PILOT-SHOE-002-PINK-39",
+        "size": "39",
+        "color": "Hồng",
+        "colorFamily": null,
+        "price": 1399000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "243d9167-fcf8-4d88-92aa-b0f51c4c4998",
+        "sku": "PILOT-SHOE-002-PINK-36",
+        "size": "36",
+        "color": "Hồng",
+        "colorFamily": null,
+        "price": 1399000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "2dc8ef86-dae7-4531-8b1d-6d7c98e5f51a",
+        "sku": "PILOT-SHOE-002-PINK-41",
+        "size": "41",
+        "color": "Hồng",
+        "colorFamily": null,
+        "price": 1399000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "b03e141d-6be5-44b1-b8d5-ec479180a883",
+        "sku": "PILOT-SHOE-002-PINK-38",
+        "size": "38",
+        "color": "Hồng",
+        "colorFamily": null,
+        "price": 1399000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "c835215a-3670-4a81-bdf6-cbe3223dc1ce",
+        "sku": "PILOT-SHOE-002-PINK-37",
+        "size": "37",
+        "color": "Hồng",
+        "colorFamily": null,
+        "price": 1399000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "ec92eb7f-5b74-4355-8817-cb2a50e2ad19",
+        "sku": "PILOT-SHOE-002-PINK-40",
+        "size": "40",
+        "color": "Hồng",
+        "colorFamily": null,
+        "price": 1399000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "c3521f7f-0322-4193-bc32-bcfa0ff39bc1",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707368/smart-sportswear/products/gtl3oe5dshyqe5j2suak.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "fbf1859a-7954-4ce8-b1b7-30dff7a6592f",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707373/smart-sportswear/products/z7yrjyox9polp4ptv2ij.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "53c4d001-b18c-4f1b-ae73-b4f8a0dc1b9b",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Germany Women 2026 Home Jersey",
+    "description": "Germany Women 2026 Home Jersey, brand product code JZ4559. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "team": "GERMANY",
+      "kit_type": "HOME",
+      "image_usage": "PERSONAL_EDUCATIONAL_REFERENCE",
+      "price_basis": "PROJECT_DEMO_VND",
+      "catalog_dataset": "world-cup-2026-official-store-reference",
+      "inventory_basis": "PROJECT_DEMO_STOCK",
+      "brand_product_code": "JZ4559",
+      "catalog_record_code": "WC26-ADIDAS-GER-JZ4559",
+      "official_source_page": "https://www.adidas.com/us/germany-26-home-jersey/JZ4559.html",
+      "catalog_dataset_version": "1.0.0"
+    },
+    "variants": [
+      {
+        "id": "1055ad1b-f915-4425-a301-b31bf04deba3",
+        "sku": "WC26-ADIDAS-GER-JZ4559-WHITE-S",
+        "size": "S",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2290000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "1df98d5a-5a96-47f1-97ff-6b1bf6422013",
+        "sku": "WC26-ADIDAS-GER-JZ4559-WHITE-M",
+        "size": "M",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2290000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "47105381-8033-4737-bf0f-33639fde225a",
+        "sku": "WC26-ADIDAS-GER-JZ4559-WHITE-XL",
+        "size": "XL",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2290000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "72f50831-2817-4d91-8cdb-933a43ee27ce",
+        "sku": "WC26-ADIDAS-GER-JZ4559-WHITE-L",
+        "size": "L",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2290000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "8825acbe-05c5-46e2-abaf-58b15b0a6300",
+        "sku": "WC26-ADIDAS-GER-JZ4559-WHITE-XXL",
+        "size": "XXL",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2290000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "a7beb9fa-a922-420f-a7df-0df7092f744b",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726113/smart-sportswear/products/cugcnsisytiblj0aiadc.jpg",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "81d9ca47-9295-4e11-9a5c-bb6ca31a369e",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726115/smart-sportswear/products/ytfazwgxg9rt9lic6hty.jpg",
+        "publicId": null,
+        "sortOrder": 1
+      },
+      {
+        "id": "a1931a1e-ebd0-4a38-92ad-b65a5d1a5cf6",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726120/smart-sportswear/products/pbh1nwzm8vd8cj7za4g3.jpg",
+        "publicId": null,
+        "sortOrder": 2
+      }
+    ]
+  },
+  {
+    "productId": "540290b7-2904-4567-89d1-51e0f49d7e8e",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Áo chạy bộ dài tay Uni Cloud",
+    "description": "Áo chạy bộ dài tay unisex màu trắng, phù hợp thời tiết mát. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "REGULAR",
+      "material": "POLYESTER",
+      "pilot_code": "PILOT-TOP-003",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "0acdb54a-5603-4a5c-a5da-52105459113a",
+        "sku": "PILOT-TOP-003-WHITE-XL",
+        "size": "XL",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 499000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "1015c578-4f1e-4c03-8a2c-6e1829cd67f1",
+        "sku": "PILOT-TOP-003-WHITE-L",
+        "size": "L",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 499000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "2d6fb655-33ea-4aec-bcec-fe442b2705a9",
+        "sku": "PILOT-TOP-003-WHITE-XS",
+        "size": "XS",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 499000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "471ebfcb-1e7f-4cc8-b49f-d1f84761476a",
+        "sku": "PILOT-TOP-003-WHITE-S",
+        "size": "S",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 499000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "4844c3bd-2b75-40a3-aee1-f52ed6c99261",
+        "sku": "PILOT-TOP-003-WHITE-M",
+        "size": "M",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 499000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "7fc2e53e-1266-4077-857a-8ccf6cfc0277",
+        "sku": "PILOT-TOP-003-WHITE-XXL",
+        "size": "XXL",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 499000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "a504cc85-da27-47ad-8ccf-e8f14a218cdf",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707123/smart-sportswear/products/v3qyywnct8id2akuikjm.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "7e2299c8-d55b-45ea-9f3a-ba0bcce3079c",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707128/smart-sportswear/products/pmcimfkcrnm1t3qbyofi.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "57d9cced-fa73-46d7-b3f8-771b4818f78d",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Áo chạy bộ nam Aero Navy",
+    "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ATHLETIC",
+      "material": "POLYESTER",
+      "pilot_code": "PILOT-TOP-001",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "0d69e742-fa66-4665-8a45-756d76ee0b54",
+        "sku": "PILOT-TOP-001-NAVY-M",
+        "size": "M",
+        "color": "Xanh navy",
+        "colorFamily": null,
+        "price": 429000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "3bc14ea4-eb82-4f8c-a83a-53bba75ee20b",
+        "sku": "PILOT-TOP-001-NAVY-XL",
+        "size": "XL",
+        "color": "Xanh navy",
+        "colorFamily": null,
+        "price": 429000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "a2098aa6-4651-47cc-bf7f-85835f5873f5",
+        "sku": "PILOT-TOP-001-NAVY-XXL",
+        "size": "XXL",
+        "color": "Xanh navy",
+        "colorFamily": null,
+        "price": 429000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "cedf5b69-5445-4e0c-994d-43cd34c15b20",
+        "sku": "PILOT-TOP-001-NAVY-S",
+        "size": "S",
+        "color": "Xanh navy",
+        "colorFamily": null,
+        "price": 429000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "fb5bd9c1-09fb-4ecc-88bb-febea1ef053c",
+        "sku": "PILOT-TOP-001-NAVY-L",
+        "size": "L",
+        "color": "Xanh navy",
+        "colorFamily": null,
+        "price": 429000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "17aa8023-05af-4bf5-8822-fb2dbad256e8",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707063/smart-sportswear/products/ua1yesn5exy8sqda5ybk.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "9bc17fc4-0f23-444a-92d8-1b80d8ad40b1",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707068/smart-sportswear/products/bclves7uuwbm4cgunsja.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "5ea045bb-cdea-48b9-a72e-b72a2aa8324c",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Áo tập bóng đá nam Blaze Red",
+    "description": "Áo tập bóng đá nam màu đỏ với các mảng lưới thoáng khí. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ATHLETIC",
+      "material": "POLYESTER_MESH",
+      "pilot_code": "PILOT-TOP-004",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "2ad2a49c-34ae-4844-85d5-e1c0541c7e48",
+        "sku": "PILOT-TOP-004-RED-XXL",
+        "size": "XXL",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 459000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "831e0d37-7c7a-4d01-85cc-3284c55f5673",
+        "sku": "PILOT-TOP-004-RED-L",
+        "size": "L",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 459000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "8c92b313-e5dd-42c0-b512-9e35a11fbd21",
+        "sku": "PILOT-TOP-004-RED-M",
+        "size": "M",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 459000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "b92506ae-146e-4dbd-bd95-b4dbe770b667",
+        "sku": "PILOT-TOP-004-RED-S",
+        "size": "S",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 459000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "e434067c-3d54-459f-9201-31c89eada089",
+        "sku": "PILOT-TOP-004-RED-XL",
+        "size": "XL",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 459000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "5a7e4aa5-194e-432f-87b5-f6b970bca3e3",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707168/smart-sportswear/products/hd4lzf06ikipmkzbgb2o.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "265315de-1f65-483c-9dfb-1158af5186f8",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707181/smart-sportswear/products/d0ven30badjy5woc8oby.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "5f2e358b-ce0f-4400-ab0b-76aa4a575728",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Quần track chạy bộ Uni Forest",
+    "description": "Quần track chạy bộ unisex màu xanh lá, có khóa cổ chân. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "5804f7be-bc21-4e2c-8ea2-82847a7be1fe",
+    "category": "Quần thể thao",
+    "categorySlug": "quan-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "TAPERED",
+      "material": "WATER_RESISTANT_WOVEN",
+      "pilot_code": "PILOT-BOTTOM-006",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "2b6fadd2-23a9-42d1-a30e-6d28c5759e04",
+        "sku": "PILOT-BOTTOM-006-GREEN-XL",
+        "size": "XL",
+        "color": "Xanh lá",
+        "colorFamily": null,
+        "price": 599000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "3655234f-b449-4cd3-8891-552934841e80",
+        "sku": "PILOT-BOTTOM-006-GREEN-XXL",
+        "size": "XXL",
+        "color": "Xanh lá",
+        "colorFamily": null,
+        "price": 599000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "ad079f72-c9e1-4481-aab1-eb6efec3cf4e",
+        "sku": "PILOT-BOTTOM-006-GREEN-L",
+        "size": "L",
+        "color": "Xanh lá",
+        "colorFamily": null,
+        "price": 599000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "b3a4d132-243b-4d13-a917-97d70f443e60",
+        "sku": "PILOT-BOTTOM-006-GREEN-M",
+        "size": "M",
+        "color": "Xanh lá",
+        "colorFamily": null,
+        "price": 599000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "cd73daff-e7f4-4fb4-a15e-dc9e74c9511c",
+        "sku": "PILOT-BOTTOM-006-GREEN-XS",
+        "size": "XS",
+        "color": "Xanh lá",
+        "colorFamily": null,
+        "price": 599000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "eb5d3124-b7ae-40ac-9c93-72cb3a51cebc",
+        "sku": "PILOT-BOTTOM-006-GREEN-S",
+        "size": "S",
+        "color": "Xanh lá",
+        "colorFamily": null,
+        "price": 599000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "0c4a98ad-f765-447b-8eeb-7ad4183014cc",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707342/smart-sportswear/products/r5rhw0sppyg1jsqi10cy.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "305fe6a2-2f71-4337-a1ce-62916787b487",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707346/smart-sportswear/products/bym0knmi5qfsrvroa11l.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "6097e7d9-4f3f-4378-9cae-da3626da0b47",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "England 2026 Stadium Home Jersey",
+    "description": "England 2026 Stadium Home Jersey, brand product code IB5290-100. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "team": "ENGLAND",
+      "kit_type": "HOME",
+      "image_usage": "PERSONAL_EDUCATIONAL_REFERENCE",
+      "price_basis": "PROJECT_DEMO_VND",
+      "catalog_dataset": "world-cup-2026-official-store-reference",
+      "inventory_basis": "PROJECT_DEMO_STOCK",
+      "brand_product_code": "IB5290-100",
+      "catalog_record_code": "WC26-NIKE-ENG-IB5290-100",
+      "official_source_page": "https://www.nike.com/gb/t/england-national-team-2026-stadium-home-mens-nike-dri-fit-football-shirt-UkzrxF5r/IB5290-100",
+      "catalog_dataset_version": "1.0.0"
+    },
+    "variants": [
+      {
+        "id": "20d17e80-ee5c-4a0d-a26b-51c5c597af52",
+        "sku": "WC26-NIKE-ENG-IB5290-100-WHITE-M",
+        "size": "M",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "63dfeb3a-3706-408d-8803-209176267ee4",
+        "sku": "WC26-NIKE-ENG-IB5290-100-WHITE-L",
+        "size": "L",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "6acc85c8-017e-43a0-b6a5-32447e61cd9b",
+        "sku": "WC26-NIKE-ENG-IB5290-100-WHITE-XXL",
+        "size": "XXL",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "7341a942-2309-4eb7-9280-2c5e6ef7ac49",
+        "sku": "WC26-NIKE-ENG-IB5290-100-WHITE-XL",
+        "size": "XL",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "d84c8394-cd82-40d2-8449-9afcddb2a6a1",
+        "sku": "WC26-NIKE-ENG-IB5290-100-WHITE-S",
+        "size": "S",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "38346a1b-9e5f-43ef-a33d-0b32c8407793",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726165/smart-sportswear/products/zrzsquhsqbvzhrefsyxu.jpg",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "4108ac9f-7a32-42b2-8513-620960014ea8",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726169/smart-sportswear/products/dbhhxabzg75auwhdj663.jpg",
+        "publicId": null,
+        "sortOrder": 1
+      },
+      {
+        "id": "69318dda-2ba2-4012-b935-dac079281531",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726174/smart-sportswear/products/bghryhxhiq8mxzvxmjmk.jpg",
+        "publicId": null,
+        "sortOrder": 2
+      },
+      {
+        "id": "fc439f79-d64b-479e-9cb7-2761259070ad",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726178/smart-sportswear/products/fzfuw6ebrvh295wjrerg.jpg",
+        "publicId": null,
+        "sortOrder": 3
+      }
+    ]
+  },
+  {
+    "productId": "6107cf10-7312-43fd-92b0-f41eaec1dfed",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Giày chạy bộ nam Cobalt Ride",
+    "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "2c9866f0-f27c-48a8-992c-9eee08989850",
+    "category": "Giày thể thao",
+    "categorySlug": "giay-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "NEUTRAL",
+      "material": "ENGINEERED_MESH",
+      "pilot_code": "PILOT-SHOE-001",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "10334164-4f29-4df6-8210-99fa2281ecee",
+        "sku": "PILOT-SHOE-001-BLUE-40",
+        "size": "40",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 1399000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "4589daf2-399c-4c69-babf-6b528f290246",
+        "sku": "PILOT-SHOE-001-BLUE-43",
+        "size": "43",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 1399000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "8f8f555b-dcc4-4adb-9256-2b8d1677bc64",
+        "sku": "PILOT-SHOE-001-BLUE-42",
+        "size": "42",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 1399000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "98e2951a-47bc-4209-8462-7756af8f4ea7",
+        "sku": "PILOT-SHOE-001-BLUE-41",
+        "size": "41",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 1399000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "e108d348-96b2-4fca-b151-20825809aed0",
+        "sku": "PILOT-SHOE-001-BLUE-44",
+        "size": "44",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 1399000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "e76dc280-2c63-4fcc-83c2-6d40ef63d709",
+        "sku": "PILOT-SHOE-001-BLUE-45",
+        "size": "45",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 1399000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "a2d2caef-1f88-4c4f-acb3-26459b123ccd",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707355/smart-sportswear/products/gaevpecm6tox75lnx9lv.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "4f324302-84dd-4b41-a76a-53fbc57cd35e",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707359/smart-sportswear/products/kpzxzamiebj3xf6x5u9m.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "653fed24-05ef-4cdf-bd91-47bce61c5f46",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Brazil 2026 Stadium Home Jersey",
+    "description": "Brazil 2026 Stadium Home Jersey, brand product code IF7054-724. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "team": "BRAZIL",
+      "kit_type": "HOME",
+      "image_usage": "PERSONAL_EDUCATIONAL_REFERENCE",
+      "price_basis": "PROJECT_DEMO_VND",
+      "catalog_dataset": "world-cup-2026-official-store-reference",
+      "inventory_basis": "PROJECT_DEMO_STOCK",
+      "brand_product_code": "IF7054-724",
+      "catalog_record_code": "WC26-NIKE-BRA-IF7054-724",
+      "official_source_page": "https://www.nike.com/t/brazil-national-team-2026-stadium-home-mens-nike-dri-fit-soccer-jersey-GLz3n7bY/IF7054-724",
+      "catalog_dataset_version": "1.0.0"
+    },
+    "variants": [
+      {
+        "id": "592d180b-808a-45aa-8a1c-e91fd66e75a2",
+        "sku": "WC26-NIKE-BRA-IF7054-724-YELLOW-M",
+        "size": "M",
+        "color": "Vàng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "6c1f4b19-8120-4e15-9d3c-3316c272f4e4",
+        "sku": "WC26-NIKE-BRA-IF7054-724-YELLOW-XXL",
+        "size": "XXL",
+        "color": "Vàng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "75ca2e1c-2243-4ff6-bc9b-d229e62b5eef",
+        "sku": "WC26-NIKE-BRA-IF7054-724-YELLOW-L",
+        "size": "L",
+        "color": "Vàng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "c4263f90-e87c-43b9-892a-b2a332dfbe7e",
+        "sku": "WC26-NIKE-BRA-IF7054-724-YELLOW-S",
+        "size": "S",
+        "color": "Vàng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "da6f0992-5bc0-4fb5-a792-857d09aa75b0",
+        "sku": "WC26-NIKE-BRA-IF7054-724-YELLOW-XL",
+        "size": "XL",
+        "color": "Vàng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "fa8c066f-ee80-45f2-8dbc-bce801a15cd1",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726130/smart-sportswear/products/grd1wxhmf7ysmqm97q8n.jpg",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "d8f05aac-f6fc-4a30-a421-ab6aaaa95267",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726133/smart-sportswear/products/ba9wrp0cqtopagx4yubv.jpg",
+        "publicId": null,
+        "sortOrder": 1
+      },
+      {
+        "id": "8338d24b-c07a-4ccb-9654-98c3390c071e",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726137/smart-sportswear/products/znwrzjwmgobibtw1paju.jpg",
+        "publicId": null,
+        "sortOrder": 2
+      },
+      {
+        "id": "61c57ae6-54a3-4617-89d3-d121f20d0c2f",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726140/smart-sportswear/products/q06t5gnbztiygom1nk5z.jpg",
+        "publicId": null,
+        "sortOrder": 3
+      }
+    ]
+  },
+  {
+    "productId": "6a3f7f37-3340-4432-94e9-fd46990a3878",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Bộ bóng đá Uni Forest Line",
+    "description": "Bộ bóng đá unisex xanh lá gồm áo và quần đồng bộ. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "a80d50be-58ad-4de7-be3b-1614cf11acb2",
+    "category": "Đồng phục thể thao",
+    "categorySlug": "dong-phuc-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "REGULAR",
+      "material": "POLYESTER_MESH",
+      "pilot_code": "PILOT-UNIFORM-003",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "17dc5b54-a3bc-425f-8c7a-93e2e87328e9",
+        "sku": "PILOT-UNIFORM-003-GREEN-XXL",
+        "size": "XXL",
+        "color": "Xanh lá",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "17fe96d2-5f61-4eec-86e4-0c18cd704bfa",
+        "sku": "PILOT-UNIFORM-003-GREEN-XL",
+        "size": "XL",
+        "color": "Xanh lá",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "77ed9072-21af-49ca-870c-eb732d639d9e",
+        "sku": "PILOT-UNIFORM-003-GREEN-L",
+        "size": "L",
+        "color": "Xanh lá",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "835c8daf-5e95-4dd3-824c-d5a7e92f1c57",
+        "sku": "PILOT-UNIFORM-003-GREEN-S",
+        "size": "S",
+        "color": "Xanh lá",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "89343585-09af-47bd-bfe0-a816a06d2d68",
+        "sku": "PILOT-UNIFORM-003-GREEN-XS",
+        "size": "XS",
+        "color": "Xanh lá",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "8efdbcaa-dfbe-44f5-96f8-5e4eb9672be7",
+        "sku": "PILOT-UNIFORM-003-GREEN-M",
+        "size": "M",
+        "color": "Xanh lá",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "6102b96a-0e2d-47d7-b087-be0cc7c27679",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707470/smart-sportswear/products/nzzledybzvgabxy3ocxv.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "b5fe10c4-718f-4838-ae5c-c44528a54983",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707483/smart-sportswear/products/j9feqte9xdne8efrj2ek.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "6fcb00e0-cee9-410f-9c3d-9094769ce3bc",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Giày futsal Uni Red Court",
+    "description": "Giày futsal unisex màu đỏ với đế cao su bám sân. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "2c9866f0-f27c-48a8-992c-9eee08989850",
+    "category": "Giày thể thao",
+    "categorySlug": "giay-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "INDOOR",
+      "material": "SYNTHETIC_UPPER",
+      "pilot_code": "PILOT-SHOE-006",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "11a1357a-dca0-4183-b893-322978d6130e",
+        "sku": "PILOT-SHOE-006-RED-43",
+        "size": "43",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 1099000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "17ef6eb1-c0f3-47e2-b1b9-90b2b80cadd1",
+        "sku": "PILOT-SHOE-006-RED-44",
+        "size": "44",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 1099000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "6a103b95-c396-40d2-b3f2-8d8e576ca4cd",
+        "sku": "PILOT-SHOE-006-RED-42",
+        "size": "42",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 1099000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "a3c2b171-e41f-4383-94bc-9478c29f0340",
+        "sku": "PILOT-SHOE-006-RED-39",
+        "size": "39",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 1099000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "ca169d27-9f85-431c-bda5-03f2f8dee6fe",
+        "sku": "PILOT-SHOE-006-RED-40",
+        "size": "40",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 1099000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "cc6404fb-74c6-4842-a51f-4d941de3995d",
+        "sku": "PILOT-SHOE-006-RED-38",
+        "size": "38",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 1099000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "d3ee77ce-a310-4b34-9c69-6d41d169050c",
+        "sku": "PILOT-SHOE-006-RED-41",
+        "size": "41",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 1099000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "ef1deb5d-d57c-4f5c-a7fa-4729d3cad0a4",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707431/smart-sportswear/products/vplyvioo1hct60oc1djm.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "f14bbc23-4c39-4eb9-bab4-3d65af52e68c",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707435/smart-sportswear/products/a4nwh37gf4uoy8u1xobh.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "73c01f88-cb97-48bb-83c4-ffdc20ad36db",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Băng tay thể thao Royal Pair",
+    "description": "Cặp băng cổ tay thể thao màu xanh dương, thấm hút tốt. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "22a8a00f-e4a0-4795-97bb-1f66891cb095",
+    "category": "Phụ kiện thể thao",
+    "categorySlug": "phu-kien-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ONE_SIZE",
+      "material": "COTTON_ELASTANE",
+      "pilot_code": "PILOT-ACCESSORY-002",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "b359e398-459c-4a31-aa27-beebbf55125a",
+        "sku": "PILOT-ACCESSORY-002-BLUE-ONE_SIZE",
+        "size": "Một kích cỡ",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 129000.0,
+        "availableQuantity": 35,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "094139d3-877f-48a6-84e1-bdb96380c8ce",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707566/smart-sportswear/products/vibhrhfxsxpgkxs5nnpw.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "789b35bc-0b40-4143-8731-8120a0c25be6",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707570/smart-sportswear/products/luxljvhg4jif51ewyese.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "770314ec-4470-4d79-a42c-d779c2ce616c",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Tất bóng đá White Match",
+    "description": "Cặp tất bóng đá cao cổ màu trắng, dệt gân và có đệm chân. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "22a8a00f-e4a0-4795-97bb-1f66891cb095",
+    "category": "Phụ kiện thể thao",
+    "categorySlug": "phu-kien-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ONE_SIZE",
+      "material": "POLYESTER_ELASTANE",
+      "pilot_code": "PILOT-ACCESSORY-003",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "e0839599-4dc1-468e-98dd-14272837f737",
+        "sku": "PILOT-ACCESSORY-003-WHITE-ONE_SIZE",
+        "size": "Một kích cỡ",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 159000.0,
+        "availableQuantity": 31,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "d42f6160-23f1-48ac-8cc6-bff11b5960eb",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707576/smart-sportswear/products/d2r48apbypoin3v1untq.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "97b4ce89-2688-485d-a55e-27dedba8d322",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707613/smart-sportswear/products/p5x9ht1wxfltiilmfhiu.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "773289df-121a-4124-beba-bee575eb3b24",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "France 2026 Stadium Home Jersey",
+    "description": "France 2026 Stadium Home Jersey, brand product code IB5300-480. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "team": "FRANCE",
+      "kit_type": "HOME",
+      "image_usage": "PERSONAL_EDUCATIONAL_REFERENCE",
+      "price_basis": "PROJECT_DEMO_VND",
+      "catalog_dataset": "world-cup-2026-official-store-reference",
+      "inventory_basis": "PROJECT_DEMO_STOCK",
+      "brand_product_code": "IB5300-480",
+      "catalog_record_code": "WC26-NIKE-FRA-IB5300-480",
+      "official_source_page": "https://www.nike.com/t/france-national-team-2026-stadium-home-mens-nike-dri-fit-soccer-jersey-T0lfLEZh",
+      "catalog_dataset_version": "1.0.0"
+    },
+    "variants": [
+      {
+        "id": "0334606d-d6ab-4eeb-bc9c-bd02b197ab1e",
+        "sku": "WC26-NIKE-FRA-IB5300-480-BLUE-XL",
+        "size": "XL",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "35e04c64-34b4-4b32-9668-595a0f95f770",
+        "sku": "WC26-NIKE-FRA-IB5300-480-BLUE-S",
+        "size": "S",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "85eb741e-24f8-4131-816b-0a640b7947e1",
+        "sku": "WC26-NIKE-FRA-IB5300-480-BLUE-L",
+        "size": "L",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "88332a6c-5a88-4560-a70c-95e597143bb1",
+        "sku": "WC26-NIKE-FRA-IB5300-480-BLUE-M",
+        "size": "M",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "e31d3d7b-c0ae-423b-9472-97e28576fbaf",
+        "sku": "WC26-NIKE-FRA-IB5300-480-BLUE-XXL",
+        "size": "XXL",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "7569134b-49a3-48ed-9e46-91bb0ded3b69",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726148/smart-sportswear/products/iiy4egkbbwg1qfd0uprx.jpg",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "dfbb6109-7981-4377-ada0-63047d54757e",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726151/smart-sportswear/products/lggdywaopk1mbojel5a5.jpg",
+        "publicId": null,
+        "sortOrder": 1
+      },
+      {
+        "id": "09dca9b4-4920-4c8b-a53f-878393bbdb5d",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726154/smart-sportswear/products/rjykvlqlrsbtee3drwzr.jpg",
+        "publicId": null,
+        "sortOrder": 2
+      },
+      {
+        "id": "d2e51786-b683-40c2-9f68-161e4fc203e5",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726157/smart-sportswear/products/nwedaj4cdacsqlbm1dlj.jpg",
+        "publicId": null,
+        "sortOrder": 3
+      }
+    ]
+  },
+  {
+    "productId": "7d5358ac-bc24-4c8e-b3a0-52523f3d390a",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Giày đá bóng nữ Turf Spark",
+    "description": "Giày đá bóng sân cỏ nhân tạo nữ màu vàng nổi bật. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "2c9866f0-f27c-48a8-992c-9eee08989850",
+    "category": "Giày thể thao",
+    "categorySlug": "giay-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "TURF",
+      "material": "SYNTHETIC_UPPER",
+      "pilot_code": "PILOT-SHOE-005",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "46624331-6fa3-4905-99c8-a212e652ba25",
+        "sku": "PILOT-SHOE-005-YELLOW-38",
+        "size": "38",
+        "color": "Vàng",
+        "colorFamily": null,
+        "price": 1199000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "5b5b4069-a784-4941-917c-d99c3d965eaf",
+        "sku": "PILOT-SHOE-005-YELLOW-41",
+        "size": "41",
+        "color": "Vàng",
+        "colorFamily": null,
+        "price": 1199000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "6b2c92b5-5abd-4656-af14-e758535492cd",
+        "sku": "PILOT-SHOE-005-YELLOW-40",
+        "size": "40",
+        "color": "Vàng",
+        "colorFamily": null,
+        "price": 1199000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "7ae5d21a-52f1-4a31-ad68-10b096a5ff44",
+        "sku": "PILOT-SHOE-005-YELLOW-36",
+        "size": "36",
+        "color": "Vàng",
+        "colorFamily": null,
+        "price": 1199000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "8ebc2fc4-37e5-4312-bb43-8905e9576920",
+        "sku": "PILOT-SHOE-005-YELLOW-37",
+        "size": "37",
+        "color": "Vàng",
+        "colorFamily": null,
+        "price": 1199000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "d3211c98-384d-42d0-959c-04ce769ebb08",
+        "sku": "PILOT-SHOE-005-YELLOW-39",
+        "size": "39",
+        "color": "Vàng",
+        "colorFamily": null,
+        "price": 1199000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "1050f8f2-2c5a-4285-a6eb-595c3777a369",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707417/smart-sportswear/products/mvvazbpmdryngzamnzng.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "427c873f-774c-4e02-9cb8-c190521c98bf",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707421/smart-sportswear/products/ssryq7xmlveshzmda2mk.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Argentina 2026 Home Jersey",
+    "description": "Argentina 2026 Home Jersey, brand product code JM8396. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "team": "ARGENTINA",
+      "kit_type": "HOME",
+      "image_usage": "PERSONAL_EDUCATIONAL_REFERENCE",
+      "price_basis": "PROJECT_DEMO_VND",
+      "catalog_dataset": "world-cup-2026-official-store-reference",
+      "inventory_basis": "PROJECT_DEMO_STOCK",
+      "brand_product_code": "JM8396",
+      "catalog_record_code": "WC26-ADIDAS-ARG-JM8396",
+      "official_source_page": "https://www.adidas.com/us/argentina-26-home-jersey/JM8396.html",
+      "catalog_dataset_version": "1.0.0"
+    },
+    "variants": [
+      {
+        "id": "3a233342-96c1-494c-a337-8e3f12bd5602",
+        "sku": "WC26-ADIDAS-ARG-JM8396-WHITE-XL",
+        "size": "XL",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "4d3dea1a-4677-4795-98c9-5c68d077da26",
+        "sku": "WC26-ADIDAS-ARG-JM8396-WHITE-L",
+        "size": "L",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "8b32d219-14e9-4722-a39b-29bce83ec76f",
+        "sku": "WC26-ADIDAS-ARG-JM8396-WHITE-M",
+        "size": "M",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "b58ca2ac-01ff-4f58-9dc3-06438cbf31af",
+        "sku": "WC26-ADIDAS-ARG-JM8396-WHITE-XXL",
+        "size": "XXL",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "bfb4eb00-1918-441b-ba41-bbe27247a4f8",
+        "sku": "WC26-ADIDAS-ARG-JM8396-WHITE-S",
+        "size": "S",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 2490000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "8af7d760-3e1c-4235-a243-46374859c37a",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726025/smart-sportswear/products/jr0tx9w8em0oddw55nov.jpg",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "1db1caea-b0cd-4797-9862-054392eb5cd8",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726091/smart-sportswear/products/jurcpjhggi5w7umz2ydl.jpg",
+        "publicId": null,
+        "sortOrder": 1
+      },
+      {
+        "id": "b2e63ad0-c995-451a-b8f8-c3e0bb684c3b",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726093/smart-sportswear/products/dzxysdek4ldr7kysomoy.jpg",
+        "publicId": null,
+        "sortOrder": 2
+      }
+    ]
+  },
+  {
+    "productId": "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Áo giữ nhiệt bóng đá Uni Core",
+    "description": "Áo giữ nhiệt bóng đá unisex màu đen, thiết kế dài tay. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "SLIM",
+      "material": "THERMAL_POLYESTER",
+      "pilot_code": "PILOT-TOP-006",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "12fbc94a-442a-4385-ad90-d0f461ce50f9",
+        "sku": "PILOT-TOP-006-BLACK-S",
+        "size": "S",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 579000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "1af5ffe1-c388-4e43-816c-9ee28cf9fc93",
+        "sku": "PILOT-TOP-006-BLACK-XL",
+        "size": "XL",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 579000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "8c98f5fe-20ed-4023-8052-5f08fbeec680",
+        "sku": "PILOT-TOP-006-BLACK-XXL",
+        "size": "XXL",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 579000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "98773703-c7e6-496d-84ef-c9e19fbc52d6",
+        "sku": "PILOT-TOP-006-BLACK-M",
+        "size": "M",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 579000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "e1c3a07c-7ffa-4298-bfa2-ddfa0c0cadbb",
+        "sku": "PILOT-TOP-006-BLACK-L",
+        "size": "L",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 579000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "f28f1ee3-c754-4d01-8d7d-25f167a1fe3f",
+        "sku": "PILOT-TOP-006-BLACK-XS",
+        "size": "XS",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 579000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "7a749aad-3d5b-4c49-8e06-3930370f1dd9",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707204/smart-sportswear/products/k5kn1r9vjjen3fe6xt34.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "06578bd0-de93-4d77-bf88-a157399382d1",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707208/smart-sportswear/products/davz7eg5cha5kh1hjgxc.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "8659098d-5dcb-4a94-9ed8-ed8f8345288e",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Belgium 2026 Home Jersey",
+    "description": "Belgium 2026 Home Jersey, brand product code JM8381. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "team": "BELGIUM",
+      "kit_type": "HOME",
+      "image_usage": "PERSONAL_EDUCATIONAL_REFERENCE",
+      "price_basis": "PROJECT_DEMO_VND",
+      "catalog_dataset": "world-cup-2026-official-store-reference",
+      "inventory_basis": "PROJECT_DEMO_STOCK",
+      "brand_product_code": "JM8381",
+      "catalog_record_code": "WC26-ADIDAS-BEL-JM8381",
+      "official_source_page": "https://www.adidas.com/us/belgium-26-home-jersey/JM8381.html",
+      "catalog_dataset_version": "1.0.0"
+    },
+    "variants": [
+      {
+        "id": "1b366248-57c7-493d-bae8-b08efe41dc17",
+        "sku": "WC26-ADIDAS-BEL-JM8381-RED-XXL",
+        "size": "XXL",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 2290000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "2444b2aa-dc66-42c3-93a2-f70e14ebadd0",
+        "sku": "WC26-ADIDAS-BEL-JM8381-RED-M",
+        "size": "M",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 2290000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "38759d30-cff4-4557-9dda-93cbba9c24cf",
+        "sku": "WC26-ADIDAS-BEL-JM8381-RED-XL",
+        "size": "XL",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 2290000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "84675628-aed4-44a1-96b3-b1e6fd036311",
+        "sku": "WC26-ADIDAS-BEL-JM8381-RED-L",
+        "size": "L",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 2290000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "edf70e8c-6f1b-4cce-8927-299b60e21825",
+        "sku": "WC26-ADIDAS-BEL-JM8381-RED-S",
+        "size": "S",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 2290000.0,
+        "availableQuantity": 8,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "419d4e64-0002-42ee-bceb-0c013c465512",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726100/smart-sportswear/products/olaykifsqqhsy57mumpl.jpg",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "f7c40c2d-7440-4e8d-adca-57337a984d95",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726103/smart-sportswear/products/elvktejronwdmkja1obb.jpg",
+        "publicId": null,
+        "sortOrder": 1
+      },
+      {
+        "id": "261f811c-5170-4534-99cb-fff93c505314",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791726105/smart-sportswear/products/ojrglwfb8zn7j55rte9m.jpg",
+        "publicId": null,
+        "sortOrder": 2
+      }
+    ]
+  },
+  {
+    "productId": "90df2223-3c14-49cf-822f-207603429950",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Giày chạy bộ Uni Pure Step",
+    "description": "Giày chạy bộ unisex màu trắng, đế ổn định và êm. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "2c9866f0-f27c-48a8-992c-9eee08989850",
+    "category": "Giày thể thao",
+    "categorySlug": "giay-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "STABLE",
+      "material": "KNIT_MESH",
+      "pilot_code": "PILOT-SHOE-003",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "17656b62-fefe-4f78-a5a7-69f22718d8ee",
+        "sku": "PILOT-SHOE-003-WHITE-43",
+        "size": "43",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 1499000.0,
+        "availableQuantity": 9,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "580877cf-8bba-4bfd-a8cd-8e2c8ebfe2e8",
+        "sku": "PILOT-SHOE-003-WHITE-39",
+        "size": "39",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 1499000.0,
+        "availableQuantity": 9,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "74fdd01e-9ed3-487b-a462-d9cb8c2e4f05",
+        "sku": "PILOT-SHOE-003-WHITE-42",
+        "size": "42",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 1499000.0,
+        "availableQuantity": 9,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "9d0c9323-3c1d-45ee-acc8-5d2572b6ff38",
+        "sku": "PILOT-SHOE-003-WHITE-44",
+        "size": "44",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 1499000.0,
+        "availableQuantity": 9,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "b5835bb2-b4cf-463e-a660-e1079b42dbfa",
+        "sku": "PILOT-SHOE-003-WHITE-40",
+        "size": "40",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 1499000.0,
+        "availableQuantity": 9,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "f51dacad-43c1-4058-b8a5-868632ad708f",
+        "sku": "PILOT-SHOE-003-WHITE-41",
+        "size": "41",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 1499000.0,
+        "availableQuantity": 9,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "fd89f2e8-6037-4066-9637-c701ecc75250",
+        "sku": "PILOT-SHOE-003-WHITE-38",
+        "size": "38",
+        "color": "Trắng",
+        "colorFamily": null,
+        "price": 1499000.0,
+        "availableQuantity": 9,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "7a3ed951-1bfc-43b8-86a4-21139cb91869",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707382/smart-sportswear/products/evddxnhjrvrarxglepwj.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "a71f004b-17c9-4cf9-9e23-981b8b8c2f17",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707386/smart-sportswear/products/pkvioftwxcktl88gcona.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "a1192013-eeb9-4302-80d2-28f5f609857d",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Áo tank chạy bộ nữ Coral Flow",
+    "description": "Áo tank chạy bộ nữ màu coral, nhẹ và thoáng khí. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "SLIM",
+      "material": "POLYESTER_ELASTANE",
+      "pilot_code": "PILOT-TOP-002",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "3d0d7e4c-f3b1-4e98-bd34-0c55d9b3fd75",
+        "sku": "PILOT-TOP-002-PINK-S",
+        "size": "S",
+        "color": "Hồng",
+        "colorFamily": null,
+        "price": 389000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "7bc3e803-deda-49c8-bee2-e8724a0004b7",
+        "sku": "PILOT-TOP-002-PINK-M",
+        "size": "M",
+        "color": "Hồng",
+        "colorFamily": null,
+        "price": 389000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "9b187d14-0cf6-4c8a-888f-b02395ca1699",
+        "sku": "PILOT-TOP-002-PINK-L",
+        "size": "L",
+        "color": "Hồng",
+        "colorFamily": null,
+        "price": 389000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "cf3d59d2-b308-424c-94af-fd987b005e34",
+        "sku": "PILOT-TOP-002-PINK-XL",
+        "size": "XL",
+        "color": "Hồng",
+        "colorFamily": null,
+        "price": 389000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "f81c81d6-155f-409c-b59c-41af396e62a3",
+        "sku": "PILOT-TOP-002-PINK-XS",
+        "size": "XS",
+        "color": "Hồng",
+        "colorFamily": null,
+        "price": 389000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "bf58597c-294f-4542-87fd-6fdd13f43557",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707077/smart-sportswear/products/agzv5clibsoaoocczypk.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "064a80b8-1fb6-4d7a-bf06-7345a86f4396",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707081/smart-sportswear/products/wusq7if796tg9ud4yspg.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "a32aa095-ad50-496a-88a6-bbbf4705a443",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Bộ bóng đá nam Crimson Unity",
+    "description": "Bộ bóng đá nam màu đỏ gồm áo và quần đồng bộ. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "a80d50be-58ad-4de7-be3b-1614cf11acb2",
+    "category": "Đồng phục thể thao",
+    "categorySlug": "dong-phuc-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ATHLETIC",
+      "material": "POLYESTER_MESH",
+      "pilot_code": "PILOT-UNIFORM-001",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "0b13cc7b-7beb-42a6-919a-ed897424b459",
+        "sku": "PILOT-UNIFORM-001-RED-XL",
+        "size": "XL",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 699000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "6957b95b-9c3f-4406-9ec7-95489e7c3171",
+        "sku": "PILOT-UNIFORM-001-RED-M",
+        "size": "M",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 699000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "6d52d5cb-9d3b-4033-92df-79ebb994f6b3",
+        "sku": "PILOT-UNIFORM-001-RED-L",
+        "size": "L",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 699000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "75b3eba7-7429-4753-8947-01c3637ec81e",
+        "sku": "PILOT-UNIFORM-001-RED-XXL",
+        "size": "XXL",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 699000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "7a94fc40-4a18-437a-9f63-02e9522a3b4a",
+        "sku": "PILOT-UNIFORM-001-RED-S",
+        "size": "S",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 699000.0,
+        "availableQuantity": 14,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "b0435cbb-8f40-445e-9e42-c25fe1dd157e",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707444/smart-sportswear/products/zeigb2351b8barub7tdk.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "eafa9fd2-f5bc-47d8-9161-285c5d429ad0",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707448/smart-sportswear/products/avjw3ep1o0uvbvh4wqu5.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "a40c8829-74a7-4fbd-beab-63efcdf6efe1",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Áo gió chạy bộ nam Orange Pace",
+    "description": "Áo gió chạy bộ nam màu cam, có lưng thông khí. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "REGULAR",
+      "material": "WATER_RESISTANT_SHELL",
+      "pilot_code": "PILOT-TOP-008",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "915a1129-00bd-4afc-baed-ceb8007a1dd7",
+        "sku": "PILOT-TOP-008-ORANGE-XL",
+        "size": "XL",
+        "color": "Cam",
+        "colorFamily": null,
+        "price": 789000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "957da7ba-119b-4369-ac76-83eb596bf710",
+        "sku": "PILOT-TOP-008-ORANGE-XXL",
+        "size": "XXL",
+        "color": "Cam",
+        "colorFamily": null,
+        "price": 789000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "99607890-3957-459f-9a0b-946faef4c95e",
+        "sku": "PILOT-TOP-008-ORANGE-L",
+        "size": "L",
+        "color": "Cam",
+        "colorFamily": null,
+        "price": 789000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "be0a97e0-0ee4-4566-83b1-797fcff25cc8",
+        "sku": "PILOT-TOP-008-ORANGE-S",
+        "size": "S",
+        "color": "Cam",
+        "colorFamily": null,
+        "price": 789000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "fa14d200-9946-4d9d-b458-9ca90b6397bd",
+        "sku": "PILOT-TOP-008-ORANGE-M",
+        "size": "M",
+        "color": "Cam",
+        "colorFamily": null,
+        "price": 789000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "207cf7db-9c88-48eb-a763-089530c717b6",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707230/smart-sportswear/products/rwyajzpiprdnyyqr2wia.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "6bf116b7-2f2d-4279-ba1e-f9a4f64b715c",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707234/smart-sportswear/products/hyf5remmxy1zskbxcucr.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "aa1c42f1-880b-46c2-ae7c-e8b4fe7fa98c",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Giày đá bóng nam Turf Shadow",
+    "description": "Giày đá bóng sân cỏ nhân tạo nam màu đen, đế đinh thấp. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "2c9866f0-f27c-48a8-992c-9eee08989850",
+    "category": "Giày thể thao",
+    "categorySlug": "giay-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "TURF",
+      "material": "SYNTHETIC_UPPER",
+      "pilot_code": "PILOT-SHOE-004",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "175bb4e8-263e-49e5-b3ba-59768d5665fd",
+        "sku": "PILOT-SHOE-004-BLACK-41",
+        "size": "41",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 1199000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "4ff46a3d-14f4-4899-bbd6-ee876fffd30e",
+        "sku": "PILOT-SHOE-004-BLACK-45",
+        "size": "45",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 1199000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "a6d3e0b1-8082-4a44-b267-cae57b5d3b29",
+        "sku": "PILOT-SHOE-004-BLACK-43",
+        "size": "43",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 1199000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "b4587fb4-bf22-44c4-aa48-ae03a7cba429",
+        "sku": "PILOT-SHOE-004-BLACK-42",
+        "size": "42",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 1199000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "e115acbb-5f11-4181-b28c-fc2aa8c40627",
+        "sku": "PILOT-SHOE-004-BLACK-40",
+        "size": "40",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 1199000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "eecd6672-a02c-41d9-8243-0c14fbf73168",
+        "sku": "PILOT-SHOE-004-BLACK-44",
+        "size": "44",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 1199000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "81c2749c-b9fc-428b-a581-9abdeb18c8a0",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707403/smart-sportswear/products/ojr84oazad8o8s2ajhkj.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "d679cd80-f64f-4766-bc5f-e131321a196d",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707408/smart-sportswear/products/iu7zolfh3wuo7qgf0ndr.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Áo khoác chạy bộ nữ Violet Air",
+    "description": "Áo khoác chạy bộ nữ màu tím, nhẹ và cản gió. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "af33b1ad-859a-4831-9147-7fb84b8c57f7",
+    "category": "Áo thể thao",
+    "categorySlug": "ao-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "SLIM",
+      "material": "LIGHTWEIGHT_SHELL",
+      "pilot_code": "PILOT-TOP-007",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "a3cbd40c-ba24-4d7d-b153-20aa295cc0ac",
+        "sku": "PILOT-TOP-007-PURPLE-XL",
+        "size": "XL",
+        "color": "Tím",
+        "colorFamily": null,
+        "price": 749000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "aadb4cb3-0efe-4f05-832e-c62ac16b37e7",
+        "sku": "PILOT-TOP-007-PURPLE-M",
+        "size": "M",
+        "color": "Tím",
+        "colorFamily": null,
+        "price": 749000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "b006e9d5-c229-43d9-bffe-d6d93a65a80f",
+        "sku": "PILOT-TOP-007-PURPLE-L",
+        "size": "L",
+        "color": "Tím",
+        "colorFamily": null,
+        "price": 749000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "cc9dfe01-372b-49ff-9238-b671fb2fdc8b",
+        "sku": "PILOT-TOP-007-PURPLE-S",
+        "size": "S",
+        "color": "Tím",
+        "colorFamily": null,
+        "price": 749000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "d5fe1fdd-21ed-4a9c-8d8b-da60ed4694a1",
+        "sku": "PILOT-TOP-007-PURPLE-XS",
+        "size": "XS",
+        "color": "Tím",
+        "colorFamily": null,
+        "price": 749000.0,
+        "availableQuantity": 10,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "bfdbd140-2bcd-47ad-addc-8efdb71a5b9d",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707217/smart-sportswear/products/sutvezl5scukcordkw8c.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "bf6e7f33-cede-4856-b4bf-8682ea42d131",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707221/smart-sportswear/products/mz6wq02xsfdn3qm4xp2w.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "b5da50aa-e125-4d69-9993-78c3bf3b9774",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Bộ bóng đá nữ Violet Star",
+    "description": "Bộ bóng đá nữ màu tím viền trắng gồm áo và quần. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "a80d50be-58ad-4de7-be3b-1614cf11acb2",
+    "category": "Đồng phục thể thao",
+    "categorySlug": "dong-phuc-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ATHLETIC",
+      "material": "POLYESTER_MESH",
+      "pilot_code": "PILOT-UNIFORM-005",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "773cc6f2-afd3-4c58-823f-97707fb6e0d4",
+        "sku": "PILOT-UNIFORM-005-PURPLE-XL",
+        "size": "XL",
+        "color": "Tím",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "9959d847-d29e-4993-a969-87dc04cbf972",
+        "sku": "PILOT-UNIFORM-005-PURPLE-S",
+        "size": "S",
+        "color": "Tím",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "a6e53563-85b0-4899-8084-381ceb26bb3a",
+        "sku": "PILOT-UNIFORM-005-PURPLE-L",
+        "size": "L",
+        "color": "Tím",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "b280be67-a1a1-44bb-a89c-3113444b296c",
+        "sku": "PILOT-UNIFORM-005-PURPLE-XS",
+        "size": "XS",
+        "color": "Tím",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "bec0cfa2-d6c3-46eb-a63a-567892c49045",
+        "sku": "PILOT-UNIFORM-005-PURPLE-M",
+        "size": "M",
+        "color": "Tím",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "78cfe835-9516-4fef-aa55-b8a2386042d2",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707531/smart-sportswear/products/bjmijgfqhv8rxbx63irj.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "a024aed2-af4e-40aa-815a-79a371a47a9b",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707535/smart-sportswear/products/fzlmgymdzrhame8rnssz.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "bb20a716-cc78-46bb-8e88-27e4520dbf05",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Bộ bóng đá Uni Orange Pulse",
+    "description": "Bộ bóng đá unisex cam và đen gồm áo và quần đồng bộ. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "a80d50be-58ad-4de7-be3b-1614cf11acb2",
+    "category": "Đồng phục thể thao",
+    "categorySlug": "dong-phuc-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "REGULAR",
+      "material": "POLYESTER_MESH",
+      "pilot_code": "PILOT-UNIFORM-006",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "0c16a9c8-0055-4f48-bb70-81149086838d",
+        "sku": "PILOT-UNIFORM-006-ORANGE-M",
+        "size": "M",
+        "color": "Cam",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "379b0cf0-ab16-4fc0-b6e5-648b70bd54ad",
+        "sku": "PILOT-UNIFORM-006-ORANGE-S",
+        "size": "S",
+        "color": "Cam",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "4ccc2086-614e-4389-8955-b17f8eb10acd",
+        "sku": "PILOT-UNIFORM-006-ORANGE-XXL",
+        "size": "XXL",
+        "color": "Cam",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "50968e41-b191-4253-973c-2a1342d8f94d",
+        "sku": "PILOT-UNIFORM-006-ORANGE-XS",
+        "size": "XS",
+        "color": "Cam",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "541137a8-f620-4ed9-a11b-ddbb013c98f2",
+        "sku": "PILOT-UNIFORM-006-ORANGE-L",
+        "size": "L",
+        "color": "Cam",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "ee40497c-a6f7-4318-9910-1007e9919abd",
+        "sku": "PILOT-UNIFORM-006-ORANGE-XL",
+        "size": "XL",
+        "color": "Cam",
+        "colorFamily": null,
+        "price": 729000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "f331aefd-e6e2-467b-a42f-6f52b0c1e992",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707544/smart-sportswear/products/nt914byg0jzqw0ts8dsd.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "977b9a22-d282-4fca-a89c-53c844c7562b",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707548/smart-sportswear/products/b1ftnuarzywroyo5gswq.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "c440bf6a-164d-4471-9df2-ed9e96bf1a16",
+    "sourceVersion": 3,
+    "status": "ACTIVE",
+    "name": "Ốp bảo vệ ống đồng Red Guard",
+    "description": "Cặp bảo vệ ống đồng bóng đá màu đỏ với lớp đệm đen. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "22a8a00f-e4a0-4795-97bb-1f66891cb095",
+    "category": "Phụ kiện thể thao",
+    "categorySlug": "phu-kien-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ONE_SIZE",
+      "material": "POLYPROPYLENE_EVA",
+      "pilot_code": "PILOT-ACCESSORY-004",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "38410d35-43c8-425f-a432-3132f12dac4c",
+        "sku": "PILOT-ACCESSORY-004-RED-ONE_SIZE",
+        "size": "Một kích cỡ",
+        "color": "Đỏ",
+        "colorFamily": null,
+        "price": 249000.0,
+        "availableQuantity": 28,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "01bed2d1-0819-49ab-a605-8730d8a1cbae",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707620/smart-sportswear/products/p5j9fehpulooch2yib61.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "d12820ab-352d-4f14-9e6e-5cb10831e053",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707624/smart-sportswear/products/ks7qdxxagdmkktghfkoo.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "cab1d97c-88c8-4f4e-8de7-2b7d575197b7",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Quần tập bóng đá nữ Black Drive",
+    "description": "Quần tập bóng đá nữ màu đen, co giãn và thoáng khí. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "5804f7be-bc21-4e2c-8ea2-82847a7be1fe",
+    "category": "Quần thể thao",
+    "categorySlug": "quan-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ATHLETIC",
+      "material": "STRETCH_WOVEN",
+      "pilot_code": "PILOT-BOTTOM-005",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "7a60cc38-6622-41ca-a2a5-b27642545280",
+        "sku": "PILOT-BOTTOM-005-BLACK-L",
+        "size": "L",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 349000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "a6a8aa80-61d4-4b28-9563-d100c635f013",
+        "sku": "PILOT-BOTTOM-005-BLACK-M",
+        "size": "M",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 349000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "a7b84522-f69a-4f1e-80ec-143696724428",
+        "sku": "PILOT-BOTTOM-005-BLACK-XL",
+        "size": "XL",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 349000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "ed60a27f-9649-4758-82e7-5d03e3d45853",
+        "sku": "PILOT-BOTTOM-005-BLACK-S",
+        "size": "S",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 349000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "f1a9e6f4-436f-4bd2-96b4-35b84369fcc0",
+        "sku": "PILOT-BOTTOM-005-BLACK-XS",
+        "size": "XS",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 349000.0,
+        "availableQuantity": 16,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "f3d46837-6d57-4509-bff3-887d0abad933",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707296/smart-sportswear/products/x7wybocccqjwr1smo3x0.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "ca06858f-3471-4c07-93f7-e54434ba0003",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707333/smart-sportswear/products/hm4xzumy5i0uo6ydhi0w.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "e1ff261b-cd2c-4c81-9fc3-c10c1d3c5bdc",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Quần bóng đá nam Royal Kick",
+    "description": "Quần bóng đá nam màu xanh dương, vải lưới nhanh khô. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "5804f7be-bc21-4e2c-8ea2-82847a7be1fe",
+    "category": "Quần thể thao",
+    "categorySlug": "quan-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ATHLETIC",
+      "material": "POLYESTER_MESH",
+      "pilot_code": "PILOT-BOTTOM-004",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "32005067-942c-4864-89a7-fb02b960e2c8",
+        "sku": "PILOT-BOTTOM-004-BLUE-XL",
+        "size": "XL",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 329000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "43c00d82-972f-46e8-8be0-dbe0eb780687",
+        "sku": "PILOT-BOTTOM-004-BLUE-S",
+        "size": "S",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 329000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "7a749426-ce93-4773-8a7c-72472ad36491",
+        "sku": "PILOT-BOTTOM-004-BLUE-L",
+        "size": "L",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 329000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "9bb2bb9a-0dbc-4c82-8acf-7ebe8b38b45a",
+        "sku": "PILOT-BOTTOM-004-BLUE-M",
+        "size": "M",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 329000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "ccadd320-c941-47d2-a1b9-f5881c0529f6",
+        "sku": "PILOT-BOTTOM-004-BLUE-XXL",
+        "size": "XXL",
+        "color": "Xanh dương",
+        "colorFamily": null,
+        "price": 329000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "97cb46e9-6739-4a26-8d78-7e0e4fb450e4",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707282/smart-sportswear/products/n70qbxes2aehjxxzdp2y.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "58165b7c-72f9-4357-8fc1-ddb77cfc1f0e",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707287/smart-sportswear/products/i0nejw1s8pamppwpbl5a.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "e78e2909-2728-4ba1-b5c1-3311e5229c42",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Bộ bóng đá nam Black Gold",
+    "description": "Bộ bóng đá nam màu đen viền vàng gồm áo và quần. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "a80d50be-58ad-4de7-be3b-1614cf11acb2",
+    "category": "Đồng phục thể thao",
+    "categorySlug": "dong-phuc-the-thao",
+    "brandId": "28142d0b-0373-4855-a036-4889292fda71",
+    "brand": "Adidas",
+    "brandSlug": "adidas",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ATHLETIC",
+      "material": "POLYESTER_MESH",
+      "pilot_code": "PILOT-UNIFORM-004",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "278a80e9-31eb-4dd8-a669-87b3cabc65db",
+        "sku": "PILOT-UNIFORM-004-BLACK-XXL",
+        "size": "XXL",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 759000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "4a221cee-1508-4924-95eb-fbedcf93292b",
+        "sku": "PILOT-UNIFORM-004-BLACK-L",
+        "size": "L",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 759000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "7db1c9f2-ca7c-46b4-aafc-66e2f264f94a",
+        "sku": "PILOT-UNIFORM-004-BLACK-XL",
+        "size": "XL",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 759000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "98bdd6a3-7b38-4b7d-9592-3a307946e2b3",
+        "sku": "PILOT-UNIFORM-004-BLACK-S",
+        "size": "S",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 759000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "b97d915f-90ba-4f9b-ade0-12ec9ad56c94",
+        "sku": "PILOT-UNIFORM-004-BLACK-M",
+        "size": "M",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 759000.0,
+        "availableQuantity": 12,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "b5d8237a-bc2d-4bc8-8d0b-bc88508563c1",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707519/smart-sportswear/products/zgrvapskmoym3nvsfy27.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "d60b0ac3-e430-4ad4-ab4c-44bae6195d5b",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707523/smart-sportswear/products/nklfahgkdobdm2rxdxmw.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  },
+  {
+    "productId": "e8f35b34-3eae-4533-923d-616342ba34ac",
+    "sourceVersion": 1,
+    "status": "ACTIVE",
+    "name": "Quần short chạy bộ nam Swift Black",
+    "description": "Quần short chạy bộ nam màu đen, nhẹ và linh hoạt. Sản phẩm pilot hư cấu, ảnh synthetic không chứa logo, dùng cho demo và đánh giá tìm kiếm hình ảnh.",
+    "categoryId": "5804f7be-bc21-4e2c-8ea2-82847a7be1fe",
+    "category": "Quần thể thao",
+    "categorySlug": "quan-the-thao",
+    "brandId": "45c2bdcd-d359-410c-8d4b-fdd3fe8f2efc",
+    "brand": "Nike",
+    "brandSlug": "nike",
+    "productType": null,
+    "gender": null,
+    "sportCodes": [],
+    "attributes": {
+      "fit": "ATHLETIC",
+      "material": "WOVEN_POLYESTER",
+      "pilot_code": "PILOT-BOTTOM-001",
+      "image_source": "OPENAI_IMAGEGEN_SYNTHETIC",
+      "catalog_dataset": "smart-sportswear-pilot",
+      "dataset_version": "1.1.0",
+      "brand_assignment": "SIMULATED_DEMO_METADATA",
+      "catalog_dataset_version": "1.1.0"
+    },
+    "variants": [
+      {
+        "id": "a50b30db-415c-48ae-8c68-4b9ca3e459bd",
+        "sku": "PILOT-BOTTOM-001-BLACK-XXL",
+        "size": "XXL",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 359000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "b790f4b6-ea87-46e0-b71d-be37b22d101a",
+        "sku": "PILOT-BOTTOM-001-BLACK-S",
+        "size": "S",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 359000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "e4969e59-1887-4bc9-9234-352bcfbd3eef",
+        "sku": "PILOT-BOTTOM-001-BLACK-L",
+        "size": "L",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 359000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "f467e976-0992-4e42-a5ab-b5c12ffe2321",
+        "sku": "PILOT-BOTTOM-001-BLACK-M",
+        "size": "M",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 359000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "fccb315f-46f1-40ce-beb5-821575311b48",
+        "sku": "PILOT-BOTTOM-001-BLACK-XL",
+        "size": "XL",
+        "color": "Đen",
+        "colorFamily": null,
+        "price": 359000.0,
+        "availableQuantity": 18,
+        "status": "ACTIVE"
+      }
+    ],
+    "images": [
+      {
+        "id": "33480ceb-c507-4e76-8e73-77788e65eaa6",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707243/smart-sportswear/products/ps8hjrtseiwun7a3w2sa.png",
+        "publicId": null,
+        "sortOrder": 0
+      },
+      {
+        "id": "2ccea016-0358-4ba8-b03a-07fbd6ec165b",
+        "url": "https://res.cloudinary.com/dfpgvlovs/image/upload/v1791707247/smart-sportswear/products/mmrb41vem6hwuml6s6dj.png",
+        "publicId": null,
+        "sortOrder": 1
+      }
+    ]
+  }
+]

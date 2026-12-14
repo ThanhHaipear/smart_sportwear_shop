@@ -1,0 +1,4 @@
+# Offline evaluation only. Do not install into the production image by default.
+sentence-transformers>=3,<6
+psutil>=6,<8
+pydantic-settings>=2.7,<3

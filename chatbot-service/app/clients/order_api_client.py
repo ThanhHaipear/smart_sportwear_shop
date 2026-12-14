@@ -23,10 +23,17 @@ async def find_by_code(access_token: str, order_code: str) -> dict | None:
     Fetch user's orders and return the one matching order_code, or None.
     Backend has no filter-by-code endpoint, so we search client-side.
     """
-    orders = await get_my_orders(access_token)
-    for o in orders:
-        if o.get("orderCode") == order_code:
-            return o
+    page = 1
+    while True:
+        resp = await http.get(_MY_ORDERS_PATH, access_token=access_token, params={"page": page, "limit": 100})
+        orders = resp.get("data") or []
+        for order in orders:
+            if str(order.get("orderCode") or "").upper() == order_code.upper():
+                return order
+        pages = (resp.get("meta") or {}).get("totalPages", 1)
+        if not orders or page >= pages:
+            break
+        page += 1
     return None
 
 

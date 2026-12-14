@@ -1,5 +1,11 @@
 import type { NavCategoryMenu } from "@/modules/content/types";
 
+export const SPORT_OPTIONS = [
+  { label: "Bóng đá", value: "FOOTBALL" },
+  { label: "Chạy bộ", value: "RUNNING" },
+  { label: "Cầu lông", value: "BADMINTON" },
+] as const;
+
 export const CATALOG_CATEGORY_NAV_ITEMS: NavCategoryMenu[] = [
   { label: "ÁO", href: "/danh-muc/ao-the-thao", variant: "plain" },
   { label: "QUẦN", href: "/danh-muc/quan-the-thao", variant: "plain" },

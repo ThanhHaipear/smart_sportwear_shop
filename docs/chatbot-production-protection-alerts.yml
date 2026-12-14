@@ -1,0 +1,39 @@
+# Review-only templates. Not installed, activated, or connected to notifications.
+groups:
+  - name: chatbot-inference-protection
+    rules:
+      - alert: ChatbotInferenceBudgetThreshold
+        expr: sum(increase(chatbot_llm_protection_events_total{reason="alert_daily_threshold"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "An admission crossed the configured spending threshold"
+      - alert: ChatbotInferenceEnforcementUnavailable
+        expr: sum(increase(chatbot_llm_protection_events_total{reason=~"storage_unavailable|settlement_unavailable|policy_unavailable|wallet_halted|usage_overrun_halted"}[5m])) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "External inference must remain blocked pending accounting review"
+      - alert: ChatbotInferenceUnknownCost
+        expr: sum(increase(chatbot_llm_protection_events_total{reason="unknown_retained"}[5m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Uncertain inference cost retained as a full reservation"
+      - alert: ChatbotInferenceBudgetExhausted
+        expr: sum(increase(chatbot_llm_protection_events_total{reason=~"daily_budget_exhausted|request_budget_exhausted"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Deterministic fallback is serving budget-denied inference"
+      - alert: ChatbotInferenceRateLimited
+        expr: sum(increase(chatbot_llm_protection_events_total{reason=~"principal_rate_limited|global_guest_rate_limited"}[5m])) > 0
+        for: 2m
+        labels:
+          severity: info
+        annotations:
+          summary: "Shared inference rate limits are rejecting turns"

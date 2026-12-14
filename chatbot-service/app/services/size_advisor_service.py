@@ -56,6 +56,7 @@ def _suggest_size_from_body(height_cm: int, weight_kg: int) -> str | None:
 async def advise(
     message: str,
     product_id: str | None = None,
+    body: dict | None = None,
 ) -> SizeAdviceResult:
     """
     Size advice in priority order:
@@ -63,6 +64,15 @@ async def advise(
     2. Height + weight both present → rule-based clothing estimate with caveat
     3. General question → knowledge retrieval from corpus
     """
+    from app.retrieval.product.parser.query_parser import normalize_text
+    text=normalize_text(message)
+    height=_parse_height_cm(message);weight=_parse_weight_kg(message)
+    previous=body or {}
+    if height is None:height=previous.get('height_cm')
+    if weight is None:weight=previous.get('weight_kg')
+    chart_requested=bool(re.search(r'\bbang size\b',text))
+    guarantee=bool(re.search(r'\b100\s*%|chac chan|dam bao',text))
+    fit_requested=bool(height is not None or weight is not None or guarantee or re.search(r'\bvua\b|\b(?:rong|chat)\b',text))
     # Priority 1: product in context
     if product_id:
         from app.services.product_detail_service import get_detail
@@ -77,6 +87,18 @@ async def advise(
                 f"size_advisor | source=product_variants product_id={product_id} "
                 f"sizes={avail_sizes}"
             )
+            if chart_requested or fit_requested:
+                chart=detail.sizeChart
+                if chart:
+                    lines=[]
+                    labels={'heightMin':'cao từ','heightMax':'cao đến','weightMin':'nặng từ','weightMax':'nặng đến','chestMin':'ngực từ','chestMax':'ngực đến'}
+                    for row in chart:
+                        measurements=[label+' '+str(row[key])+(' kg' if key.startswith('weight') else ' cm' if key.startswith('height') else ' '+str(row.get('unit') or '(chưa rõ đơn vị)')) for key,label in labels.items() if key in row]
+                        lines.append('• Size '+str(row['size'])+': '+(', '.join(measurements) or 'chưa có khoảng số đo.'))
+                    lines.append('Bảng size là thông tin số đo, không phải danh sách tồn kho. Mình không thể đảm bảo vừa 100%; cần đối chiếu các số đo cơ thể được liệt kê và phom sản phẩm.')
+                    return SizeAdviceResult(source='knowledge',productName=detail.name,knowledgeTitle='Bảng size của '+str(detail.name),knowledgeContent='\n'.join(lines))
+                return SizeAdviceResult(source='unknown',productName=detail.name,availableSizes=avail_sizes,
+                    error=str(detail.name)+': hiện chưa có bảng size riêng với số đo được xác minh, nên mình chưa thể xác nhận size nào vừa hoặc đảm bảo vừa 100%. Size đang còn hàng chỉ phản ánh tồn kho; bạn cần bảng số đo của mẫu này để đối chiếu.')
             return SizeAdviceResult(
                 source="product_variants",
                 productName=detail.name,
@@ -84,8 +106,8 @@ async def advise(
             )
 
     # Priority 2: body measurements
-    height = _parse_height_cm(message)
-    weight = _parse_weight_kg(message)
+    if guarantee or chart_requested:
+        return SizeAdviceResult(source='unknown',error='Mình không thể đảm bảo vừa 100%. Bạn chọn mẫu cụ thể để kiểm tra bảng size và đối chiếu số đo; danh sách size còn hàng không thay thế bảng size.')
 
     if height is not None and weight is not None:
         suggested = _suggest_size_from_body(height, weight)
@@ -100,6 +122,9 @@ async def advise(
         )
 
     # Priority 3: knowledge retrieval
+    if height is not None or weight is not None:
+        missing='chiều cao (cm)' if height is None else 'cân nặng (kg)'
+        return SizeAdviceResult(source='unknown',error='Bạn cho mình thêm '+missing+' và loại sản phẩm hoặc mẫu muốn mặc nhé. Chỉ một số đo chưa đủ để gợi ý size; mình không thể cam kết vừa tuyệt đối.')
     from app.services.knowledge_search_service import search as knowledge_search
 
     kr = knowledge_search(query=message, limit=1)

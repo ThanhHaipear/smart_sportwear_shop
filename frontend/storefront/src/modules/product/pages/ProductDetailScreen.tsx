@@ -3,6 +3,7 @@ import { Breadcrumb } from "@/components/shared/Breadcrumb";
 import { ProductCard } from "@/modules/product/components/ProductCard";
 import { ProductDescriptionTabs } from "@/modules/product/components/ProductDescriptionTabs";
 import { ProductDetailInteractive } from "@/modules/product/components/ProductDetailInteractive";
+import { ProductReviews } from "@/modules/product/components/ProductReviews";
 import { mapProductDetail, mapProductListItem } from "@/modules/product/mappers";
 import { fetchFrequentlyBoughtTogether, fetchProductDetail } from "@/modules/product/queries";
 import type { ProductDetail } from "@/modules/product/types";
@@ -33,8 +34,8 @@ export async function ProductDetailScreen({
           productId={product.id}
           name={product.name}
           sku={product.sku ?? product.slug}
-          ratingPercentage={product.reviewSummary?.ratingPercentage ?? 0}
-          reviewCount={product.reviewSummary?.totalReviews ?? 0}
+          ratingPercentage={(product.reviewSummary?.averageRating ?? 0) * 20}
+          reviewCount={product.reviewSummary?.reviewCount ?? 0}
           price={product.price}
           colors={product.colors}
           sizes={product.sizes}
@@ -46,6 +47,7 @@ export async function ProductDetailScreen({
             <ProductDescriptionTabs description={product.description} attributes={rawProduct.attributes} />
           </div>
         )}
+        <ProductReviews key={product.id} productId={product.id} summary={product.reviewSummary} />
         <RecommendationSection
           title="Thường mua cùng nhau"
           sourceProductIds={[product.id]}

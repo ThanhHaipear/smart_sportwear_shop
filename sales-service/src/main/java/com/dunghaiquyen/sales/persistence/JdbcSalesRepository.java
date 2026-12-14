@@ -23,11 +23,12 @@ public class JdbcSalesRepository implements SalesRepository {
                 o.id(),o.orderCode(),o.userId(),o.reservationId(),toJson(o.address()),o.subtotal(),o.shippingFee(),o.discount(),o.total(),o.paymentMethod().name(),"PENDING_CONFIRMATION",o.paymentMethod()==PaymentMethod.VIETQR?"PENDING":"UNPAID",o.note());
         for(OrderLine i:o.items()) jdbc.update("""
                 insert into order_items(id,order_id,product_ref,variant_ref,product_name_snapshot,sku_snapshot,size_snapshot,
-                  color_snapshot,unit_price_snapshot,quantity,line_total,discount_allocated,net_line_amount,promotion_ref,promotion_name_snapshot,promotion_refs)
-                values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,cast(? as uuid[]))
+                  color_snapshot,unit_price_snapshot,quantity,line_total,discount_allocated,net_line_amount,promotion_ref,
+                  promotion_name_snapshot,promotion_refs,thumbnail_snapshot)
+                values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,cast(? as uuid[]),?)
                 """,i.id(),o.id(),i.productId(),i.variantId(),i.productName(),i.sku(),i.size(),i.color(),i.unitPrice(),
                 i.quantity(),i.total(),i.discount(),i.netTotal(),i.promotionId(),i.promotionName(),
-                "{"+String.join(",",i.promotionIds().stream().map(UUID::toString).toList())+"}");
+                "{"+String.join(",",i.promotionIds().stream().map(UUID::toString).toList())+"}",i.thumbnail());
         String provider=o.paymentMethod()==PaymentMethod.VIETQR?"BANK_TRANSFER":"COD"; String status=o.paymentMethod()==PaymentMethod.VIETQR?"PENDING":"UNPAID";
         jdbc.update("insert into payments(id,order_id,provider,transaction_ref,amount,status,expires_at) values(?,?,?,?,?,?,?)",o.paymentId(),o.id(),provider,o.transactionRef(),o.total(),status,ts(o.paymentExpiresAt()));
         jdbc.update("insert into order_status_history(order_id,to_status,reason) values(?,?,?)",o.id(),"PENDING_CONFIRMATION","ORDER_CREATED");

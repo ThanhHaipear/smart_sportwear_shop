@@ -12,6 +12,8 @@ from app.memory.store_factory import init_store
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_logging(settings.LOG_LEVEL)
+    from app.observability import llm_metrics
+    llm_metrics.setup(settings)
     logger = get_logger(__name__)
 
     if settings.CHATBOT_ENV.lower() == "production":
@@ -52,7 +54,12 @@ async def lifespan(app: FastAPI):
     from app.services.embedder import close_clients
     await drain_pending_saves()
     await close_clients()
+    from app.clients.retrieval_http import close_clients as close_retrieval_clients
+    await close_retrieval_clients()
+    from app.routing.spending import close_clients as close_spending_clients
+    await close_spending_clients()
     await db_pool.close_pool()
+    llm_metrics.shutdown()
     logger.info("chatbot-service shutting down")
 
 

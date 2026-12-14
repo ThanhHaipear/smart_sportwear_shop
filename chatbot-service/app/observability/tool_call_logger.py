@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from app.observability.trace_logger import get_logger
+from app.observability.trace_logger import get_logger,session_reference
 
 logger = get_logger("chatbot.tools")
 
@@ -20,11 +20,10 @@ def log_tool_call(
     access_token is never included in args.
     """
     try:
-        safe_args = {k: v for k, v in args.items() if k != "access_token"}
         record: dict = {
-            "session_id": session_id,
+            "session_ref": session_reference(session_id),
             "tool": tool_name,
-            "args": safe_args,
+            "argument_count": len(args),
             "success": success,
         }
         if latency_ms is not None:
@@ -42,5 +41,5 @@ def log_pending_action(
 ) -> None:
     """Log lifecycle events of the confirmation pending-action."""
     logger.info(
-        f"[{session_id}] pending_action | event={event} tool={tool} display={display!r}"
+        f"[{session_reference(session_id)}] pending_action | event={event} tool={tool} has_display={bool(display)}"
     )

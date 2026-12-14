@@ -52,7 +52,7 @@ export function ResetPasswordPageClient({ token }: { token: string }) {
                 Liên kết đặt lại mật khẩu không hợp lệ hoặc bị thiếu token. Vui lòng yêu cầu một liên kết mới.
               </p>
               <Link
-                href="/dang-nhap#quen-mat-khau"
+                href="/quen-mat-khau"
                 className="inline-flex h-12 items-center rounded-tl-[20px] rounded-br-[20px] bg-ivy-dark px-8 text-[14px] font-semibold uppercase tracking-[0.05em] text-white"
               >
                 Yêu cầu liên kết mới
@@ -89,7 +89,12 @@ export function ResetPasswordPageClient({ token }: { token: string }) {
                 className="h-12 w-full border border-ivy-hairline px-4 text-[15px] text-ivy-dark outline-none"
               />
             </div>
-            {error ? <p className="text-[14px] text-[#C62127]">{error}</p> : null}
+            {error ? (
+              <div className="space-y-2 text-[14px]">
+                <p role="alert" className="text-[#C62127]">{error}</p>
+                <Link href="/quen-mat-khau" className="text-ivy-dark underline">Yêu cầu liên kết mới</Link>
+              </div>
+            ) : null}
             {success ? <p className="text-[14px] text-[#257A4D]">{success}</p> : null}
             <div className="flex flex-wrap items-center gap-4">
               <button

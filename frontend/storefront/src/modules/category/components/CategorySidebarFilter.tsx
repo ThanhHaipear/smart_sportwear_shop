@@ -4,6 +4,7 @@ import { startTransition, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Plus, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SPORT_OPTIONS } from "@/modules/category/catalogTaxonomy";
 
 interface ColorSwatch {
   label: string;
@@ -44,11 +45,6 @@ const GENDER_OPTIONS = [
   { label: "Nam", value: "MEN" },
   { label: "Nữ", value: "WOMEN" },
   { label: "Unisex", value: "UNISEX" },
-] as const;
-
-const SPORT_OPTIONS = [
-  { label: "Bóng đá", value: "FOOTBALL" },
-  { label: "Chạy bộ", value: "RUNNING" },
 ] as const;
 
 const BRAND_OPTIONS = [

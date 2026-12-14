@@ -46,8 +46,7 @@ export interface ProductImage {
 
 export interface ReviewSummary {
   averageRating: number;
-  totalReviews: number;
-  ratingPercentage: number;
+  reviewCount: number;
 }
 
 export interface ProductDetail {

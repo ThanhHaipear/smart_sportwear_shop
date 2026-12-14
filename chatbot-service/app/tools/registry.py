@@ -57,3 +57,5 @@ def setup_registry() -> None:
     registry.register(d7, r7)
     registry.register(d8, r8)
     registry.register(d9, r9)
+    from app.tools.compare_products_tool import DEFINITION as d10, run as r10
+    registry.register(d10,r10)
