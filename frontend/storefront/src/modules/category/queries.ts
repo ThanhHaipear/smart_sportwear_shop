@@ -1,6 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
-import type { Category, CollectionDetail, CollectionSummary, PageMeta } from "@/modules/category/types";
+import type { BrandOption, Category, CollectionDetail, CollectionSummary, PageMeta } from "@/modules/category/types";
 import type { ProductListItem } from "@/modules/product/types";
 
 const DEFAULT_PAGE_META: PageMeta = {
@@ -69,20 +69,21 @@ export async function fetchCategoryTree(): Promise<Category[]> {
   }
 }
 
+export async function fetchBrands(): Promise<BrandOption[]> {
+  try {
+    const result = await apiFetch<BrandOption[]>(endpoints.brands);
+    return result.data ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchSearchResults(
   query: string,
   page: number,
   limit: number,
   filters: Record<string, string | undefined> = {},
 ) {
-  if (!query && !Object.values(filters).some(Boolean)) {
-    return {
-      products: [] as ProductListItem[],
-      meta: { ...DEFAULT_PAGE_META, page, size: limit },
-      error: false,
-    };
-  }
-
   try {
     const result = await apiFetch<ProductListItem[]>(endpoints.hybridProducts, {
       query: { q: query || undefined, ...filters, page, limit },

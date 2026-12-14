@@ -1,11 +1,9 @@
 import { Pagination } from "@/components/shared/Pagination";
 import { CategorySidebarFilter } from "@/modules/category/components/CategorySidebarFilter";
 import { CategoryToolbar } from "@/modules/category/components/CategoryToolbar";
-import { fetchSearchResults } from "@/modules/category/queries";
-import type { PageMeta } from "@/modules/category/types";
+import { fetchBrands, fetchSearchResults } from "@/modules/category/queries";
 import { ProductCard } from "@/modules/product/components/ProductCard";
 import { mapProductListItem } from "@/modules/product/mappers";
-import type { ProductListItem } from "@/modules/product/types";
 import { SearchFilterChips } from "@/modules/category/components/SearchFilterChips";
 
 const PAGE_SIZE = 20;
@@ -21,28 +19,28 @@ export async function SearchResultsPage({
   const currentPage = Math.max(1, Number(pageParam ?? 1));
   const isSaleListing = discount === "any";
   const filters = { discount, sort, size, color, minPrice, maxPrice, gender, brandSlug, categorySlug, sportType, promotionId };
-  const { products, meta, error }: { products: ProductListItem[]; meta: PageMeta; error: boolean } = await fetchSearchResults(
-    query,
-    currentPage,
-    PAGE_SIZE,
-    filters,
-  );
+  const [{ products, meta, error }, brands] = await Promise.all([
+    fetchSearchResults(query, currentPage, PAGE_SIZE, filters),
+    fetchBrands(),
+  ]);
 
   const mappedProducts = products.map(mapProductListItem);
   const title = isSaleListing
     ? "Tất cả sản phẩm ưu đãi"
     : query
       ? `Kết quả tìm kiếm theo "${query}"`
-      : "Kết quả tìm kiếm";
+      : "Tất cả sản phẩm";
 
   return (
     <main className="site-main page-below-header flex-1 border-b border-ivy-hairline">
       <div className="mx-auto flex max-w-[1380px] flex-col gap-8 px-4 pb-16 pt-6 lg:flex-row">
         <CategorySidebarFilter
+          key={JSON.stringify([query, size, color, minPrice, maxPrice, discount, gender, sportType, brandSlug, categorySlug, promotionId])}
+          brands={brands}
           initialSize={size}
           initialColor={color}
-          initialMinPrice={minPrice ? Number(minPrice) : undefined}
-          initialMaxPrice={maxPrice ? Number(maxPrice) : undefined}
+          initialMinPrice={minPrice}
+          initialMaxPrice={maxPrice}
           initialDiscount={discount}
           initialGender={gender}
           initialSportType={sportType}
@@ -83,9 +81,7 @@ export async function SearchResultsPage({
             <p className="text-ivy-text-muted">
               {isSaleListing
                 ? "Hiện chưa có sản phẩm ưu đãi."
-                : query
-                  ? "Không tìm thấy sản phẩm phù hợp. Hãy thử bỏ bớt một bộ lọc hoặc dùng từ khóa khác."
-                  : "Nhập từ khóa để tìm kiếm sản phẩm."}
+                : "Không tìm thấy sản phẩm phù hợp. Hãy thử bỏ bớt một bộ lọc hoặc dùng từ khóa khác."}
             </p>
           )}
         </div>

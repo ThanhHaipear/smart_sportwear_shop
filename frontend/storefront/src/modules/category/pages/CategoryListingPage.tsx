@@ -2,11 +2,9 @@ import { Breadcrumb } from "@/components/shared/Breadcrumb";
 import { Pagination } from "@/components/shared/Pagination";
 import { CategorySidebarFilter } from "@/modules/category/components/CategorySidebarFilter";
 import { CategoryToolbar } from "@/modules/category/components/CategoryToolbar";
-import { fetchCategoryDetail, fetchCategoryListing } from "@/modules/category/queries";
-import type { PageMeta } from "@/modules/category/types";
+import { fetchBrands, fetchCategoryDetail, fetchCategoryListing } from "@/modules/category/queries";
 import { ProductCard } from "@/modules/product/components/ProductCard";
 import { mapProductListItem } from "@/modules/product/mappers";
-import type { ProductListItem } from "@/modules/product/types";
 
 const PAGE_SIZE = 20;
 
@@ -50,10 +48,7 @@ export async function CategoryListingPage({
   } = resolvedSearchParams;
   const currentPage = Math.max(1, Number(pageParam ?? 1));
 
-  const [{ products, meta }, category]: [
-    { products: ProductListItem[]; meta: PageMeta },
-    Awaited<ReturnType<typeof fetchCategoryDetail>>,
-  ] = await Promise.all([
+  const [{ products, meta }, category, brands] = await Promise.all([
     fetchCategoryListing({
       categorySlug: slug,
       page: currentPage,
@@ -71,6 +66,7 @@ export async function CategoryListingPage({
       brandSlug: brandSlug || undefined,
     }),
     fetchCategoryDetail(slug),
+    fetchBrands(),
   ]);
 
   const mappedProducts = products.map(mapProductListItem);
@@ -91,11 +87,12 @@ export async function CategoryListingPage({
       <Breadcrumb items={breadcrumbItems} />
       <div className="mx-auto flex max-w-[1368px] flex-col gap-8 px-4 pb-16 md:px-0 lg:flex-row">
         <CategorySidebarFilter
-          key={[size, color, minPrice, maxPrice, discount, gender, sportType, brandSlug].join("|")}
+          key={JSON.stringify([slug, size, color, minPrice, maxPrice, discount, gender, sportType, brandSlug])}
+          brands={brands}
           initialSize={size}
           initialColor={color}
-          initialMinPrice={minPrice ? Number(minPrice) : undefined}
-          initialMaxPrice={maxPrice ? Number(maxPrice) : undefined}
+          initialMinPrice={minPrice}
+          initialMaxPrice={maxPrice}
           initialDiscount={discount}
           initialGender={gender}
           initialSportType={sportType}

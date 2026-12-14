@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { startTransition, useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { ChevronDownIcon } from "@/components/shared/icons";
@@ -28,15 +28,12 @@ export function CategoryToolbar({
   currentSort?: string;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [pendingUrl, setPendingUrl] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentQuery = searchParams.toString();
   const currentUrl = currentQuery ? `${pathname}?${currentQuery}` : pathname;
-  // The toolbar survives query-string navigations. Deriving pending from the
-  // destination URL lets it finish as soon as the router reaches that URL.
-  const isPending = pendingUrl !== null && pendingUrl !== currentUrl;
 
   const selectedSort = useMemo(
     () => SORT_OPTIONS.find((option) => option.value === currentSort)?.label ?? SORT_OPTIONS[0].label,
@@ -61,7 +58,6 @@ export function CategoryToolbar({
       return;
     }
 
-    setPendingUrl(nextUrl);
     startTransition(() => {
       router.push(nextUrl, { scroll: false });
     });

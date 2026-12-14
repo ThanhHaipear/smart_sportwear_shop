@@ -1,6 +1,9 @@
 package com.dunghaiquyen.catalog.api;
 
 import com.dunghaiquyen.catalog.persistence.PublicCatalogRepository;
+import com.dunghaiquyen.catalog.persistence.PublicCatalogRepository.ProductFilters;
+import com.dunghaiquyen.catalog.persistence.PublicCatalogRepository.ProductSort;
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,14 +75,24 @@ public class PublicCatalogApi {
         return ApiResponse.ok(ids.stream().distinct().filter(cards::containsKey).map(cards::get).toList());
     }
 
-    @GetMapping("/products")
+    @GetMapping({"/products", "/products/hybrid-search"})
     public ApiResponse<List<Map<String, Object>>> products(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String categorySlug,
             @RequestParam(required = false) String brandSlug,
+            @RequestParam(required = false) String gender,
+            @RequestParam(required = false) String sportType,
+            @RequestParam(required = false) String size,
+            @RequestParam(required = false) String color,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) Boolean featured,
             @RequestParam(defaultValue = "") String discount,
-            @RequestParam(required = false) java.util.UUID promotionId,
+            @RequestParam(required = false) UUID promotionId,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortOrder,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int limit) {
         int safePage = Math.max(1, page);
@@ -88,20 +101,13 @@ public class PublicCatalogApi {
         if (!List.of("","any","lt30","30to50","gt50").contains(discount)) {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,"Invalid discount filter");
         }
-        long total = repository.productCount(query, categorySlug, brandSlug, discount, promotionId);
-        Map<String, Object> meta = Map.of("page", safePage, "limit", safeLimit, "total", total,
+        var filters = new ProductFilters(query, categorySlug, brandSlug, gender, sportType, featured,
+                size, color, minPrice, maxPrice, discount, promotionId);
+        long total = repository.productCount(filters);
+        Map<String, Object> meta = Map.of("page", safePage, "limit", safeLimit, "size", safeLimit, "total", total,
                 "totalPages", total == 0 ? 0 : (total + safeLimit - 1) / safeLimit);
-        return ApiResponse.ok(repository.products(query, categorySlug, brandSlug, discount, promotionId, safeLimit,
-                (safePage - 1) * safeLimit), meta);
-    }
-
-    @GetMapping("/products/hybrid-search")
-    public ApiResponse<List<Map<String,Object>>> hybridProducts(@RequestParam(required=false)String q,
-            @RequestParam(required=false)String categorySlug,@RequestParam(required=false)String brandSlug,
-            @RequestParam(defaultValue="")String discount,
-            @RequestParam(required=false)java.util.UUID promotionId,
-            @RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int limit){
-        return products(q,null,categorySlug,brandSlug,discount,promotionId,page,limit);
+        return ApiResponse.ok(repository.products(filters, ProductSort.from(sort, sortBy, sortOrder), safeLimit,
+                (long) (safePage - 1) * safeLimit), meta);
     }
 
     @GetMapping("/collections") public ApiResponse<List<Object>> collections(){return ApiResponse.ok(List.of());}
