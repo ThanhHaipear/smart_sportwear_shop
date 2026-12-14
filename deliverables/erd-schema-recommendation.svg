@@ -1,0 +1,319 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1170" height="815" viewBox="0 0 1170 815" role="img" aria-labelledby="title">
+<title id="title">ERD schema recommendation</title>
+<rect x="0" y="0" width="1170" height="815" rx="0" fill="#FFFFFF"/>
+<text x="36" y="47" fill="#000000" font-family="Arial" font-size="32" font-weight="700" text-anchor="start">ERD schema recommendation</text>
+<text x="36" y="75" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">Recommendation Service   |   11 bảng   |   Các cột chính</text>
+<text x="35" y="104" fill="#000000" font-family="Arial" font-size="16" font-weight="700" text-anchor="start">Dữ liệu đầu vào</text>
+<text x="405" y="104" fill="#000000" font-family="Arial" font-size="16" font-weight="700" text-anchor="start">Mô hình và đánh giá</text>
+<text x="775" y="104" fill="#000000" font-family="Arial" font-size="16" font-weight="700" text-anchor="start">Kết quả và nhật ký</text>
+<rect x="35" y="119" width="334" height="129" rx="0" fill="#FFFFFF" stroke="#000000"/>
+<text x="132" y="141" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">catalog_products</text>
+<line x1="136" y1="151" x2="136" y2="248" stroke="#000000" stroke-width="1"/>
+<line x1="313" y1="151" x2="313" y2="248" stroke="#000000" stroke-width="1"/>
+<line x1="35" y1="151" x2="369" y2="151" stroke="#000000" stroke-width="1"/>
+<text x="44" y="165" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="144" y="165" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">product_id</text>
+<text x="320" y="165" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<line x1="35" y1="169" x2="369" y2="169" stroke="#000000" stroke-width="1"/>
+<text x="44" y="183" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">bigint</text>
+<text x="144" y="183" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">source_version</text>
+<text x="320" y="183" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="35" y1="187" x2="369" y2="187" stroke="#000000" stroke-width="1"/>
+<text x="44" y="201" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(20)</text>
+<text x="144" y="201" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">status</text>
+<text x="320" y="201" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="35" y1="205" x2="369" y2="205" stroke="#000000" stroke-width="1"/>
+<text x="44" y="219" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">integer</text>
+<text x="144" y="219" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">available_quantity</text>
+<text x="320" y="219" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="35" y1="223" x2="369" y2="223" stroke="#000000" stroke-width="1"/>
+<text x="44" y="237" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">jsonb</text>
+<text x="144" y="237" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">snapshot</text>
+<text x="320" y="237" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<rect x="35" y="288" width="334" height="129" rx="0" fill="#FFFFFF" stroke="#000000"/>
+<text x="128" y="310" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">user_interactions</text>
+<line x1="136" y1="320" x2="136" y2="417" stroke="#000000" stroke-width="1"/>
+<line x1="313" y1="320" x2="313" y2="417" stroke="#000000" stroke-width="1"/>
+<line x1="35" y1="320" x2="369" y2="320" stroke="#000000" stroke-width="1"/>
+<text x="44" y="334" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="144" y="334" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">event_id</text>
+<text x="320" y="334" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<line x1="35" y1="338" x2="369" y2="338" stroke="#000000" stroke-width="1"/>
+<text x="44" y="352" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(100)</text>
+<text x="144" y="352" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">user_ref</text>
+<text x="320" y="352" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="35" y1="356" x2="369" y2="356" stroke="#000000" stroke-width="1"/>
+<text x="44" y="370" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="144" y="370" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">product_id</text>
+<text x="320" y="370" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="35" y1="374" x2="369" y2="374" stroke="#000000" stroke-width="1"/>
+<text x="44" y="388" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(50)</text>
+<text x="144" y="388" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">event_type</text>
+<text x="320" y="388" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="35" y1="392" x2="369" y2="392" stroke="#000000" stroke-width="1"/>
+<text x="44" y="406" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="144" y="406" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">occurred_at</text>
+<text x="320" y="406" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<rect x="35" y="457" width="334" height="111" rx="0" fill="#FFFFFF" stroke="#000000"/>
+<text x="145" y="479" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">order_baskets</text>
+<line x1="136" y1="489" x2="136" y2="568" stroke="#000000" stroke-width="1"/>
+<line x1="313" y1="489" x2="313" y2="568" stroke="#000000" stroke-width="1"/>
+<line x1="35" y1="489" x2="369" y2="489" stroke="#000000" stroke-width="1"/>
+<text x="44" y="503" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="144" y="503" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">order_id</text>
+<text x="320" y="503" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<line x1="35" y1="507" x2="369" y2="507" stroke="#000000" stroke-width="1"/>
+<text x="44" y="521" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(100)</text>
+<text x="144" y="521" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">user_ref</text>
+<text x="320" y="521" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="35" y1="525" x2="369" y2="525" stroke="#000000" stroke-width="1"/>
+<text x="44" y="539" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid[]</text>
+<text x="144" y="539" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">product_ids</text>
+<text x="320" y="539" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="35" y1="543" x2="369" y2="543" stroke="#000000" stroke-width="1"/>
+<text x="44" y="557" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="144" y="557" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">occurred_at</text>
+<text x="320" y="557" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<rect x="405" y="119" width="334" height="129" rx="0" fill="#FFFFFF" stroke="#000000"/>
+<text x="481" y="141" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">recommendation_models</text>
+<line x1="506" y1="151" x2="506" y2="248" stroke="#000000" stroke-width="1"/>
+<line x1="683" y1="151" x2="683" y2="248" stroke="#000000" stroke-width="1"/>
+<line x1="405" y1="151" x2="739" y2="151" stroke="#000000" stroke-width="1"/>
+<text x="414" y="165" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="514" y="165" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">id</text>
+<text x="690" y="165" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<line x1="405" y1="169" x2="739" y2="169" stroke="#000000" stroke-width="1"/>
+<text x="414" y="183" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(50)</text>
+<text x="514" y="183" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">algorithm</text>
+<text x="690" y="183" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="405" y1="187" x2="739" y2="187" stroke="#000000" stroke-width="1"/>
+<text x="414" y="201" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(50)</text>
+<text x="514" y="201" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">version</text>
+<text x="690" y="201" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="405" y1="205" x2="739" y2="205" stroke="#000000" stroke-width="1"/>
+<text x="414" y="219" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(20)</text>
+<text x="514" y="219" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">status</text>
+<text x="690" y="219" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="405" y1="223" x2="739" y2="223" stroke="#000000" stroke-width="1"/>
+<text x="414" y="237" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="514" y="237" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">trained_at</text>
+<text x="690" y="237" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<rect x="405" y="288" width="334" height="147" rx="0" fill="#FFFFFF" stroke="#000000"/>
+<text x="498" y="310" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">association_rules</text>
+<line x1="506" y1="320" x2="506" y2="435" stroke="#000000" stroke-width="1"/>
+<line x1="683" y1="320" x2="683" y2="435" stroke="#000000" stroke-width="1"/>
+<line x1="405" y1="320" x2="739" y2="320" stroke="#000000" stroke-width="1"/>
+<text x="414" y="334" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">bigint</text>
+<text x="514" y="334" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">id</text>
+<text x="690" y="334" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<line x1="405" y1="338" x2="739" y2="338" stroke="#000000" stroke-width="1"/>
+<text x="414" y="352" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="514" y="352" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">antecedent_product_id</text>
+<text x="690" y="352" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="405" y1="356" x2="739" y2="356" stroke="#000000" stroke-width="1"/>
+<text x="414" y="370" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="514" y="370" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">consequent_product_id</text>
+<text x="690" y="370" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="405" y1="374" x2="739" y2="374" stroke="#000000" stroke-width="1"/>
+<text x="414" y="388" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(50)</text>
+<text x="514" y="388" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">model_version</text>
+<text x="690" y="388" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="405" y1="392" x2="739" y2="392" stroke="#000000" stroke-width="1"/>
+<text x="414" y="406" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">float8</text>
+<text x="514" y="406" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">confidence</text>
+<text x="690" y="406" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="405" y1="410" x2="739" y2="410" stroke="#000000" stroke-width="1"/>
+<text x="414" y="424" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">float8</text>
+<text x="514" y="424" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">lift</text>
+<text x="690" y="424" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<rect x="405" y="457" width="334" height="147" rx="0" fill="#FFFFFF" stroke="#000000"/>
+<text x="507" y="479" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">evaluation_runs</text>
+<line x1="506" y1="489" x2="506" y2="604" stroke="#000000" stroke-width="1"/>
+<line x1="683" y1="489" x2="683" y2="604" stroke="#000000" stroke-width="1"/>
+<line x1="405" y1="489" x2="739" y2="489" stroke="#000000" stroke-width="1"/>
+<text x="414" y="503" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="514" y="503" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">id</text>
+<text x="690" y="503" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<line x1="405" y1="507" x2="739" y2="507" stroke="#000000" stroke-width="1"/>
+<text x="414" y="521" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(50)</text>
+<text x="514" y="521" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">model_version</text>
+<text x="690" y="521" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="405" y1="525" x2="739" y2="525" stroke="#000000" stroke-width="1"/>
+<text x="414" y="539" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(100)</text>
+<text x="514" y="539" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">dataset_version</text>
+<text x="690" y="539" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="405" y1="543" x2="739" y2="543" stroke="#000000" stroke-width="1"/>
+<text x="414" y="557" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">integer</text>
+<text x="514" y="557" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">k</text>
+<text x="690" y="557" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="405" y1="561" x2="739" y2="561" stroke="#000000" stroke-width="1"/>
+<text x="414" y="575" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">float8</text>
+<text x="514" y="575" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">precision_at_k</text>
+<text x="690" y="575" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="405" y1="579" x2="739" y2="579" stroke="#000000" stroke-width="1"/>
+<text x="414" y="593" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">float8</text>
+<text x="514" y="593" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">recall_at_k</text>
+<text x="690" y="593" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<rect x="775" y="119" width="334" height="129" rx="0" fill="#FFFFFF" stroke="#000000"/>
+<text x="842" y="141" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">recommendation_requests</text>
+<line x1="876" y1="151" x2="876" y2="248" stroke="#000000" stroke-width="1"/>
+<line x1="1053" y1="151" x2="1053" y2="248" stroke="#000000" stroke-width="1"/>
+<line x1="775" y1="151" x2="1109" y2="151" stroke="#000000" stroke-width="1"/>
+<text x="784" y="165" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="884" y="165" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">id</text>
+<text x="1060" y="165" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<line x1="775" y1="169" x2="1109" y2="169" stroke="#000000" stroke-width="1"/>
+<text x="784" y="183" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(50)</text>
+<text x="884" y="183" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">model_version</text>
+<text x="1060" y="183" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="775" y1="187" x2="1109" y2="187" stroke="#000000" stroke-width="1"/>
+<text x="784" y="201" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(30)</text>
+<text x="884" y="201" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">context_type</text>
+<text x="1060" y="201" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="775" y1="205" x2="1109" y2="205" stroke="#000000" stroke-width="1"/>
+<text x="784" y="219" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid[]</text>
+<text x="884" y="219" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">source_product_ids</text>
+<text x="1060" y="219" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="775" y1="223" x2="1109" y2="223" stroke="#000000" stroke-width="1"/>
+<text x="784" y="237" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="884" y="237" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">served_at</text>
+<text x="1060" y="237" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<rect x="775" y="288" width="334" height="129" rx="0" fill="#FFFFFF" stroke="#000000"/>
+<text x="855" y="310" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">recommendation_items</text>
+<line x1="876" y1="320" x2="876" y2="417" stroke="#000000" stroke-width="1"/>
+<line x1="1053" y1="320" x2="1053" y2="417" stroke="#000000" stroke-width="1"/>
+<line x1="775" y1="320" x2="1109" y2="320" stroke="#000000" stroke-width="1"/>
+<text x="784" y="334" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="884" y="334" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">request_id</text>
+<text x="1060" y="334" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK, FK</text>
+<line x1="775" y1="338" x2="1109" y2="338" stroke="#000000" stroke-width="1"/>
+<text x="784" y="352" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">integer</text>
+<text x="884" y="352" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">rank</text>
+<text x="1060" y="352" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<line x1="775" y1="356" x2="1109" y2="356" stroke="#000000" stroke-width="1"/>
+<text x="784" y="370" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="884" y="370" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">product_id</text>
+<text x="1060" y="370" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="775" y1="374" x2="1109" y2="374" stroke="#000000" stroke-width="1"/>
+<text x="784" y="388" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">float8</text>
+<text x="884" y="388" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">score</text>
+<text x="1060" y="388" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="775" y1="392" x2="1109" y2="392" stroke="#000000" stroke-width="1"/>
+<text x="784" y="406" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(50)</text>
+<text x="884" y="406" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">reason_code</text>
+<text x="1060" y="406" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<rect x="775" y="457" width="334" height="129" rx="0" fill="#FFFFFF" stroke="#000000"/>
+<text x="859" y="479" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">recommendation_logs</text>
+<line x1="876" y1="489" x2="876" y2="586" stroke="#000000" stroke-width="1"/>
+<line x1="1053" y1="489" x2="1053" y2="586" stroke="#000000" stroke-width="1"/>
+<line x1="775" y1="489" x2="1109" y2="489" stroke="#000000" stroke-width="1"/>
+<text x="784" y="503" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="884" y="503" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">event_id</text>
+<text x="1060" y="503" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<line x1="775" y1="507" x2="1109" y2="507" stroke="#000000" stroke-width="1"/>
+<text x="784" y="521" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="884" y="521" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">request_id</text>
+<text x="1060" y="521" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="775" y1="525" x2="1109" y2="525" stroke="#000000" stroke-width="1"/>
+<text x="784" y="539" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(30)</text>
+<text x="884" y="539" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">event_type</text>
+<text x="1060" y="539" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="775" y1="543" x2="1109" y2="543" stroke="#000000" stroke-width="1"/>
+<text x="784" y="557" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="884" y="557" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">recommended_product_id</text>
+<text x="1060" y="557" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="775" y1="561" x2="1109" y2="561" stroke="#000000" stroke-width="1"/>
+<text x="784" y="575" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="884" y="575" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">occurred_at</text>
+<text x="1060" y="575" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<rect x="35" y="626" width="334" height="111" rx="0" fill="#FFFFFF" stroke="#000000"/>
+<text x="132" y="648" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">processed_events</text>
+<line x1="136" y1="658" x2="136" y2="737" stroke="#000000" stroke-width="1"/>
+<line x1="313" y1="658" x2="313" y2="737" stroke="#000000" stroke-width="1"/>
+<line x1="35" y1="658" x2="369" y2="658" stroke="#000000" stroke-width="1"/>
+<text x="44" y="672" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">varchar(100)</text>
+<text x="144" y="672" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">consumer_name</text>
+<text x="320" y="672" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<line x1="35" y1="676" x2="369" y2="676" stroke="#000000" stroke-width="1"/>
+<text x="44" y="690" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">uuid</text>
+<text x="144" y="690" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">event_id</text>
+<text x="320" y="690" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<line x1="35" y1="694" x2="369" y2="694" stroke="#000000" stroke-width="1"/>
+<text x="44" y="708" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">bigint</text>
+<text x="144" y="708" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">source_version</text>
+<text x="320" y="708" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<line x1="35" y1="712" x2="369" y2="712" stroke="#000000" stroke-width="1"/>
+<text x="44" y="726" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">timestamptz</text>
+<text x="144" y="726" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">processed_at</text>
+<text x="320" y="726" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<rect x="405" y="626" width="334" height="57" rx="0" fill="#FFFFFF" stroke="#000000"/>
+<text x="507" y="648" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">erased_accounts</text>
+<line x1="506" y1="658" x2="506" y2="683" stroke="#000000" stroke-width="1"/>
+<line x1="683" y1="658" x2="683" y2="683" stroke="#000000" stroke-width="1"/>
+<line x1="405" y1="658" x2="739" y2="658" stroke="#000000" stroke-width="1"/>
+<text x="414" y="672" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">bytea</text>
+<text x="514" y="672" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">account_digest</text>
+<text x="690" y="672" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<line x1="941" y1="248" x2="941" y2="288" stroke="#000000" stroke-width="1.3"/>
+<text x="951" y="260" fill="#000000" font-family="Arial" font-size="13" font-weight="400" text-anchor="start">1</text>
+<text x="951" y="282" fill="#000000" font-family="Arial" font-size="13" font-weight="400" text-anchor="start">0..*</text>
+<line x1="544" y1="248" x2="544" y2="253" stroke="#000000" stroke-width="1.3"/>
+<line x1="544" y1="256" x2="544" y2="261" stroke="#000000" stroke-width="1.3"/>
+<line x1="544" y1="264" x2="544" y2="269" stroke="#000000" stroke-width="1.3"/>
+<line x1="544" y1="272" x2="544" y2="277" stroke="#000000" stroke-width="1.3"/>
+<line x1="544" y1="280" x2="544" y2="285" stroke="#000000" stroke-width="1.3"/>
+<text x="555" y="272" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">model_version → version</text>
+<line x1="1109" y1="160" x2="1146" y2="160" stroke="#000000" stroke-width="1.3" stroke-dasharray="5 4"/>
+<line x1="1146" y1="160" x2="1146" y2="165" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="168" x2="1146" y2="173" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="176" x2="1146" y2="181" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="184" x2="1146" y2="189" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="192" x2="1146" y2="197" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="200" x2="1146" y2="205" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="208" x2="1146" y2="213" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="216" x2="1146" y2="221" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="224" x2="1146" y2="229" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="232" x2="1146" y2="237" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="240" x2="1146" y2="245" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="248" x2="1146" y2="253" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="256" x2="1146" y2="261" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="264" x2="1146" y2="269" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="272" x2="1146" y2="277" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="280" x2="1146" y2="285" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="288" x2="1146" y2="293" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="296" x2="1146" y2="301" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="304" x2="1146" y2="309" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="312" x2="1146" y2="317" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="320" x2="1146" y2="325" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="328" x2="1146" y2="333" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="336" x2="1146" y2="341" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="344" x2="1146" y2="349" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="352" x2="1146" y2="357" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="360" x2="1146" y2="365" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="368" x2="1146" y2="373" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="376" x2="1146" y2="381" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="384" x2="1146" y2="389" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="392" x2="1146" y2="397" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="400" x2="1146" y2="405" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="408" x2="1146" y2="413" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="416" x2="1146" y2="421" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="424" x2="1146" y2="429" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="432" x2="1146" y2="437" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="440" x2="1146" y2="445" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="448" x2="1146" y2="453" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="456" x2="1146" y2="461" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="464" x2="1146" y2="469" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="472" x2="1146" y2="477" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="480" x2="1146" y2="485" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="488" x2="1146" y2="493" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="496" x2="1146" y2="501" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="504" x2="1146" y2="509" stroke="#000000" stroke-width="1.3"/>
+<line x1="1146" y1="512" x2="1146" y2="517" stroke="#000000" stroke-width="1.3"/>
+<line x1="1109" y1="517" x2="1146" y2="517" stroke="#000000" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="35" y="762" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Các nhật ký gợi ý có thể tham chiếu yêu cầu qua request_id. Các bảng có hai cột PK dùng khóa chính ghép.</text>
+<line x1="35" y1="786" x2="69" y2="786" stroke="#000000" stroke-width="1.4"/>
+<text x="79" y="791" fill="#000000" font-family="Arial" font-size="15" font-weight="400" text-anchor="start">Khóa ngoại</text>
+<line x1="189" y1="786" x2="223" y2="786" stroke="#000000" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="233" y="791" fill="#000000" font-family="Arial" font-size="15" font-weight="400" text-anchor="start">Liên hệ logic</text>
+<text x="1119" y="791" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="end">PK = khóa chính     FK = khóa ngoại</text>
+</svg>

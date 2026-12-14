@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="535" viewBox="0 0 1240 535" role="img" aria-labelledby="title">
+<title id="title">Dữ liệu hội thoại và dấu vết truy xuất của Chatbot Service</title>
+<rect x="0" y="0" width="1240" height="535" rx="0" fill="#FFFFFF"/>
+<text x="35" y="52" fill="#000000" font-family="Arial" font-size="34" font-weight="700" text-anchor="start">Dữ liệu hội thoại và dấu vết truy xuất của Chatbot Service</text>
+<text x="35" y="82" fill="#000000" font-family="Arial" font-size="18" font-weight="400" text-anchor="start">Schema chatbot</text>
+<line x1="35" y1="108" x2="35" y2="467" stroke="#000000" stroke-width="1.2"/>
+<line x1="254" y1="108" x2="254" y2="467" stroke="#000000" stroke-width="1.2"/>
+<line x1="704" y1="108" x2="704" y2="467" stroke="#000000" stroke-width="1.2"/>
+<line x1="1205" y1="108" x2="1205" y2="467" stroke="#000000" stroke-width="1.2"/>
+<line x1="35" y1="108" x2="1205" y2="108" stroke="#000000" stroke-width="1.2"/>
+<line x1="35" y1="153" x2="1205" y2="153" stroke="#000000" stroke-width="1.2"/>
+<line x1="35" y1="246" x2="1205" y2="246" stroke="#000000" stroke-width="1.2"/>
+<line x1="35" y1="344" x2="1205" y2="344" stroke="#000000" stroke-width="1.2"/>
+<line x1="35" y1="467" x2="1205" y2="467" stroke="#000000" stroke-width="1.2"/>
+<text x="48" y="137" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">Bảng</text>
+<text x="267" y="137" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">Các cột lưu trữ</text>
+<text x="717" y="137" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">Vai trò trong luồng xử lý</text>
+<text x="48" y="183" fill="#000000" font-family="Consolas" font-size="17" font-weight="700" text-anchor="start">chat_sessions</text>
+<text x="48" y="208" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Một dòng cho mỗi phiên</text>
+<text x="267" y="183" fill="#000000" font-family="Consolas" font-size="16" font-weight="400" text-anchor="start">id, user_id, channel</text>
+<text x="267" y="206" fill="#000000" font-family="Consolas" font-size="16" font-weight="400" text-anchor="start">created_at, updated_at</text>
+<text x="717" y="183" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">Tạo hoặc cập nhật phiên khi lưu lượt chat.</text>
+<text x="717" y="206" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">user_id có thể để trống với khách chưa đăng nhập.</text>
+<text x="48" y="276" fill="#000000" font-family="Consolas" font-size="17" font-weight="700" text-anchor="start">chat_messages</text>
+<text x="48" y="301" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Một dòng cho mỗi tin nhắn</text>
+<text x="267" y="276" fill="#000000" font-family="Consolas" font-size="16" font-weight="400" text-anchor="start">id, session_id, user_id</text>
+<text x="267" y="299" fill="#000000" font-family="Consolas" font-size="16" font-weight="400" text-anchor="start">role, content, intent</text>
+<text x="267" y="322" fill="#000000" font-family="Consolas" font-size="16" font-weight="400" text-anchor="start">created_at</text>
+<text x="717" y="276" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">Lưu tin nhắn của người dùng và câu trả lời của chatbot.</text>
+<text x="717" y="299" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">session_id là khóa ngoại đến chat_sessions.id.</text>
+<text x="717" y="322" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">Dùng để khôi phục ngữ cảnh của phiên.</text>
+<text x="48" y="374" fill="#000000" font-family="Consolas" font-size="17" font-weight="700" text-anchor="start">retrieval_logs</text>
+<text x="48" y="399" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Một dòng cho mỗi lần ghi vết</text>
+<text x="267" y="374" fill="#000000" font-family="Consolas" font-size="16" font-weight="400" text-anchor="start">id, session_id, query</text>
+<text x="267" y="397" fill="#000000" font-family="Consolas" font-size="16" font-weight="400" text-anchor="start">candidate_product_ids, search_mode</text>
+<text x="267" y="420" fill="#000000" font-family="Consolas" font-size="16" font-weight="400" text-anchor="start">latency_ms, created_at</text>
+<text x="717" y="374" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">Ghi truy vấn, ID ứng viên, chế độ tìm và thời gian xử lý.</text>
+<text x="717" y="397" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">search_mode ghi KEYWORD hoặc HYBRID khi Search trả về.</text>
+<text x="717" y="420" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">session_id là tham chiếu logic và có thể để trống.</text>
+<text x="35" y="502" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">candidate_product_ids lưu ID ứng viên do Search trả về, trước khi chatbot đối chiếu với dữ liệu hiện hành từ Catalog.</text>
+</svg>

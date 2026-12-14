@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1170" height="959" viewBox="0 0 1170 959" role="img" aria-labelledby="title">
+<title id="title">Luồng tìm kiếm ảnh và đối chiếu kết quả tại Catalog</title>
+<rect x="0" y="0" width="1170" height="959" rx="0" fill="#FFFFFF"/>
+<text x="36" y="47" fill="#000000" font-family="Arial" font-size="32" font-weight="700" text-anchor="start">Luồng tìm kiếm ảnh và đối chiếu kết quả tại Catalog</text>
+<text x="36" y="75" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">Smart Sportswear Shop</text>
+<rect x="35" y="110" width="740" height="57" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="49" y="134" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">1. Website kiểm tra trạng thái tìm kiếm ảnh</text>
+<text x="49" y="156" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">GET /api/v1/visual-search/status  →  API Gateway  →  Catalog Service</text>
+<polygon points="405,187 610,217 405,247 200,217" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+<text x="298" y="223" fill="#000000" font-family="Arial" font-size="17" font-weight="700" text-anchor="start">2. Tìm kiếm ảnh sẵn sàng?</text>
+<rect x="845" y="189" width="290" height="58" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="859" y="213" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">Website báo chưa sẵn sàng</text>
+<text x="859" y="235" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Dừng luồng tải ảnh.</text>
+<rect x="35" y="271" width="740" height="63" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="49" y="295" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">3. Người dùng tải ảnh lên</text>
+<text x="49" y="317" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">POST /api/v1/products/search-by-image qua Gateway. Catalog kiểm tra ảnh và giới hạn 5 MiB.</text>
+<rect x="35" y="361" width="740" height="88" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="49" y="385" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">4. Search Service tìm ảnh tương tự</text>
+<text x="49" y="407" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Catalog gọi POST /internal/v1/search/image. Search chuẩn hóa ảnh và tạo vector SigLIP2 (768 chiều).</text>
+<text x="49" y="425" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Xếp hạng ảnh trong chỉ mục theo độ tương đồng và nhóm sản phẩm. Có thể tìm theo vùng ảnh.</text>
+<rect x="35" y="476" width="740" height="60" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="49" y="500" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">5. Search trả ứng viên về Catalog</text>
+<text x="49" y="522" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Mỗi danh sách có tối đa 20 ứng viên, mỗi ứng viên có product_id, image_id và điểm tương đồng.</text>
+<rect x="845" y="329" width="290" height="95" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="859" y="353" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">Trả lỗi cho website</text>
+<text x="859" y="375" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">413 nếu ảnh quá lớn.</text>
+<text x="859" y="393" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">422 nếu ảnh thiếu hoặc không hợp lệ.</text>
+<text x="859" y="411" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">503 nếu dịch vụ không khả dụng.</text>
+<rect x="35" y="563" width="740" height="90" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="49" y="587" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">6. Catalog đối chiếu với dữ liệu hiện hành</text>
+<text x="49" y="609" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Tra product_id trong danh sách sản phẩm ACTIVE và tra image_id trong product_images.</text>
+<text x="49" y="627" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Chỉ giữ ảnh còn URL, thuộc đúng sản phẩm và loại kết quả trùng product_id.</text>
+<polygon points="405,674 610,704 405,734 200,704" fill="#FFFFFF" stroke="#000000" stroke-width="1.3"/>
+<text x="314" y="710" fill="#000000" font-family="Arial" font-size="17" font-weight="700" text-anchor="start">7. Còn kết quả hợp lệ?</text>
+<rect x="845" y="676" width="290" height="58" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="859" y="700" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">Website báo không tìm thấy</text>
+<text x="859" y="722" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Catalog trả danh sách rỗng.</text>
+<rect x="35" y="758" width="740" height="75" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="49" y="782" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">8. Catalog xếp lại thứ tự và giới hạn kết quả</text>
+<text x="49" y="804" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Sản phẩm ưu tiên còn hàng → sản phẩm còn hàng khác → sản phẩm hết hàng.</text>
+<text x="49" y="822" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Giữ thứ tự từ Search trong từng nhóm, sau đó cắt theo limit của yêu cầu.</text>
+<rect x="35" y="858" width="740" height="61" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="49" y="882" fill="#000000" font-family="Arial" font-size="18" font-weight="700" text-anchor="start">9. Website hiển thị kết quả</text>
+<text x="49" y="904" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Catalog trả thông tin sản phẩm hiện hành, ảnh khớp và điểm tương đồng.</text>
+<line x1="405" y1="167" x2="405" y2="187" stroke="#000000" stroke-width="1.3"/>
+<line x1="401" y1="181" x2="405" y2="187" stroke="#000000" stroke-width="1.3"/>
+<line x1="409" y1="181" x2="405" y2="187" stroke="#000000" stroke-width="1.3"/>
+<line x1="405" y1="247" x2="405" y2="271" stroke="#000000" stroke-width="1.3"/>
+<line x1="401" y1="265" x2="405" y2="271" stroke="#000000" stroke-width="1.3"/>
+<line x1="409" y1="265" x2="405" y2="271" stroke="#000000" stroke-width="1.3"/>
+<line x1="405" y1="334" x2="405" y2="361" stroke="#000000" stroke-width="1.3"/>
+<line x1="401" y1="355" x2="405" y2="361" stroke="#000000" stroke-width="1.3"/>
+<line x1="409" y1="355" x2="405" y2="361" stroke="#000000" stroke-width="1.3"/>
+<line x1="405" y1="449" x2="405" y2="476" stroke="#000000" stroke-width="1.3"/>
+<line x1="401" y1="470" x2="405" y2="476" stroke="#000000" stroke-width="1.3"/>
+<line x1="409" y1="470" x2="405" y2="476" stroke="#000000" stroke-width="1.3"/>
+<line x1="405" y1="536" x2="405" y2="563" stroke="#000000" stroke-width="1.3"/>
+<line x1="401" y1="557" x2="405" y2="563" stroke="#000000" stroke-width="1.3"/>
+<line x1="409" y1="557" x2="405" y2="563" stroke="#000000" stroke-width="1.3"/>
+<line x1="405" y1="653" x2="405" y2="674" stroke="#000000" stroke-width="1.3"/>
+<line x1="401" y1="668" x2="405" y2="674" stroke="#000000" stroke-width="1.3"/>
+<line x1="409" y1="668" x2="405" y2="674" stroke="#000000" stroke-width="1.3"/>
+<line x1="405" y1="734" x2="405" y2="758" stroke="#000000" stroke-width="1.3"/>
+<line x1="401" y1="752" x2="405" y2="758" stroke="#000000" stroke-width="1.3"/>
+<line x1="409" y1="752" x2="405" y2="758" stroke="#000000" stroke-width="1.3"/>
+<line x1="405" y1="833" x2="405" y2="858" stroke="#000000" stroke-width="1.3"/>
+<line x1="401" y1="852" x2="405" y2="858" stroke="#000000" stroke-width="1.3"/>
+<line x1="409" y1="852" x2="405" y2="858" stroke="#000000" stroke-width="1.3"/>
+<line x1="610" y1="217" x2="845" y2="217" stroke="#000000" stroke-width="1.3"/>
+<line x1="839" y1="213" x2="845" y2="217" stroke="#000000" stroke-width="1.3"/>
+<line x1="839" y1="221" x2="845" y2="217" stroke="#000000" stroke-width="1.3"/>
+<text x="684" y="208" fill="#000000" font-family="Arial" font-size="14" font-weight="700" text-anchor="start">Không</text>
+<text x="417" y="264" fill="#000000" font-family="Arial" font-size="14" font-weight="700" text-anchor="start">Có</text>
+<line x1="610" y1="704" x2="845" y2="704" stroke="#000000" stroke-width="1.3"/>
+<line x1="839" y1="700" x2="845" y2="704" stroke="#000000" stroke-width="1.3"/>
+<line x1="839" y1="708" x2="845" y2="704" stroke="#000000" stroke-width="1.3"/>
+<text x="684" y="695" fill="#000000" font-family="Arial" font-size="14" font-weight="700" text-anchor="start">Không</text>
+<text x="417" y="751" fill="#000000" font-family="Arial" font-size="14" font-weight="700" text-anchor="start">Có</text>
+<line x1="775" y1="303" x2="805" y2="303" stroke="#000000" stroke-width="1.3"/>
+<line x1="805" y1="303" x2="805" y2="374" stroke="#000000" stroke-width="1.3"/>
+<line x1="805" y1="374" x2="845" y2="374" stroke="#000000" stroke-width="1.3"/>
+<line x1="839" y1="370" x2="845" y2="374" stroke="#000000" stroke-width="1.3"/>
+<line x1="839" y1="378" x2="845" y2="374" stroke="#000000" stroke-width="1.3"/>
+<line x1="775" y1="403" x2="805" y2="403" stroke="#000000" stroke-width="1.3"/>
+<line x1="805" y1="403" x2="805" y2="374" stroke="#000000" stroke-width="1.3"/>
+</svg>

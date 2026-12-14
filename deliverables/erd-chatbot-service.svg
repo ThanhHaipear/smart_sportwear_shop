@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1170" height="410" viewBox="0 0 1170 410" role="img" aria-labelledby="title">
+<title id="title">ERD Chatbot Service</title>
+<desc>Ba bảng của schema chatbot. Tin nhắn có khóa ngoại đến phiên. Nhật ký truy xuất tham chiếu phiên bằng session_id.</desc>
+<rect x="0" y="0" width="1170" height="410" rx="0" fill="#FFFFFF"/>
+<text x="35" y="50" fill="#000000" font-family="Arial" font-size="36" font-weight="700" text-anchor="start">ERD Chatbot Service</text>
+<text x="35" y="78" fill="#000000" font-family="Arial" font-size="17" font-weight="400" text-anchor="start">Schema chatbot   |   3 bảng</text>
+<line x1="335" y1="188" x2="435" y2="188" stroke="#000000" stroke-width="1.4"/>
+<text x="341" y="180" fill="#000000" font-family="Arial" font-size="13" font-weight="400" text-anchor="start">0..*</text>
+<text x="429" y="180" fill="#000000" font-family="Arial" font-size="13" font-weight="400" text-anchor="end">1</text>
+<line x1="735" y1="188" x2="835" y2="188" stroke="#000000" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="746" y="178" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">session_id</text>
+<rect x="35" y="115" width="300" height="182" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="47" y="141" fill="#000000" font-family="Consolas" font-size="19" font-weight="700" text-anchor="start">chat_messages</text>
+<line x1="35" y1="151" x2="335" y2="151" stroke="#000000" stroke-width="1"/>
+<text x="47" y="169" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="83" y="169" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="323" y="169" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">bigint</text>
+<text x="47" y="189" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">FK</text>
+<text x="83" y="189" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">session_id</text>
+<text x="323" y="189" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">varchar(128)</text>
+<text x="47" y="209" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="83" y="209" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">user_id</text>
+<text x="323" y="209" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">varchar(128)</text>
+<text x="47" y="229" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="83" y="229" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">role</text>
+<text x="323" y="229" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">varchar(16)</text>
+<text x="47" y="249" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="83" y="249" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">content</text>
+<text x="323" y="249" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">text</text>
+<text x="47" y="269" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="83" y="269" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">intent</text>
+<text x="323" y="269" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">varchar(64)</text>
+<text x="47" y="289" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="83" y="289" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">created_at</text>
+<text x="323" y="289" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">timestamptz</text>
+<rect x="435" y="115" width="300" height="142" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="447" y="141" fill="#000000" font-family="Consolas" font-size="19" font-weight="700" text-anchor="start">chat_sessions</text>
+<line x1="435" y1="151" x2="735" y2="151" stroke="#000000" stroke-width="1"/>
+<text x="447" y="169" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="483" y="169" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="723" y="169" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">varchar(128)</text>
+<text x="447" y="189" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="483" y="189" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">user_id</text>
+<text x="723" y="189" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">varchar(128)</text>
+<text x="447" y="209" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="483" y="209" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">channel</text>
+<text x="723" y="209" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">varchar(32)</text>
+<text x="447" y="229" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="483" y="229" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">created_at</text>
+<text x="723" y="229" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">timestamptz</text>
+<text x="447" y="249" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="483" y="249" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">updated_at</text>
+<text x="723" y="249" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">timestamptz</text>
+<rect x="835" y="115" width="300" height="182" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="847" y="141" fill="#000000" font-family="Consolas" font-size="19" font-weight="700" text-anchor="start">retrieval_logs</text>
+<line x1="835" y1="151" x2="1135" y2="151" stroke="#000000" stroke-width="1"/>
+<text x="847" y="169" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="883" y="169" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="1123" y="169" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">bigint</text>
+<text x="847" y="189" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="883" y="189" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">session_id</text>
+<text x="1123" y="189" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">varchar(128)</text>
+<text x="847" y="209" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="883" y="209" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">query</text>
+<text x="1123" y="209" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">text</text>
+<text x="847" y="229" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="883" y="229" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">candidate_product_ids</text>
+<text x="1123" y="229" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">jsonb</text>
+<text x="847" y="249" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="883" y="249" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">search_mode</text>
+<text x="1123" y="249" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">varchar(32)</text>
+<text x="847" y="269" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="883" y="269" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">latency_ms</text>
+<text x="1123" y="269" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">integer</text>
+<text x="847" y="289" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="883" y="289" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">created_at</text>
+<text x="1123" y="289" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="end">timestamptz</text>
+<text x="35" y="334" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Xóa phiên sẽ xóa các tin nhắn thuộc phiên đó.</text>
+<text x="1135" y="334" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="end">retrieval_logs.session_id có thể để trống.</text>
+<line x1="35" y1="373" x2="69" y2="373" stroke="#000000" stroke-width="1.4"/>
+<text x="79" y="378" fill="#000000" font-family="Arial" font-size="15" font-weight="400" text-anchor="start">Khóa ngoại</text>
+<line x1="188" y1="373" x2="222" y2="373" stroke="#000000" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="232" y="378" fill="#000000" font-family="Arial" font-size="15" font-weight="400" text-anchor="start">Tham chiếu logic</text>
+<text x="1135" y="378" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="end">PK = khóa chính     FK = khóa ngoại</text>
+</svg>
