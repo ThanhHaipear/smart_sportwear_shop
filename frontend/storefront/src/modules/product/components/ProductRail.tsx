@@ -16,7 +16,8 @@ export function ProductRail({ title, tabs, products }: ProductRailProps) {
   const [activeTabId, setActiveTabId] = useState(tabs?.[0]?.id);
   const trackRef = useRef<HTMLDivElement>(null);
 
-  const activeProducts = tabs ? (tabs.find((tab) => tab.id === activeTabId) ?? tabs[0])?.products : products;
+  const activeTab = tabs?.find((tab) => tab.id === activeTabId) ?? tabs?.[0];
+  const activeProducts = tabs ? activeTab?.products : products;
   const visibleProducts = activeProducts ?? [];
   const hasProducts = visibleProducts.length > 0;
 
@@ -40,10 +41,11 @@ export function ProductRail({ title, tabs, products }: ProductRailProps) {
             <button
               key={tab.id}
               type="button"
+              aria-pressed={activeTab?.id === tab.id}
               onClick={() => setActiveTabId(tab.id)}
               className={cn(
                 "mr-12 inline-block cursor-pointer pb-1 text-[18px] leading-[30px] text-ivy-text-muted last:mr-0 md:text-[20px]",
-                activeTabId === tab.id && "border-b-2 border-ivy-dark text-ivy-dark",
+                activeTab?.id === tab.id && "border-b-2 border-ivy-dark text-ivy-dark",
               )}
             >
               {tab.label}
@@ -55,6 +57,7 @@ export function ProductRail({ title, tabs, products }: ProductRailProps) {
       {hasProducts ? (
         <div className="relative min-h-[100px]">
           <div
+            key={activeTab?.id}
             ref={trackRef}
             className="flex gap-5 overflow-x-auto scroll-smooth md:gap-7 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             style={{ scrollbarWidth: "none" }}
