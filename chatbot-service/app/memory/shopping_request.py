@@ -23,6 +23,8 @@ def merged_query(message,ctx):
     if not refinement(message,ctx):return new
     data=ctx['shopping_request']['parsed'];names={f.name for f in fields(ParsedQuery)}
     old=ParsedQuery(**{k:v for k,v in data.items() if k in names})
+    if not old.semantic_text and old.raw:
+        old = replace(old, semantic_text=parse_query(old.raw).semantic_text)
     changes={k:getattr(new,k) for k in names-{'raw','normalized','keyword','semantic_text'}
              if getattr(new,k) is not None and not isinstance(getattr(new,k),list)}
     for key in ('excluded_colors','excluded_brands','required_features','feature_hints','unsupported_constraints'):

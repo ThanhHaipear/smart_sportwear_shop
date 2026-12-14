@@ -5,9 +5,11 @@ from dataclasses import fields, replace
 
 from app.clients import catalog_api_client, search_api_client
 from app.db import chat_history_repository
+from app.retrieval.product.facts import matches_gender
 from app.retrieval.product.parser.query_parser import ParsedQuery, parse_query, normalize_text
 from app.retrieval.product.query_rewrite import llm_rewriter
 from app.retrieval.product.query_rewrite.ambiguity_detector import needs_pre_retrieval_rewrite
+from app.retrieval.product.understanding import search_text
 from app.schemas.product import AppliedFilters, ProductSearchItem, ProductSearchResult
 from app.config.settings import settings
 
@@ -154,15 +156,23 @@ async def _pipeline(query: str, limit: int, parsed: ParsedQuery | None = None,
     started = time.perf_counter()
     parsed = parsed or parse_query(query)
     filters = _search_filters(parsed)
+    retrieval = parsed if parsed.raw == query else parse_query(query)
     # Size/color/budget are facets, not mandatory literal words in a product name.
-    retrieval_query = parse_query(query).semantic_text
-    response = await search_api_client.search_products(retrieval_query, limit=limit, filters=filters)
-    if not response.get("items") and (filters.get("productType") or filters.get("sportType")):
-        # Some imported catalog records have no classification facets. Keep all
-        # stock/price/size/color requirements and verify known classifications
-        # against Catalog before returning keyword-matched candidates.
-        relaxed = {key: value for key, value in filters.items() if key not in {"productType", "sportType"}}
-        response = await search_api_client.search_products(retrieval_query, limit=limit, filters=relaxed)
+    retrieval_query = retrieval.semantic_text
+    candidate_filters = filters.copy()
+    candidate_limit = limit
+    if parsed.gender:
+        retrieval_query = search_text(retrieval)
+        # The index omits gender on some legacy products; verify the audience against Catalog.
+        candidate_filters.pop("gender", None)
+        candidate_limit = max(limit, 20)
+    response = await search_api_client.search_products(retrieval_query, limit=candidate_limit, filters=candidate_filters)
+    fallback_facets = {"productType", "sportType", "color"}
+    if not response.get("items") and any(candidate_filters.get(facet) for facet in fallback_facets):
+        # Legacy records can lack indexed classification or color. Catalog still
+        # verifies known classifications and matches color, stock, size and price on one variant.
+        relaxed = {key: value for key, value in candidate_filters.items() if key not in fallback_facets}
+        response = await search_api_client.search_products(retrieval_query, limit=candidate_limit, filters=relaxed)
     candidate_ids = [str(item["productId"]) for item in response.get("items", [])]
     documents = await catalog_api_client.get_index_documents(candidate_ids)
     by_id = {str(document["productId"]): document for document in documents}
@@ -204,7 +214,7 @@ def _matches_request(document: dict, parsed: ParsedQuery) -> bool:
         return False
     if parsed.brand and normalize_text(document.get("brand") or "").replace("-", " ") != normalize_text(parsed.brand).replace("-", " "):
         return False
-    if parsed.gender and document.get("gender") and parsed.gender != document["gender"]:
+    if parsed.gender and not matches_gender(document, parsed.gender):
         return False
     # APPAREL alone does not distinguish a shirt from trousers; missing facets
     # must not make a shoe or sock a valid answer to a shirt request.
