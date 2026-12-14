@@ -1,0 +1,2 @@
+# Developer benchmark process CPU/RAM measurements; not a production dependency.
+psutil>=6,<8

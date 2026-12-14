@@ -19,6 +19,12 @@ async def normalize_node(state: AgentState) -> dict:
     try:
         from app.retrieval.product.parser.query_parser import parse_query
         parsed = parse_query(message)
+        from app.config.settings import settings
+        if settings.RETRIEVAL_INTELLIGENCE_ENABLED:
+            from app.memory.shopping_request import merged_query
+            parsed=merged_query(message,state.get('session_context') or {})
+            from dataclasses import asdict
+            return {'normalized_query':parsed.normalized,'parsed_query':asdict(parsed)}
         return {
             "normalized_query": parsed.normalized,
             "parsed_query": {
@@ -29,6 +35,9 @@ async def normalize_node(state: AgentState) -> dict:
                 "gender":          parsed.gender,
                 "brand":           parsed.brand,
                 "color":           parsed.color,
+                "color_family":    parsed.color_family,
+                "surface":         parsed.surface,
+                "size":            parsed.size,
                 "price_min":       parsed.price_min,
                 "price_max":       parsed.price_max,
                 "feature_hints":   parsed.feature_hints,

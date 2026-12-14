@@ -1,0 +1,777 @@
+{
+  "version": 2,
+  "status": "Developer reviewed against frozen descriptions/variants; independent human review pending",
+  "frozen_before_implementation": true,
+  "held_out_policy": "Separate question wording, not independent products; do not tune on held-out results.",
+  "corpus_sha256": "85d78a985f6da7c8ff368014eab7a1d4d3422967a5b44a27124abd6717c2f8ef",
+  "label_dimensions": [
+    "semantic_relevance",
+    "eligible_relevance",
+    "identity_names",
+    "recommendation suitability via evidence",
+    "no-result after filters",
+    "same-variant correctness"
+  ],
+  "unresolved_labels": [
+    {
+      "case": "old soft_shoes/Coral Cloud",
+      "reason": "Mesh upper is not cushioning evidence; excluded from cushioning qrels."
+    },
+    {
+      "case": "old gym/Uni Motion",
+      "reason": "Tapered fit does not prove elasticity or gym suitability; no positive gym qrel."
+    },
+    {
+      "case": "hot weather",
+      "reason": "Breathability supports a cautious preference, not verified temperature performance; human grading pending."
+    }
+  ],
+  "cases": [
+    {
+      "id": "dev-name",
+      "split": "development",
+      "question": "Tìm áo Argentina",
+      "kind": "identity",
+      "semantic_relevance": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": 2
+      },
+      "eligible_relevance": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": 2
+      },
+      "filters": {},
+      "identity_names": [
+        "Argentina"
+      ],
+      "evidence": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": {
+          "name": "Argentina 2026 Home Jersey",
+          "description": "Argentina 2026 Home Jersey, brand product code JM8396. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship."
+        }
+      },
+      "identity_review": "Exact named references; independent review pending",
+      "eligible_variant_ids": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": [
+          "3a233342-96c1-494c-a337-8e3f12bd5602",
+          "4d3dea1a-4677-4795-98c9-5c68d077da26",
+          "8b32d219-14e9-4722-a39b-29bce83ec76f",
+          "b58ca2ac-01ff-4f58-9dc3-06438cbf31af",
+          "bfb4eb00-1918-441b-ba41-bbe27247a4f8"
+        ]
+      }
+    },
+    {
+      "id": "dev-black-name",
+      "split": "development",
+      "question": "Quần Swift Black size L dưới 400k",
+      "kind": "search",
+      "semantic_relevance": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "eligible_relevance": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "filters": {
+        "size": "L",
+        "maxPrice": 400000
+      },
+      "identity_names": [],
+      "evidence": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": {
+          "name": "Quần short chạy bộ nam Swift Black",
+          "description": "Quần short chạy bộ nam màu đen, nhẹ và linh hoạt. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": [
+          "e4969e59-1887-4bc9-9234-352bcfbd3eef"
+        ]
+      }
+    },
+    {
+      "id": "dev-navy-name",
+      "split": "development",
+      "question": "Tìm áo Aero Navy",
+      "kind": "identity",
+      "semantic_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "eligible_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "filters": {},
+      "identity_names": [
+        "Aero Navy"
+      ],
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. "
+        }
+      },
+      "identity_review": "Exact named references; independent review pending",
+      "eligible_variant_ids": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": [
+          "0d69e742-fa66-4665-8a45-756d76ee0b54",
+          "3bc14ea4-eb82-4f8c-a83a-53bba75ee20b",
+          "a2098aa6-4651-47cc-bf7f-85835f5873f5",
+          "cedf5b69-5445-4e0c-994d-43cd34c15b20",
+          "fb5bd9c1-09fb-4ecc-88bb-febea1ef053c"
+        ]
+      }
+    },
+    {
+      "id": "dev-black-filter",
+      "split": "development",
+      "question": "Bình nước thể thao màu đen",
+      "kind": "search",
+      "semantic_relevance": {
+        "0f192014-452e-44d8-93bb-aacfa55399ab": 2
+      },
+      "eligible_relevance": {
+        "0f192014-452e-44d8-93bb-aacfa55399ab": 2
+      },
+      "filters": {
+        "color": "Đen"
+      },
+      "identity_names": [],
+      "evidence": {
+        "0f192014-452e-44d8-93bb-aacfa55399ab": {
+          "name": "Bình nước thể thao Black Flow 750ml",
+          "description": "Bình nước thể thao màu đen dung tích 750 ml, nắp bật. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "0f192014-452e-44d8-93bb-aacfa55399ab": [
+          "9f837939-5143-4049-9a97-f8882495e553"
+        ]
+      }
+    },
+    {
+      "id": "dev-sweat",
+      "split": "development",
+      "question": "Gợi ý áo chạy bộ thấm hút mồ hôi",
+      "kind": "recommendation",
+      "semantic_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "eligible_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "filters": {},
+      "identity_names": [],
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": [
+          "0d69e742-fa66-4665-8a45-756d76ee0b54",
+          "3bc14ea4-eb82-4f8c-a83a-53bba75ee20b",
+          "a2098aa6-4651-47cc-bf7f-85835f5873f5",
+          "cedf5b69-5445-4e0c-994d-43cd34c15b20",
+          "fb5bd9c1-09fb-4ecc-88bb-febea1ef053c"
+        ]
+      }
+    },
+    {
+      "id": "dev-breathable",
+      "split": "development",
+      "question": "Gợi ý áo chạy bộ thoáng khí",
+      "kind": "recommendation",
+      "semantic_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2,
+        "a1192013-eeb9-4302-80d2-28f5f609857d": 2
+      },
+      "eligible_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2,
+        "a1192013-eeb9-4302-80d2-28f5f609857d": 2
+      },
+      "filters": {},
+      "identity_names": [],
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. "
+        },
+        "a1192013-eeb9-4302-80d2-28f5f609857d": {
+          "name": "Áo tank chạy bộ nữ Coral Flow",
+          "description": "Áo tank chạy bộ nữ màu coral, nhẹ và thoáng khí. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": [
+          "0d69e742-fa66-4665-8a45-756d76ee0b54",
+          "3bc14ea4-eb82-4f8c-a83a-53bba75ee20b",
+          "a2098aa6-4651-47cc-bf7f-85835f5873f5",
+          "cedf5b69-5445-4e0c-994d-43cd34c15b20",
+          "fb5bd9c1-09fb-4ecc-88bb-febea1ef053c"
+        ],
+        "a1192013-eeb9-4302-80d2-28f5f609857d": [
+          "3d0d7e4c-f3b1-4e98-bd34-0c55d9b3fd75",
+          "7bc3e803-deda-49c8-bee2-e8724a0004b7",
+          "9b187d14-0cf6-4c8a-888f-b02395ca1699",
+          "cf3d59d2-b308-424c-94af-fd987b005e34",
+          "f81c81d6-155f-409c-b59c-41af396e62a3"
+        ]
+      }
+    },
+    {
+      "id": "dev-wind",
+      "split": "development",
+      "question": "Tìm áo khoác cản gió",
+      "kind": "search",
+      "semantic_relevance": {
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": 2
+      },
+      "eligible_relevance": {
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": 2
+      },
+      "filters": {},
+      "identity_names": [],
+      "evidence": {
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": {
+          "name": "Áo khoác chạy bộ nữ Violet Air",
+          "description": "Áo khoác chạy bộ nữ màu tím, nhẹ và cản gió. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": [
+          "a3cbd40c-ba24-4d7d-b153-20aa295cc0ac",
+          "aadb4cb3-0efe-4f05-832e-c62ac16b37e7",
+          "b006e9d5-c229-43d9-bffe-d6d93a65a80f",
+          "cc9dfe01-372b-49ff-9238-b671fb2fdc8b",
+          "d5fe1fdd-21ed-4a9c-8d8b-da60ed4694a1"
+        ]
+      }
+    },
+    {
+      "id": "dev-size",
+      "split": "development",
+      "question": "Giày Cobalt Ride size 42",
+      "kind": "search",
+      "semantic_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "eligible_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "filters": {
+        "size": "42"
+      },
+      "identity_names": [],
+      "evidence": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": [
+          "8f8f555b-dcc4-4adb-9256-2b8d1677bc64"
+        ]
+      }
+    },
+    {
+      "id": "dev-compare",
+      "split": "development",
+      "question": "So sánh áo Aero Navy và Uni Cloud",
+      "kind": "comparison",
+      "semantic_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2,
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": 2
+      },
+      "eligible_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2,
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": 2
+      },
+      "filters": {},
+      "identity_names": [
+        "Aero Navy",
+        "Uni Cloud"
+      ],
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. "
+        },
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": {
+          "name": "Áo chạy bộ dài tay Uni Cloud",
+          "description": "Áo chạy bộ dài tay unisex màu trắng, phù hợp thời tiết mát. "
+        }
+      },
+      "identity_review": "Exact named references; independent review pending",
+      "eligible_variant_ids": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": [
+          "0d69e742-fa66-4665-8a45-756d76ee0b54",
+          "3bc14ea4-eb82-4f8c-a83a-53bba75ee20b",
+          "a2098aa6-4651-47cc-bf7f-85835f5873f5",
+          "cedf5b69-5445-4e0c-994d-43cd34c15b20",
+          "fb5bd9c1-09fb-4ecc-88bb-febea1ef053c"
+        ],
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": [
+          "0acdb54a-5603-4a5c-a5da-52105459113a",
+          "1015c578-4f1e-4c03-8a2c-6e1829cd67f1",
+          "2d6fb655-33ea-4aec-bcec-fe442b2705a9",
+          "471ebfcb-1e7f-4cc8-b49f-d1f84761476a",
+          "4844c3bd-2b75-40a3-aee1-f52ed6c99261",
+          "7fc2e53e-1266-4077-857a-8ccf6cfc0277"
+        ]
+      }
+    },
+    {
+      "id": "dev-partial",
+      "split": "development",
+      "question": "So sánh Aero Navy và Phantom ZX999",
+      "kind": "partial_comparison",
+      "semantic_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "eligible_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "filters": {},
+      "identity_names": [],
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": [
+          "0d69e742-fa66-4665-8a45-756d76ee0b54",
+          "3bc14ea4-eb82-4f8c-a83a-53bba75ee20b",
+          "a2098aa6-4651-47cc-bf7f-85835f5873f5",
+          "cedf5b69-5445-4e0c-994d-43cd34c15b20",
+          "fb5bd9c1-09fb-4ecc-88bb-febea1ef053c"
+        ]
+      }
+    },
+    {
+      "id": "dev-sleeveless",
+      "split": "development",
+      "question": "Tìm áo thể thao không có tay",
+      "kind": "search",
+      "semantic_relevance": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": 2
+      },
+      "eligible_relevance": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": 2
+      },
+      "filters": {},
+      "identity_names": [],
+      "evidence": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": {
+          "name": "Áo tank chạy bộ nữ Coral Flow",
+          "description": "Áo tank chạy bộ nữ màu coral, nhẹ và thoáng khí. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": [
+          "3d0d7e4c-f3b1-4e98-bd34-0c55d9b3fd75",
+          "7bc3e803-deda-49c8-bee2-e8724a0004b7",
+          "9b187d14-0cf6-4c8a-888f-b02395ca1699",
+          "cf3d59d2-b308-424c-94af-fd987b005e34",
+          "f81c81d6-155f-409c-b59c-41af396e62a3"
+        ]
+      }
+    },
+    {
+      "id": "dev-cushion",
+      "split": "development",
+      "question": "Giày chạy bộ đệm êm",
+      "kind": "search",
+      "semantic_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2,
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "eligible_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2,
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "filters": {},
+      "identity_names": [],
+      "evidence": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. "
+        },
+        "90df2223-3c14-49cf-822f-207603429950": {
+          "name": "Giày chạy bộ Uni Pure Step",
+          "description": "Giày chạy bộ unisex màu trắng, đế ổn định và êm. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": [
+          "10334164-4f29-4df6-8210-99fa2281ecee",
+          "4589daf2-399c-4c69-babf-6b528f290246",
+          "8f8f555b-dcc4-4adb-9256-2b8d1677bc64",
+          "98e2951a-47bc-4209-8462-7756af8f4ea7",
+          "e108d348-96b2-4fca-b151-20825809aed0",
+          "e76dc280-2c63-4fcc-83c2-6d40ef63d709"
+        ],
+        "90df2223-3c14-49cf-822f-207603429950": [
+          "17656b62-fefe-4f78-a5a7-69f22718d8ee",
+          "580877cf-8bba-4bfd-a8cd-8e2c8ebfe2e8",
+          "74fdd01e-9ed3-487b-a462-d9cb8c2e4f05",
+          "9d0c9323-3c1d-45ee-acc8-5d2572b6ff38",
+          "b5835bb2-b4cf-463e-a660-e1079b42dbfa",
+          "f51dacad-43c1-4058-b8a5-868632ad708f",
+          "fd89f2e8-6037-4066-9637-c701ecc75250"
+        ]
+      }
+    },
+    {
+      "id": "dev-no-size",
+      "split": "development",
+      "question": "Giày Cobalt Ride size 99",
+      "kind": "search",
+      "semantic_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "eligible_relevance": {},
+      "filters": {
+        "size": "99"
+      },
+      "identity_names": [],
+      "evidence": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {}
+    },
+    {
+      "id": "dev-no-price",
+      "split": "development",
+      "question": "Áo Argentina dưới 100k",
+      "kind": "search",
+      "semantic_relevance": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": 2
+      },
+      "eligible_relevance": {},
+      "filters": {
+        "maxPrice": 100000
+      },
+      "identity_names": [],
+      "evidence": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": {
+          "name": "Argentina 2026 Home Jersey",
+          "description": "Argentina 2026 Home Jersey, brand product code JM8396. Official-store reference data for a private non-commercial student project; this does not represent an authorized retailer relationship."
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {}
+    },
+    {
+      "id": "hold-identity",
+      "split": "held_out",
+      "question": "Cho tôi xem áo Uni Cloud",
+      "kind": "identity",
+      "semantic_relevance": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": 2
+      },
+      "eligible_relevance": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": 2
+      },
+      "filters": {},
+      "identity_names": [
+        "Uni Cloud"
+      ],
+      "evidence": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": {
+          "name": "Áo chạy bộ dài tay Uni Cloud",
+          "description": "Áo chạy bộ dài tay unisex màu trắng, phù hợp thời tiết mát. "
+        }
+      },
+      "identity_review": "Exact named references; independent review pending",
+      "eligible_variant_ids": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": [
+          "0acdb54a-5603-4a5c-a5da-52105459113a",
+          "1015c578-4f1e-4c03-8a2c-6e1829cd67f1",
+          "2d6fb655-33ea-4aec-bcec-fe442b2705a9",
+          "471ebfcb-1e7f-4cc8-b49f-d1f84761476a",
+          "4844c3bd-2b75-40a3-aee1-f52ed6c99261",
+          "7fc2e53e-1266-4077-857a-8ccf6cfc0277"
+        ]
+      }
+    },
+    {
+      "id": "hold-size",
+      "split": "held_out",
+      "question": "Giày Pure Step size 41",
+      "kind": "search",
+      "semantic_relevance": {
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "eligible_relevance": {
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "filters": {
+        "size": "41"
+      },
+      "identity_names": [],
+      "evidence": {
+        "90df2223-3c14-49cf-822f-207603429950": {
+          "name": "Giày chạy bộ Uni Pure Step",
+          "description": "Giày chạy bộ unisex màu trắng, đế ổn định và êm. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "90df2223-3c14-49cf-822f-207603429950": [
+          "f51dacad-43c1-4058-b8a5-868632ad708f"
+        ]
+      }
+    },
+    {
+      "id": "hold-budget",
+      "split": "held_out",
+      "question": "Áo Aero Navy dưới 450 nghìn size M",
+      "kind": "search",
+      "semantic_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "eligible_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "filters": {
+        "size": "M",
+        "maxPrice": 450000
+      },
+      "identity_names": [],
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": [
+          "0d69e742-fa66-4665-8a45-756d76ee0b54"
+        ]
+      }
+    },
+    {
+      "id": "hold-compare",
+      "split": "held_out",
+      "question": "So sánh Cobalt Ride với Uni Pure Step",
+      "kind": "comparison",
+      "semantic_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2,
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "eligible_relevance": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2,
+        "90df2223-3c14-49cf-822f-207603429950": 2
+      },
+      "filters": {},
+      "identity_names": [
+        "Cobalt Ride",
+        "Pure Step"
+      ],
+      "evidence": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": {
+          "name": "Giày chạy bộ nam Cobalt Ride",
+          "description": "Giày chạy bộ nam màu cobalt, đệm êm cho luyện tập hằng ngày. "
+        },
+        "90df2223-3c14-49cf-822f-207603429950": {
+          "name": "Giày chạy bộ Uni Pure Step",
+          "description": "Giày chạy bộ unisex màu trắng, đế ổn định và êm. "
+        }
+      },
+      "identity_review": "Exact named references; independent review pending",
+      "eligible_variant_ids": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": [
+          "10334164-4f29-4df6-8210-99fa2281ecee",
+          "4589daf2-399c-4c69-babf-6b528f290246",
+          "8f8f555b-dcc4-4adb-9256-2b8d1677bc64",
+          "98e2951a-47bc-4209-8462-7756af8f4ea7",
+          "e108d348-96b2-4fca-b151-20825809aed0",
+          "e76dc280-2c63-4fcc-83c2-6d40ef63d709"
+        ],
+        "90df2223-3c14-49cf-822f-207603429950": [
+          "17656b62-fefe-4f78-a5a7-69f22718d8ee",
+          "580877cf-8bba-4bfd-a8cd-8e2c8ebfe2e8",
+          "74fdd01e-9ed3-487b-a462-d9cb8c2e4f05",
+          "9d0c9323-3c1d-45ee-acc8-5d2572b6ff38",
+          "b5835bb2-b4cf-463e-a660-e1079b42dbfa",
+          "f51dacad-43c1-4058-b8a5-868632ad708f",
+          "fd89f2e8-6037-4066-9637-c701ecc75250"
+        ]
+      }
+    },
+    {
+      "id": "hold-tank",
+      "split": "held_out",
+      "question": "Áo tank Coral Flow",
+      "kind": "identity",
+      "semantic_relevance": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": 2
+      },
+      "eligible_relevance": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": 2
+      },
+      "filters": {},
+      "identity_names": [
+        "Coral Flow"
+      ],
+      "evidence": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": {
+          "name": "Áo tank chạy bộ nữ Coral Flow",
+          "description": "Áo tank chạy bộ nữ màu coral, nhẹ và thoáng khí. "
+        }
+      },
+      "identity_review": "Exact named references; independent review pending",
+      "eligible_variant_ids": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": [
+          "3d0d7e4c-f3b1-4e98-bd34-0c55d9b3fd75",
+          "7bc3e803-deda-49c8-bee2-e8724a0004b7",
+          "9b187d14-0cf6-4c8a-888f-b02395ca1699",
+          "cf3d59d2-b308-424c-94af-fd987b005e34",
+          "f81c81d6-155f-409c-b59c-41af396e62a3"
+        ]
+      }
+    },
+    {
+      "id": "hold-light",
+      "split": "held_out",
+      "question": "Gợi ý áo khoác nhẹ cản gió",
+      "kind": "recommendation",
+      "semantic_relevance": {
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": 2
+      },
+      "eligible_relevance": {
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": 2
+      },
+      "filters": {},
+      "identity_names": [],
+      "evidence": {
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": {
+          "name": "Áo khoác chạy bộ nữ Violet Air",
+          "description": "Áo khoác chạy bộ nữ màu tím, nhẹ và cản gió. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": [
+          "a3cbd40c-ba24-4d7d-b153-20aa295cc0ac",
+          "aadb4cb3-0efe-4f05-832e-c62ac16b37e7",
+          "b006e9d5-c229-43d9-bffe-d6d93a65a80f",
+          "cc9dfe01-372b-49ff-9238-b671fb2fdc8b",
+          "d5fe1fdd-21ed-4a9c-8d8b-da60ed4694a1"
+        ]
+      }
+    },
+    {
+      "id": "hold-negation",
+      "split": "held_out",
+      "question": "Áo chạy bộ dài tay không phải áo tank",
+      "kind": "search",
+      "semantic_relevance": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": 2
+      },
+      "eligible_relevance": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": 2
+      },
+      "filters": {},
+      "identity_names": [],
+      "evidence": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": {
+          "name": "Áo chạy bộ dài tay Uni Cloud",
+          "description": "Áo chạy bộ dài tay unisex màu trắng, phù hợp thời tiết mát. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": [
+          "0acdb54a-5603-4a5c-a5da-52105459113a",
+          "1015c578-4f1e-4c03-8a2c-6e1829cd67f1",
+          "2d6fb655-33ea-4aec-bcec-fe442b2705a9",
+          "471ebfcb-1e7f-4cc8-b49f-d1f84761476a",
+          "4844c3bd-2b75-40a3-aee1-f52ed6c99261",
+          "7fc2e53e-1266-4077-857a-8ccf6cfc0277"
+        ]
+      }
+    },
+    {
+      "id": "hold-no-material",
+      "split": "held_out",
+      "question": "Áo Aero Navy chất liệu cotton",
+      "kind": "search",
+      "semantic_relevance": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "eligible_relevance": {},
+      "filters": {
+        "material": "COTTON"
+      },
+      "identity_names": [],
+      "evidence": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": {
+          "name": "Áo chạy bộ nam Aero Navy",
+          "description": "Áo chạy bộ nam màu navy, vải lưới thoáng khí và thấm hút mồ hôi. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {}
+    },
+    {
+      "id": "hold-explicit-color",
+      "split": "held_out",
+      "question": "Quần Swift Black màu trắng",
+      "kind": "search",
+      "semantic_relevance": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "eligible_relevance": {},
+      "filters": {
+        "color": "Trắng"
+      },
+      "identity_names": [],
+      "evidence": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": {
+          "name": "Quần short chạy bộ nam Swift Black",
+          "description": "Quần short chạy bộ nam màu đen, nhẹ và linh hoạt. "
+        }
+      },
+      "identity_review": null,
+      "eligible_variant_ids": {}
+    },
+    {
+      "id": "hold-no-product",
+      "split": "held_out",
+      "question": "Tìm vợt Wilson ZX999",
+      "kind": "search",
+      "semantic_relevance": {},
+      "eligible_relevance": {},
+      "filters": {},
+      "identity_names": [],
+      "evidence": {},
+      "identity_review": null,
+      "eligible_variant_ids": {}
+    }
+  ],
+  "review_changes": [
+    {
+      "case": "dev-breathable",
+      "change": "Added Coral Flow as grade 2; actual description explicitly says nhẹ và thoáng khí. Original provisional label was incomplete.",
+      "baseline_handling": "Re-score saved raw baseline against the same final reviewed qrels; do not change recorded responses."
+    }
+  ],
+  "frozen_before_final_heldout_review_utc": "2026-11-24T09:50:54.997270+00:00"
+}

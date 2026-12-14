@@ -1,0 +1,71 @@
+{
+  "status": "OFFLINE_ONLY_NOT_ACTIVATED",
+  "scope": "Chatbot external completion and stream calls through the existing fallback router. Search Service embeddings and other applications are outside this ledger.",
+  "architecture": {
+    "identity": "Verified JWT subject, otherwise guest session; HMAC identifiers only. No caller-supplied role, userId or spending settings are trusted.",
+    "admission": "All workers use the same Redis namespace/hash slot, epoch, identity secret and policy fingerprint. One Lua evaluation validates control, deduplication, request cap, daily held+spent cap and fixed UTC-minute rate buckets before granting a reservation.",
+    "reconciliation": "Money is integer nano-USD. Reserve the configured maximum input and capped total output before dispatch. Known usage releases only unused reservation; reasoning is already included in output. Failure, timeout, cancellation, missing usage or lost acknowledgement retain the entire unresolved reservation.",
+    "daily_accounting": "Redis TIME determines the UTC admission day. Late reconciliation updates that original day. Rollover does not erase old unresolved holds. This is an admission-day limit, not a provider invoice settlement-day guarantee.",
+    "streaming": "Protected provider text is buffered until final usage and successful settlement, then passes existing shopping validation and SSE delivery. Provider TTFT and customer-visible TTFT differ. No live latency measurement was performed.",
+    "fallback": "Denied or unavailable enforcement makes no external inference dispatch; existing deterministic shopping and product-card paths remain available. Redis session-store in-memory fallback is never used for spending.",
+    "duplicates": "Optional Idempotency-Key header (16-128 alphanumeric/underscore/hyphen characters) is scoped to the trusted principal. Repeated owners are denied for the configured retention. Without a header, protection covers the current server request and its retries; identical separate POSTs are not deduplicated by question.",
+    "rate_scope": "A first admitted external-inference turn consumes a principal minute bucket and, for guests, a shared guest bucket. Retries consume budget but not another turn slot. Deterministic-only turns are unaffected. The existing Gateway HTTP limiter is unchanged. Fixed windows permit boundary bursts.",
+    "authorization": "No public spending administration endpoint exists. Limits and pricing are server/operator configuration; Redis control must match the exact policy fingerprint. Runtime credentials must not have permission to edit the control key. Application host administrators remain trusted."
+  },
+  "configuration_example": {
+    "warning": "Illustration only, not loaded or activated. Do not copy an example cap into production without owner approval. Existing .env was not edited.",
+    "CHATBOT_ENV": "production",
+    "LLM_EXTERNAL_ENABLED": false,
+    "LLM_PROTECTION_ENABLED": true,
+    "LLM_PROTECTION_REDIS_URL": "redis://<existing-private-host>:6379/0",
+    "LLM_PROTECTION_NAMESPACE": "chatbot:{llm-cost}:production-v1",
+    "LLM_PROTECTION_EPOCH": "production-v1",
+    "LLM_PROTECTION_IDENTITY_SECRET": "<secret-manager-value-at-least-32-characters-shared-by-workers>",
+    "LLM_PROTECTION_DAILY_USD": "0",
+    "LLM_PROTECTION_REQUEST_USD": "0",
+    "LLM_PROTECTION_MAX_INPUT_TOKENS": 2500,
+    "LLM_PROTECTION_USER_RPM": 10,
+    "LLM_PROTECTION_GUEST_RPM": 3,
+    "LLM_PROTECTION_ALL_GUESTS_RPM": 30,
+    "LLM_PROTECTION_IDEMPOTENCY_SECONDS": 86400,
+    "LLM_PROTECTION_ALERT_FRACTION": 0.8,
+    "pricing": "Existing LLM_PRICING input_per_million/output_per_million must be independently verified conservative USD ceilings. Only the native openai:gpt-6-luna cost contract is admitted by this implementation. Other adapters are preserved but fail closed under protection until separately reviewed. No provider/model changes were made."
+  },
+  "operator_provisioning_after_separate_approval": [
+    "Keep LLM_EXTERNAL_ENABLED=false. Verify owner-approved limits, current pricing, model contract, Redis durability, noeviction, ACL, authentication/TLS and backups before any live activation.",
+    "Derive app.routing.spending.policy(settings) in the trusted deployment environment without printing secrets. All workers must match it. Configure a dedicated runtime Redis account: read-only access to the namespace control key, read/write only to this namespace wallet/reservation/request/rate keys, required Lua/TIME/hash/expiry commands; no CONFIG, FLUSH*, ACL, arbitrary unrelated keys or control mutation. Verify actual Redis ACL syntax and script permissions in integration.",
+    "Using a separate operator identity, provision control hash fields enabled=0, policy=<fingerprint>, epoch=<configured epoch>. For a genuinely new empty namespace only, provision wallet epoch=<same epoch>, halted=0. Never recreate a missing wallet or change namespaces to recover capacity. Restore durable state and reconcile first.",
+    "Enable control only after the live integration checklist and a separate owner rollout approval. Enable external inference last. No provisioning or activation was executed in Phase 8C-A."
+  ],
+  "recovery_and_reconciliation": [
+    "On outage, unknown costs, wallet halt or partial Lua failure, disable external inference first and preserve all records. Atomic Lua execution does not roll back earlier mutations on runtime errors; the wallet halted marker remains set on interrupted mutation.",
+    "Unknown/held reservations never expire. A process crash or lost Redis ACK can leave a hold even if no provider request was dispatched. Do not automatically refund or replay it.",
+    "Use trusted provider usage evidence, reservation owner, original day, target, policy, pricing snapshot and token caps to reconcile. Reusing the settlement Lua with the original keys/owner is idempotent for completed records; ambiguous settling records require manual accounting review. Never infer zero cost from an HTTP error.",
+    "Settlement that exceeds the reserved ceiling or reported token caps halts future admission. An already billed overrun cannot be undone; investigate the input/output bound or pricing contract before clearing a halt.",
+    "Known settled reservation records expire after 31 days; request deduplication retention defaults to 24 hours and minute buckets to 120 seconds. Wallet accounting and unresolved records persist. Capacity/retention and archival need operational review."
+  ],
+  "alerts": {
+    "rules_file": "docs/chatbot-production-protection-alerts.yml",
+    "configuration": "Rules are templates only, not installed. Set the application threshold through LLM_PROTECTION_ALERT_FRACTION; tune rule durations/severity and existing monitoring receivers through normal operator review. No notification destination or new infrastructure is configured.",
+    "privacy": "Bounded reason counters and monetary totals only. No prompt, raw identity, Redis URL, API key, product/customer data or unbounded reservation labels.",
+    "limitations": "Metrics are process-local observations of shared Redis decisions. The daily fraction gauge is the latest admission observation, not an authoritative live wallet query; unknown events are not an outstanding-balance gauge. Scrape each worker and aggregate counters. Reconciliation and monitoring delivery still require integration validation."
+  },
+  "rollback": [
+    "Set LLM_EXTERNAL_ENABLED=false across all affected workers first; optionally set the Redis control enabled field to 0 using the operator identity. Verify zero new dispatches and deterministic fallback before replacing code.",
+    "Preserve wallet, holds, pricing snapshots, identity secret, epoch and namespace. Do not flush Redis, delete unknown reservations, reset budgets or switch epochs to regain spending capacity.",
+    "Drain or classify in-flight calls and reconcile using actual usage; uncertain costs remain held. Roll back only these protection changes with a reviewed deployment artifact while external inference stays disabled. Do not reset unrelated repository changes.",
+    "Disabling LLM_PROTECTION_ENABLED alone does not bypass protection in CHATBOT_ENV=production. Keep external inference disabled until a separate validated rollout. Offline Phase 8C-A needs no running-service rollback because no services were started or production settings activated."
+  ],
+  "remaining_live_gates": [
+    "Phase 8B resource gate remains blocked; no Docker, WSL or Redis startup is authorized here.",
+    "Run multi-process real Redis integration, Lua/ACL/cluster compatibility, crash/restart, cancellation, lost ACK, persistence/restore and failover tests. Existing Redis infrastructure does not yet establish the required durability policy; asynchronous failover can lose acknowledged reservations.",
+    "Validate native model token accounting and framing for all accepted message/tool/schema shapes. Current UTF-8 byte length plus 256 framing allowance is a conservative heuristic, not a proven tokenizer bound. The full configured input cap is reserved; oversized prompts fail closed. Full shopping prompts may exceed the 2500 default. Do not advertise a strict invoice cap until this contract is verified.",
+    "Measure live LangGraph/SSE fallback, shopping correctness and customer latency with shared enforcement. Two Redis operations and buffered settlement add latency; existing live evidence does not cover these changes.",
+    "Independently audit operator/runtime ACL separation, configuration access, alert delivery and production pricing. No production readiness claim."
+  ],
+  "references": [
+    "https://redis.io/docs/latest/develop/interact/programmability/eval-intro/",
+    "https://redis.io/docs/latest/commands/eval/",
+    "https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/"
+  ]
+}

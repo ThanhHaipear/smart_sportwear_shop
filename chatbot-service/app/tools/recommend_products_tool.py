@@ -20,7 +20,8 @@ DEFINITION = ToolDefinition(
 async def run(args: dict) -> dict:
     mode = args.get("mode") or "need_based"
     if mode == "related":
-        result = await recommend_related(args.get("product_id") or "")
+        from app.config.settings import settings
+        result = await recommend_related(args.get("product_id") or "",**({'query':args.get('query') or ''} if settings.RETRIEVAL_INTELLIGENCE_ENABLED else {}))
     else:
         result = await recommend_by_need(args.get("query") or "")
     return result.model_dump()

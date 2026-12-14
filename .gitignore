@@ -28,6 +28,10 @@ QueryCatalogCounts.java
 QueryProducts.java
 db.sql
 *.backup
+chatbot-service/.runtime/
+chatbot-service/app/data/*.backup.json
+chatbot-service/app/data/*.lock
+chatbot-service/app/data/*.pending
 image/
 evidence/visual-search/synthetic-benchmark/benchmark-images/
 datasets/image-search/**/assets/

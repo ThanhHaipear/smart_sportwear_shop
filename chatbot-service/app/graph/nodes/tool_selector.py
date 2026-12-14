@@ -3,6 +3,8 @@ from __future__ import annotations
 import re
 from typing import Any
 from app.graph.state import AgentState
+from app.services.order_codes import extract_order_code as _extract_order_code
+from app.retrieval.product.parser.query_parser import normalize_text
 from app.memory import context_resolver
 from app.observability.trace_logger import get_logger
 from app.retrieval.product.parser.sku_parser import extract_sku
@@ -10,6 +12,7 @@ from app.retrieval.product.parser.sku_parser import extract_sku
 logger = get_logger(__name__)
 
 _INTENT_TO_TOOL: dict[str, str] = {
+    'PRODUCT_COMPARE':'compare_products',
     "SKU_LOOKUP":        "lookup_product_by_sku",
     "PRODUCT_SEARCH":    "search_products",
     "PRODUCT_DETAIL":    "get_product_detail",
@@ -21,15 +24,6 @@ _INTENT_TO_TOOL: dict[str, str] = {
     "CANCEL_ORDER":      "cancel_order",
     "UNKNOWN":           "none",
 }
-
-# Match order codes like DH001, DH1234, DH-001 (case-insensitive)
-_ORDER_CODE_RE = re.compile(r"\b(DH[-]?\d+)\b", re.IGNORECASE)
-
-
-def _extract_order_code(message: str) -> str | None:
-    m = _ORDER_CODE_RE.search(message)
-    return m.group(1).upper() if m else None
-
 
 # Compound-query detection: run a second READ-only tool in parallel when the
 # message clearly asks for both a product result and a policy/FAQ answer.
@@ -69,11 +63,37 @@ def _detect_secondary_tools(primary_tool: str, state: AgentState) -> list[dict]:
 def _build_tool_args(intent: str, state: AgentState) -> dict[str, Any]:
     message      = state["message"]
     access_token = state.get("access_token")
+    if intent=='PRODUCT_COMPARE':
+        context = state.get('session_context') or {}
+        shortlist = context.get('last_products_summary', [])[:3]
+        args = {'message':message, 'context':context}
+        understanding=state.get('shopping_understanding') or {}
+        if state.get('comparison_focus') or understanding.get('intent')=='PRODUCT_COMPARE':
+            from app.services.shopping_understanding import question
+            names = [p['name'] for p in shortlist]
+            args['message'] = 'So sánh ' + ' với '.join('"'+name.replace('"','')+'"' for name in names) + ', ' + question(state)
+            ids = [product.get('id') for product in shortlist]
+            if all(isinstance(product_id, str) and product_id for product_id in ids) and 2 <= len(ids) == len(set(ids)) <= 3:
+                args['shortlist_ids'] = ids
+                saved = context.get('shopping_request') or {}
+                if state.get('comparison_focus') and set(ids).issubset(saved.get('product_ids') or []):
+                    parsed = saved.get('parsed') or {}
+                    args['variant_filters'] = {key: parsed[key] for key in (
+                        'size', 'color_family', 'color', 'price_min', 'price_max', 'excluded_colors',
+                    ) if parsed.get(key) is not None}
+        return args
 
     if intent in ("PRODUCT_SEARCH", "KNOWLEDGE_QA"):
         args = {"query": message}
         if intent == "PRODUCT_SEARCH" and state.get("parsed_query"):
             args["parsed_query"] = state["parsed_query"]
+            if state.get('shopping_understanding_status')=='accepted':
+                args['query']=str(state['parsed_query'].get('raw') or message)
+            from app.memory.shopping_request import refinement
+            if refinement(message,state.get('session_context') or {}):
+                # Preserve the merged parse identity. A folded keyword here
+                # makes search reparse it and lose the original semantic text.
+                args['query']=str(state['parsed_query'].get('raw') or message)
         return args
 
     if intent == "SKU_LOOKUP":
@@ -81,22 +101,41 @@ def _build_tool_args(intent: str, state: AgentState) -> dict[str, Any]:
 
     if intent == "PRODUCT_DETAIL":
         ctx = state.get("session_context") or {}
-        product_id = context_resolver.resolve_product_reference(message, ctx) or ""
-        hints = context_resolver.parse_variant_hints(message)
+        understanding=state.get('shopping_understanding') or {}
+        if understanding.get('intent')=='PRODUCT_DETAIL':
+            product=ctx['last_products_summary'][understanding['product_index']]
+            hints=dict(ctx.get('selected_variant_hints') or {}) if product['id']==ctx.get('selected_product_id') else {}
+            hints.update(context_resolver.parse_variant_hints(message))
+            changes=understanding['changes']
+            for field,key in (('size','size'),('color_family','color')):
+                if field in understanding['clear_fields']:hints.pop(key,None)
+                if changes.get(field) is not None:hints[key]=changes[field]
+            return {'product_id':product['id'],'size_hint':hints.get('size'),'color_hint':hints.get('color')}
+        from app.services.product_answers import question_subject
+        subject=question_subject(message)
+        product_id = context_resolver.resolve_product_reference(message, ctx) or (ctx.get("selected_product_id") if not subject else None) or ""
+        hints = dict(ctx.get("selected_variant_hints") or {}) if product_id == ctx.get("selected_product_id") else {}
+        hints.update(context_resolver.parse_variant_hints(message))
         logger.info(
             f"[{state['session_id']}] product_detail_resolve | "
             f"product_id={product_id!r} size={hints.get('size')} color={hints.get('color')}"
         )
-        return {
+        args = {
             "product_id": product_id,
             "size_hint":  hints.get("size"),
             "color_hint": hints.get("color"),
         }
+        if not product_id:
+            if subject:args['query']=subject
+        return args
 
     if intent == "RECOMMEND_PRODUCTS":
         ctx = state.get("session_context") or {}
         selected_id = ctx.get("selected_product_id") or ""
         mode = "related" if selected_id else "need_based"
+        from app.config.settings import settings
+        if settings.RETRIEVAL_INTELLIGENCE_ENABLED and not re.search(r'\b(?:tuong tu|lien quan|giong mau)\b',normalize_text(message)):
+            mode='need_based'
         logger.info(
             f"[{state['session_id']}] recommend_mode={mode} product_id={selected_id!r}"
         )
@@ -104,12 +143,15 @@ def _build_tool_args(intent: str, state: AgentState) -> dict[str, Any]:
 
     if intent == "SIZE_ADVISOR":
         ctx = state.get("session_context") or {}
-        product_id = context_resolver.resolve_product_reference(message, ctx)
+        product_id = context_resolver.resolve_product_reference(message, ctx) or ctx.get('selected_product_id')
         logger.info(
             f"[{state['session_id']}] size_advisor | "
             f"product_id={product_id!r} used_context={product_id is not None}"
         )
-        return {"message": message, "product_id": product_id}
+        args={"message": message, "product_id": product_id}
+        if ctx.get('last_intent')=='SIZE_ADVISOR' and ctx.get('size_measurements'):
+            args['body']=ctx['size_measurements']
+        return args
 
     if intent == "ORDER_STATUS":
         return {
@@ -118,9 +160,26 @@ def _build_tool_args(intent: str, state: AgentState) -> dict[str, Any]:
         }
 
     if intent == "ADD_TO_CART":
+        ctx = state.get("session_context") or {}
+        referenced = context_resolver.resolve_product_reference(message, ctx)
+        selected = referenced or (ctx.get("selected_product_id") if len(ctx.get("last_product_ids") or []) <= 1 or ctx.get("last_intent") in {"PRODUCT_DETAIL", "SKU_LOOKUP"} else None)
+        hints = dict(ctx.get("selected_variant_hints") or {}) if selected == ctx.get("selected_product_id") else {}
+        explicit_hints = context_resolver.parse_variant_hints(message)
+        if explicit_hints:
+            hints.pop("variant_id", None)  # A changed size/color must be resolved again.
+        hints.update(explicit_hints)
+        text = normalize_text(message)
+        number = re.search(r"(?<!\w)([+-]?\d+(?:[.,]\d+)?)\s*(?:chiec|cai|doi|bo|san pham)\b", text)
+        word = re.search(r"\b(mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\s+(?:chiec|cai|doi|bo|san pham)\b", text)
+        quantity = float(number.group(1).replace(",", ".")) if number else ({"mot":1,"hai":2,"ba":3,"bon":4,"nam":5,"sau":6,"bay":7,"tam":8,"chin":9,"muoi":10}.get(word.group(1),1) if word else 1)
+        sku = extract_sku(message)
         return {
-            "variant_id":   None,
-            "quantity":     1,
+            "variant_id": hints.get("variant_id") if not sku else None,
+            "product_id": selected if not sku else None,
+            "sku": sku,
+            "size_hint": hints.get("size"),
+            "color_hint": hints.get("color"),
+            "quantity": quantity,
             "query":        message,
             "access_token": access_token,
         }

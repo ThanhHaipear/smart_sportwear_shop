@@ -15,6 +15,8 @@ import os
 os.environ["REDIS_URL"] = ""
 os.environ["OPENAI_API_KEY"] = ""
 os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["GEMINI_API_KEY"] = ""
+os.environ["SHOPPING_CONTEXT_LEARNING_ENABLED"] = "false"
 os.environ["DB_WRITE_URL"] = ""
 os.environ["CHATBOT_DATABASE_URL"] = ""
 os.environ["SEARCH_API_BASE_URL"] = "http://test-search.local"

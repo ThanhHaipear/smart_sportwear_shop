@@ -1,0 +1,159 @@
+"""Conversation regressions with real graph and mocked external services; never writes shop data."""
+from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock
+import uuid
+import jwt
+import pytest
+
+from app.clients import catalog_api_client, search_api_client, backend_api_client
+from app.services import llm_client, order_action_service
+from app.schemas.action import CancelOrderResult
+
+
+def token():
+    return jwt.encode({"sub":"regression-user","role":"CUSTOMER","type":"access","exp":datetime.now(timezone.utc)+timedelta(minutes=10)}, "test-access-secret-that-is-at-least-32-bytes",algorithm="HS256")
+
+
+async def send(client, message, session, authenticated=False, stream=False):
+    response=await client.post('/chat/stream' if stream else '/chat',json={"sessionId":session,"message":message,"accessToken":token() if authenticated else None})
+    assert response.status_code==200,response.text
+    if stream:
+        import json
+        events=[json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
+        return next(event for event in events if event.get('done'))
+    return response.json()
+
+
+@pytest.fixture
+def products(monkeypatch):
+    document={"productId":"product-jersey","name":"Argentina Home Jersey","slug":"argentina","status":"ACTIVE","brand":"Adidas","category":"Áo bóng đá","productType":"APPAREL","sportCodes":["FOOTBALL"],"variants":[
+        {"id":"white-m","status":"ACTIVE","sku":"ARG-WHITE-M","size":"M","color":"Trắng","price":100000,"availableQuantity":4},
+        {"id":"black-l","status":"ACTIVE","sku":"ARG-BLACK-L","size":"L","color":"Đen","price":150000,"availableQuantity":2}]}
+    monkeypatch.setattr(search_api_client,'search_products',AsyncMock(return_value={"items":[{"productId":"product-jersey"}],"total":1}))
+    monkeypatch.setattr(catalog_api_client,'get_index_documents',AsyncMock(return_value=[document]))
+    monkeypatch.setattr(catalog_api_client,'get_index_document',AsyncMock(return_value=document))
+    monkeypatch.setattr(llm_client,'chat_complete',AsyncMock(return_value=None))
+    return document
+
+
+@pytest.mark.parametrize('denial',['không đồng ý','không xác nhận','không ok','đừng hủy đơn ORD-12AB34CD'])
+async def test_negation_never_executes_pending_cancellation(http_client,monkeypatch,denial):
+    cancel=AsyncMock(return_value=CancelOrderResult(success=True,orderCode='ORD-12AB34CD'))
+    monkeypatch.setattr(order_action_service,'cancel_order',cancel)
+    sid=uuid.uuid4().hex
+    initial=await send(http_client,'Hủy đơn ORD-12AB34CD',sid,True)
+    assert initial['sessionState']['awaitingConfirmation']
+    result=await send(http_client,denial,sid,True)
+    assert result['sessionState']['intent']=='REJECT_ACTION'
+    await send(http_client,'ok',sid,True)
+    cancel.assert_not_awaited()
+
+
+async def test_new_topic_cannot_confirm_old_action(http_client,monkeypatch,products):
+    cancel=AsyncMock()
+    monkeypatch.setattr(order_action_service,'cancel_order',cancel)
+    sid=uuid.uuid4().hex
+    await send(http_client,'Hủy đơn ORD-12AB34CD',sid,True)
+    result=await send(http_client,'Tìm giày Reebok',sid,True)
+    assert result['sessionState']['intent']=='PRODUCT_SEARCH'
+    after=await send(http_client,'ok',sid,True)
+    assert after['sessionState']['intent']!='CONFIRM_ACTION'
+    cancel.assert_not_awaited()
+
+
+async def test_real_order_code_and_single_explicit_confirmation(http_client,monkeypatch):
+    cancel=AsyncMock(return_value=CancelOrderResult(success=True,orderCode='ORD-12AB34CD',orderStatus='CANCELLED',orderStatusLabel='Đã hủy'))
+    monkeypatch.setattr(order_action_service,'cancel_order',cancel)
+    sid=uuid.uuid4().hex
+    initial=await send(http_client,'Hủy đơn ord-12ab34cd',sid,True)
+    assert 'ORD-12AB34CD' in initial['reply']
+    cancel.assert_not_awaited()
+    result=await send(http_client,'đồng ý nhé!',sid,True)
+    assert result['sessionState']['intent']=='CONFIRM_ACTION'
+    assert cancel.await_args.args[0]=='ORD-12AB34CD'
+    await send(http_client,'đồng ý',sid,True)
+    assert cancel.await_count==1
+
+
+async def test_missing_or_multiple_order_codes_do_not_create_pending(http_client):
+    for message in ['Hủy đơn giúp tôi','Hủy đơn ORD-12AB34CD và ORD-22AB34CD']:
+        result=await send(http_client,message,uuid.uuid4().hex,True)
+        assert result['sessionState']['blockedReason']=='order_code_required'
+        assert not result['sessionState']['awaitingConfirmation']
+
+
+@pytest.mark.parametrize('message',['Tôi muốn mua áo size M','Tìm áo bóng đá Argentina size M dưới 500k'])
+async def test_size_filter_stays_a_product_search(http_client,products,message):
+    result=await send(http_client,message,uuid.uuid4().hex)
+    assert result['sessionState']['intent']=='PRODUCT_SEARCH'
+    items=result['toolCalls'][0]['result']['items']
+    assert len(items)==1 and items[0]['availableSizes']==['M']
+    assert '100,000' in result['reply']
+    query=search_api_client.search_products.await_args.args[0]
+    assert 'size' not in query and '500' not in query
+
+
+@pytest.mark.parametrize('stream',[False,True])
+async def test_context_detail_and_color_followup_without_llm(http_client,products,stream):
+    sid=uuid.uuid4().hex
+    await send(http_client,'Tìm áo Argentina',sid,stream=stream)
+    detail=await send(http_client,'Cái đầu tiên còn size M không?',sid,stream=stream)
+    assert detail['sessionState']['intent']=='PRODUCT_DETAIL'
+    assert 'còn 4' in detail['reply'] and '100,000' in detail['reply']
+    color=await send(http_client,'Có màu đen không?',sid,stream=stream)
+    assert color['sessionState']['intent']=='PRODUCT_DETAIL'
+    assert 'không có hàng khả dụng' in color['reply']  # no black/M variant
+
+
+async def test_add_context_variant_quantity_is_sent_to_backend(http_client,monkeypatch,products):
+    post=AsyncMock(return_value={"data":{"id":"cart-test","items":[{"variantId":"white-m"}],"subtotal":200000}})
+    monkeypatch.setattr(backend_api_client,'post',post)
+    sid=uuid.uuid4().hex
+    await send(http_client,'Tìm áo Argentina',sid,True)
+    result=await send(http_client,'Thêm mẫu này size M màu trắng, hai chiếc vào giỏ',sid,True)
+    assert result['toolCalls'][0]['result']['success']
+    assert post.await_args.kwargs['json']=={'variantId':'white-m','quantity':2}
+    assert post.await_args.args[0]=='/api/v1/cart/items'
+
+
+async def test_ambiguous_variant_or_insufficient_stock_never_writes_cart(http_client,monkeypatch,products):
+    post=AsyncMock()
+    monkeypatch.setattr(backend_api_client,'post',post)
+    for message in ['Thêm mẫu này vào giỏ','Thêm mẫu này size M màu trắng 5 chiếc vào giỏ','Thêm mẫu này size M màu trắng 1.5 chiếc vào giỏ','Thêm mẫu này size M màu trắng -2 chiếc vào giỏ']:
+        sid=uuid.uuid4().hex
+        await send(http_client,'Tìm áo Argentina',sid,True)
+        result=await send(http_client,message,sid,True)
+        assert not result['toolCalls'][0]['result']['success']
+    post.assert_not_awaited()
+
+
+async def test_size_advice_uses_computed_result(http_client):
+    result=await send(http_client,'Tôi cao 1m70 nặng 65kg mặc size nào?',uuid.uuid4().hex)
+    assert '**L**' in result['reply']
+    assert 'tham khảo' in result['reply']
+
+
+async def test_compound_policy_answer_and_supported_payment(http_client):
+    result=await send(http_client,'Phí ship bao nhiêu và đổi trả trong mấy ngày?',uuid.uuid4().hex)
+    assert '7 ngày' in result['reply'] and 'thanh toán' in result['reply']
+    payment=await send(http_client,'Có thanh toán VNPAY không?',uuid.uuid4().hex)
+    assert 'VietQR' in payment['reply'] and 'chưa' in payment['reply']
+
+
+async def test_store_policy_questions_return_the_matching_section(http_client):
+    cases = [
+        ('Hotline của shop là gì?', 'Liên hệ hỗ trợ và hotline', '0243 834 1002'),
+        ('Phi ship bao nhieu?', 'Phí giao hàng', 'bước thanh toán'),
+        ('Giao hàng mất mấy ngày?', 'Thời gian giao hàng', 'phụ thuộc vào địa chỉ'),
+        ('Lấy mã vận đơn ở đâu?', 'Kiểm tra trạng thái vận chuyển', 'Đơn hàng của tôi'),
+        ('Có kiểm hàng trước khi thanh toán không?', 'Kiểm hàng và đơn vị vận chuyển', 'liên hệ shop'),
+        ('Ai chịu phí gửi trả?', 'Quy trình trả hàng', 'bên chịu phí gửi trả'),
+        ('Đổi trả được bao nhiêu ngày?', 'Thời hạn đổi trả', '7 ngày'),
+        ('Thanh toán bằng cách nào?', 'Phương thức thanh toán', 'VietQR'),
+        ('Mã VietQR hết hạn thì sao?', 'Thanh toán hết hạn hoặc chuyển sai', 'Không chuyển vào mã QR đã hết hạn'),
+    ]
+    for question, title, answer in cases:
+        result = await send(http_client, question, uuid.uuid4().hex)
+        assert result['sessionState']['intent'] == 'KNOWLEDGE_QA', question
+        assert title in result['reply'] and answer in result['reply'], question
+        assert len(result['toolCalls'][0]['result']['answers']) == 1, question

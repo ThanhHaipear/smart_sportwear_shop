@@ -17,6 +17,12 @@ class ProductSearchItem(BaseModel):
     availableSizes: list[str]
     totalAvailable: int
     primaryImage: str | None
+    description: str = ''
+    material: str | None = None
+    fit: str | None = None
+    verifiedFeatures: list[str] = []
+    matchingVariants: list[dict] = []
+    sizeChart: list[dict] = []
 
 
 class AppliedFilters(BaseModel):
@@ -32,6 +38,7 @@ class ProductSearchResult(BaseModel):
     items: list[ProductSearchItem]
     total: int
     appliedFilters: AppliedFilters
+    clarification: str | None = None
 
 
 class SkuLookupItem(BaseModel):
@@ -85,6 +92,11 @@ class ProductDetailResult(BaseModel):
     # Passed-through so response_generator knows what was queried
     sizeHint: str | None = None
     colorHint: str | None = None
+    material: str | None = None
+    fit: str | None = None
+    verifiedFeatures: list[str] = []
+    matchingVariants: list[dict] = []
+    sizeChart: list[dict] = []
 
 
 # ── Phase 7: Recommendation ──────────────────────────────────────────────────
@@ -98,6 +110,17 @@ class RecommendedProductItem(BaseModel):
     priceMin: float | None = None
     primaryImage: str | None = None
     reason: str = ""
+    description: str = ''
+    brandName: str | None = None
+    material: str | None = None
+    fit: str | None = None
+    verifiedFeatures: list[str] = []
+    matchingVariants: list[dict] = []
+    sizeChart: list[dict] = []
+    availableSizes: list[str] = []
+    availableColors: list[str] = []
+    priceMax: float | None = None
+    totalAvailable: int = 0
 
 
 class RecommendationResult(BaseModel):

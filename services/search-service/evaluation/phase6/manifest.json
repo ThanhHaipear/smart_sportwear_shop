@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "frozen_at_utc": "2026-11-25T09:35:19.646188+00:00",
+  "corpus_sha256": "85d78a985f6da7c8ff368014eab7a1d4d3422967a5b44a27124abd6717c2f8ef",
+  "independent_human_gold": false,
+  "policy": "Developer proposals only; do not tune on final held-out. Pending judgments remain pending.",
+  "semantic_vs_eligible": "Empty eligible labels may still have semantically related products; explicit unsupported requirements are not inferred.",
+  "cases": 108,
+  "groups": [
+    "comparison",
+    "constraints",
+    "direct",
+    "identity",
+    "multi_turn",
+    "natural",
+    "negation",
+    "no_result",
+    "recommendation",
+    "typo",
+    "unaccented"
+  ],
+  "sha256": {
+    "development.json": "7f838f762e99ad7b6e11c44c19007b9e5528fe3a9995c2f401ee7bd0d3f0a0f8",
+    "held-out.json": "b15ac05138fef6df823fd19576ba7b2cd32d43a5ce0d8907487847e60c726a71",
+    "independent-review.csv": "0a628486bb4807c62f26178d6f9a3d2cd72775826022c3740a2c2c792398b678"
+  }
+}

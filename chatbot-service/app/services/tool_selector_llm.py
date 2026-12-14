@@ -157,6 +157,9 @@ async def select_tool_for_unknown(
 
     logger.info(f"tool_selector_llm | selected={fn_name} args={list(fn_args.keys())}")
 
+    if fn_name not in {tool["function"]["name"] for tool in _TOOLS}:
+        return "none", {}
+
     # Map LLM args to internal tool arg format
     tool_args = _build_args(fn_name, fn_args, message, session_context, access_token)
     return fn_name, tool_args
@@ -198,9 +201,8 @@ def _build_args(
         return {"query": fn_args.get("query") or message}
 
     if tool == "get_order_status":
-        import re
-        code_match = re.search(r"\b(DH[-]?\d+)\b", message, re.IGNORECASE)
-        order_code = fn_args.get("order_code") or (code_match.group(1).upper() if code_match else "")
+        from app.services.order_codes import extract_order_code
+        order_code = extract_order_code(message) or ""
         return {"order_code": order_code, "access_token": access_token}
 
     return {}

@@ -1,0 +1,4 @@
+# Test-only embedded Redis/Lua; no Redis daemon or Docker startup.
+fakeredis[lua]==2.41.0
+lupa==2.8
+sortedcontainers==2.4.0
