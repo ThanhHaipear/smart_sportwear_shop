@@ -38,6 +38,11 @@ export function HomeCategoryGrid() {
           </Link>
         ))}
       </div>
+      <div className="mt-6 text-center">
+        <Link href="/tim-kiem" className="inline-flex items-center rounded-full border border-ivy-dark px-6 py-2.5 text-sm font-semibold text-ivy-dark hover:bg-gray-50">
+          Lọc sản phẩm
+        </Link>
+      </div>
     </section>
   );
 }

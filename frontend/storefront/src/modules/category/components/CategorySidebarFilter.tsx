@@ -1,10 +1,11 @@
 "use client";
 
-import { startTransition, useState } from "react";
+import { useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Plus, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SPORT_OPTIONS } from "@/modules/category/catalogTaxonomy";
+import type { BrandOption } from "@/modules/category/types";
 
 interface ColorSwatch {
   label: string;
@@ -47,19 +48,7 @@ const GENDER_OPTIONS = [
   { label: "Unisex", value: "UNISEX" },
 ] as const;
 
-const BRAND_OPTIONS = [
-  { label: "Nike", value: "nike" },
-  { label: "Adidas", value: "adidas" },
-] as const;
-
 type SizeType = "cloth" | "shoe" | "both" | "none";
-
-const MIN_PRICE = 0;
-const MAX_PRICE = 10_000_000;
-
-function formatVnd(value: number) {
-  return `${value.toLocaleString("vi-VN")}đ`;
-}
 
 function SizeChip({
   size,
@@ -103,6 +92,7 @@ function FilterSection({
       <button
         type="button"
         onClick={onToggle}
+        aria-expanded={open}
         className="flex w-full items-center justify-between text-[14px] font-semibold uppercase tracking-wider text-gray-800"
       >
         <span>{label}</span>
@@ -123,26 +113,28 @@ export function CategorySidebarFilter({
   initialGender,
   initialSportType,
   initialBrandSlug,
+  brands,
   showSurface = false,
   sizeType = "both",
 }: {
   initialSize?: string;
   initialColor?: string;
-  initialMinPrice?: number;
-  initialMaxPrice?: number;
+  initialMinPrice?: string;
+  initialMaxPrice?: string;
   initialSurface?: string;
   initialDiscount?: string;
   initialGender?: string;
   initialSportType?: string;
   initialBrandSlug?: string;
+  brands: BrandOption[];
   showSurface?: boolean;
   sizeType?: SizeType;
 }) {
   const [openSurface, setOpenSurface] = useState(Boolean(initialSurface));
-  const [openSize, setOpenSize] = useState(false);
-  const [openColor, setOpenColor] = useState(false);
-  const [openPrice, setOpenPrice] = useState(false);
-  const [openDiscount, setOpenDiscount] = useState(false);
+  const [openSize, setOpenSize] = useState(Boolean(initialSize));
+  const [openColor, setOpenColor] = useState(Boolean(initialColor));
+  const [openPrice, setOpenPrice] = useState(Boolean(initialMinPrice || initialMaxPrice));
+  const [openDiscount, setOpenDiscount] = useState(Boolean(initialDiscount && initialDiscount !== "any"));
   const [openGender, setOpenGender] = useState(Boolean(initialGender));
   const [openSport, setOpenSport] = useState(Boolean(initialSportType));
   const [openBrand, setOpenBrand] = useState(Boolean(initialBrandSlug));
@@ -151,7 +143,7 @@ export function CategorySidebarFilter({
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [pendingUrl, setPendingUrl] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   const [selectedSize, setSelectedSize] = useState<string | null>(initialSize ?? null);
   const [selectedColor, setSelectedColor] = useState<string | null>(initialColor ?? null);
@@ -159,24 +151,19 @@ export function CategorySidebarFilter({
   const [selectedGender, setSelectedGender] = useState<string | null>(initialGender ?? null);
   const [selectedSportType, setSelectedSportType] = useState<string | null>(initialSportType ?? null);
   const [selectedBrandSlug, setSelectedBrandSlug] = useState<string | null>(initialBrandSlug ?? null);
-  const [priceRange, setPriceRange] = useState<[number, number]>([
-    initialMinPrice ?? MIN_PRICE,
-    initialMaxPrice ?? MAX_PRICE,
-  ]);
+  const [minPrice, setMinPrice] = useState(initialMinPrice ?? "");
+  const [maxPrice, setMaxPrice] = useState(initialMaxPrice ?? "");
 
-  const currentQuery = searchParams.toString();
-  const currentUrl = currentQuery ? `${pathname}?${currentQuery}` : pathname;
-  const isPending = pendingUrl !== null && pendingUrl !== currentUrl;
-
-  function handleMinChange(value: number) {
-    setPriceRange(([, max]) => [Math.min(value, max), max]);
+  function navigate(params: URLSearchParams) {
+    const query = params.toString();
+    if (query === searchParams.toString()) return;
+    startTransition(() => {
+      router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    });
   }
 
-  function handleMaxChange(value: number) {
-    setPriceRange(([min]) => [min, Math.max(value, min)]);
-  }
-
-  function applyFilters() {
+  function applyFilters(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     const params = new URLSearchParams(searchParams.toString());
     params.delete("page");
 
@@ -189,10 +176,10 @@ export function CategorySidebarFilter({
     if (selectedSurface) params.set("surface", selectedSurface);
     else params.delete("surface");
 
-    if (priceRange[0] > MIN_PRICE) params.set("minPrice", String(priceRange[0]));
+    if (minPrice) params.set("minPrice", minPrice);
     else params.delete("minPrice");
 
-    if (priceRange[1] < MAX_PRICE) params.set("maxPrice", String(priceRange[1]));
+    if (maxPrice) params.set("maxPrice", maxPrice);
     else params.delete("maxPrice");
 
     if (selectedDiscount) params.set("discount", selectedDiscount);
@@ -207,13 +194,7 @@ export function CategorySidebarFilter({
     if (selectedBrandSlug) params.set("brandSlug", selectedBrandSlug);
     else params.delete("brandSlug");
 
-    const query = params.toString();
-    const nextUrl = query ? `${pathname}?${query}` : pathname;
-    if (nextUrl === currentUrl) return;
-    setPendingUrl(nextUrl);
-    startTransition(() => {
-      router.push(nextUrl, { scroll: false });
-    });
+    navigate(params);
   }
 
   function clearFilters() {
@@ -222,25 +203,20 @@ export function CategorySidebarFilter({
     setSelectedSize(null);
     setSelectedColor(null);
     setSelectedSurface(null);
-    setPriceRange([MIN_PRICE, MAX_PRICE]);
+    setMinPrice("");
+    setMaxPrice("");
     setSelectedDiscount(null);
     setSelectedGender(null);
     setSelectedSportType(null);
     setSelectedBrandSlug(null);
-    const query = params.toString();
-    const nextUrl = query ? `${pathname}?${query}` : pathname;
-    if (nextUrl === currentUrl) return;
-    setPendingUrl(nextUrl);
-    startTransition(() => {
-      router.push(nextUrl, { scroll: false });
-    });
+    navigate(params);
   }
 
   const showCloth = sizeType === "cloth" || sizeType === "both";
   const showShoe = sizeType === "shoe" || sizeType === "both";
 
   return (
-    <aside className="w-full lg:w-64 lg:shrink-0">
+    <form aria-label="Lọc sản phẩm" onSubmit={applyFilters} className="w-full lg:w-64 lg:shrink-0">
       <FilterSection label="Giới tính" open={openGender} onToggle={() => setOpenGender((p) => !p)}>
         <ul className="space-y-3">
           {GENDER_OPTIONS.map((opt) => (
@@ -279,24 +255,24 @@ export function CategorySidebarFilter({
         </ul>
       </FilterSection>
 
-      <FilterSection label="Thương hiệu" open={openBrand} onToggle={() => setOpenBrand((p) => !p)}>
+      {brands.length > 0 ? <FilterSection label="Thương hiệu" open={openBrand} onToggle={() => setOpenBrand((p) => !p)}>
         <ul className="space-y-3">
-          {BRAND_OPTIONS.map((opt) => (
-            <li key={opt.value}>
+          {brands.map((brand) => (
+            <li key={brand.slug}>
               <label className="flex cursor-pointer items-center gap-2 text-[13px] text-gray-700">
                 <input
                   type="radio"
                   name="brandSlug"
-                  checked={selectedBrandSlug === opt.value}
-                  onChange={() => setSelectedBrandSlug(opt.value)}
+                  checked={selectedBrandSlug === brand.slug}
+                  onChange={() => setSelectedBrandSlug(brand.slug)}
                   className="size-4 accent-ivy-dark"
                 />
-                {opt.label}
+                {brand.name}
               </label>
             </li>
           ))}
         </ul>
-      </FilterSection>
+      </FilterSection> : null}
 
       {showSurface ? (
         <FilterSection label="Mặt sân" open={openSurface} onToggle={() => setOpenSurface((p) => !p)}>
@@ -374,42 +350,28 @@ export function CategorySidebarFilter({
       </FilterSection>
 
       <FilterSection label="Mức giá" open={openPrice} onToggle={() => setOpenPrice((p) => !p)}>
-        <div>
-          <div className="relative h-0.5 rounded-full bg-gray-200">
-            <div
-              className="absolute h-0.5 rounded-full bg-ivy-dark"
-              style={{
-                left: `${(priceRange[0] / MAX_PRICE) * 100}%`,
-                right: `${100 - (priceRange[1] / MAX_PRICE) * 100}%`,
-              }}
-            />
-          </div>
-          <div className="relative mt-3 h-4">
+        <div className="grid gap-3">
+          <label className="grid gap-1 text-[13px] text-gray-700">
+            Từ (₫)
             <input
-              type="range"
-              min={MIN_PRICE}
-              max={MAX_PRICE}
-              step={100_000}
-              value={priceRange[0]}
-              onChange={(e) => handleMinChange(Number(e.target.value))}
-              aria-label="Mức giá tối thiểu"
-              className="pointer-events-auto absolute inset-x-0 top-0 w-full accent-ivy-dark"
+              type="number"
+              min="0"
+              max={maxPrice || undefined}
+              value={minPrice}
+              onChange={(event) => setMinPrice(event.target.value)}
+              className="h-9 w-full rounded-md border border-gray-200 px-3"
             />
+          </label>
+          <label className="grid gap-1 text-[13px] text-gray-700">
+            Đến (₫)
             <input
-              type="range"
-              min={MIN_PRICE}
-              max={MAX_PRICE}
-              step={100_000}
-              value={priceRange[1]}
-              onChange={(e) => handleMaxChange(Number(e.target.value))}
-              aria-label="Mức giá tối đa"
-              className="pointer-events-auto absolute inset-x-0 top-0 w-full accent-ivy-dark"
+              type="number"
+              min={minPrice || "0"}
+              value={maxPrice}
+              onChange={(event) => setMaxPrice(event.target.value)}
+              className="h-9 w-full rounded-md border border-gray-200 px-3"
             />
-          </div>
-          <div className="mt-3 flex items-center justify-between text-[12px] text-gray-500">
-            <span>{formatVnd(priceRange[0])}</span>
-            <span>{formatVnd(priceRange[1])}</span>
-          </div>
+          </label>
         </div>
       </FilterSection>
 
@@ -442,14 +404,13 @@ export function CategorySidebarFilter({
           Bỏ lọc
         </button>
         <button
-          type="button"
-          onClick={applyFilters}
+          type="submit"
           disabled={isPending}
           className="h-10 flex-1 rounded-full bg-ivy-dark text-[13px] font-semibold uppercase tracking-wider text-white hover:opacity-90 disabled:cursor-wait disabled:opacity-70"
         >
           Lọc
         </button>
       </div>
-    </aside>
+    </form>
   );
 }

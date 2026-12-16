@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="500" viewBox="0 0 1220 500" role="img" aria-labelledby="title desc">
+<title id="title">ERD tổng quan theo service</title>
+<desc id="desc">Sơ đồ trắng đen trình bày các bảng và quan hệ tiêu biểu của sáu schema.</desc>
+<rect x="0" y="0" width="1220" height="500" rx="0" fill="#FFFFFF"/>
+<text x="35" y="49" fill="#000000" font-family="Arial" font-size="36" font-weight="700" text-anchor="start">ERD tổng quan theo service</text>
+<text x="35" y="78" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">Smart Sportswear Shop   |   6 schema, 82 bảng   |   Trích các bảng chính</text>
+<rect x="35" y="106" width="300" height="125" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="49" y="134" fill="#000000" font-family="Consolas" font-size="21" font-weight="700" text-anchor="start">identity</text>
+<text x="321" y="133" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="end">6 bảng</text>
+<line x1="35" y1="147" x2="335" y2="147" stroke="#000000" stroke-width="1"/>
+<text x="49" y="178" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">addresses</text>
+<line x1="120" y1="174" x2="138" y2="174" stroke="#000000" stroke-width="1.6"/>
+<line x1="132" y1="170" x2="138" y2="174" stroke="#000000" stroke-width="1.6"/>
+<line x1="132" y1="178" x2="138" y2="174" stroke="#000000" stroke-width="1.6"/>
+<text x="145" y="178" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">users</text>
+<rect x="460" y="106" width="300" height="125" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="474" y="134" fill="#000000" font-family="Consolas" font-size="21" font-weight="700" text-anchor="start">sales</text>
+<text x="746" y="133" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="end">20 bảng</text>
+<line x1="460" y1="147" x2="760" y2="147" stroke="#000000" stroke-width="1"/>
+<text x="474" y="178" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">order_items</text>
+<line x1="559" y1="174" x2="577" y2="174" stroke="#000000" stroke-width="1.6"/>
+<line x1="571" y1="170" x2="577" y2="174" stroke="#000000" stroke-width="1.6"/>
+<line x1="571" y1="178" x2="577" y2="174" stroke="#000000" stroke-width="1.6"/>
+<text x="584" y="178" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">orders</text>
+<text x="474" y="205" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">payments</text>
+<rect x="885" y="106" width="300" height="125" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="899" y="134" fill="#000000" font-family="Consolas" font-size="21" font-weight="700" text-anchor="start">catalog</text>
+<text x="1171" y="133" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="end">36 bảng</text>
+<line x1="885" y1="147" x2="1185" y2="147" stroke="#000000" stroke-width="1"/>
+<text x="899" y="178" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">product_variants</text>
+<line x1="1019" y1="174" x2="1037" y2="174" stroke="#000000" stroke-width="1.6"/>
+<line x1="1031" y1="170" x2="1037" y2="174" stroke="#000000" stroke-width="1.6"/>
+<line x1="1031" y1="178" x2="1037" y2="174" stroke="#000000" stroke-width="1.6"/>
+<text x="1044" y="178" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">products</text>
+<rect x="35" y="300" width="300" height="125" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="49" y="328" fill="#000000" font-family="Consolas" font-size="21" font-weight="700" text-anchor="start">chatbot</text>
+<text x="321" y="327" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="end">3 bảng</text>
+<line x1="35" y1="341" x2="335" y2="341" stroke="#000000" stroke-width="1"/>
+<text x="49" y="372" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">chat_messages</text>
+<line x1="148" y1="368" x2="166" y2="368" stroke="#000000" stroke-width="1.6"/>
+<line x1="160" y1="364" x2="166" y2="368" stroke="#000000" stroke-width="1.6"/>
+<line x1="160" y1="372" x2="166" y2="368" stroke="#000000" stroke-width="1.6"/>
+<text x="173" y="372" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">chat_sessions</text>
+<rect x="460" y="300" width="300" height="125" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="474" y="328" fill="#000000" font-family="Consolas" font-size="21" font-weight="700" text-anchor="start">recommendation</text>
+<text x="746" y="327" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="end">11 bảng</text>
+<line x1="460" y1="341" x2="760" y2="341" stroke="#000000" stroke-width="1"/>
+<text x="474" y="364" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">recommendation_items</text>
+<line x1="478" y1="370" x2="478" y2="383" stroke="#000000" stroke-width="1.4"/>
+<line x1="478" y1="383" x2="491" y2="383" stroke="#000000" stroke-width="1.4"/>
+<line x1="486" y1="379" x2="491" y2="383" stroke="#000000" stroke-width="1.4"/>
+<line x1="486" y1="387" x2="491" y2="383" stroke="#000000" stroke-width="1.4"/>
+<text x="499" y="387" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">recommendation_requests</text>
+<text x="474" y="408" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">order_baskets</text>
+<rect x="885" y="300" width="300" height="125" rx="4" fill="#FFFFFF" stroke="#000000"/>
+<text x="899" y="328" fill="#000000" font-family="Consolas" font-size="21" font-weight="700" text-anchor="start">ai_search</text>
+<text x="1171" y="327" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="end">6 bảng</text>
+<line x1="885" y1="341" x2="1185" y2="341" stroke="#000000" stroke-width="1"/>
+<text x="899" y="372" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">variant_facets</text>
+<line x1="1005" y1="368" x2="1023" y2="368" stroke="#000000" stroke-width="1.6"/>
+<line x1="1017" y1="364" x2="1023" y2="368" stroke="#000000" stroke-width="1.6"/>
+<line x1="1017" y1="372" x2="1023" y2="368" stroke="#000000" stroke-width="1.6"/>
+<text x="1030" y="372" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">search_documents</text>
+<line x1="336" y1="171" x2="459" y2="171" stroke="#000000" stroke-width="1.4" stroke-dasharray="5 4"/>
+<line x1="342" y1="167" x2="336" y2="171" stroke="#000000" stroke-width="1.4"/>
+<line x1="342" y1="175" x2="336" y2="171" stroke="#000000" stroke-width="1.4"/>
+<text x="370" y="159" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">user_ref</text>
+<line x1="761" y1="171" x2="884" y2="171" stroke="#000000" stroke-width="1.4" stroke-dasharray="5 4"/>
+<line x1="878" y1="167" x2="884" y2="171" stroke="#000000" stroke-width="1.4"/>
+<line x1="878" y1="175" x2="884" y2="171" stroke="#000000" stroke-width="1.4"/>
+<text x="784" y="159" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">variant_ref</text>
+<line x1="185" y1="232" x2="185" y2="237" stroke="#000000" stroke-width="1.4"/>
+<line x1="185" y1="241" x2="185" y2="246" stroke="#000000" stroke-width="1.4"/>
+<line x1="185" y1="250" x2="185" y2="255" stroke="#000000" stroke-width="1.4"/>
+<line x1="185" y1="259" x2="185" y2="264" stroke="#000000" stroke-width="1.4"/>
+<line x1="185" y1="268" x2="185" y2="273" stroke="#000000" stroke-width="1.4"/>
+<line x1="185" y1="277" x2="185" y2="282" stroke="#000000" stroke-width="1.4"/>
+<line x1="185" y1="286" x2="185" y2="291" stroke="#000000" stroke-width="1.4"/>
+<line x1="185" y1="295" x2="185" y2="299" stroke="#000000" stroke-width="1.4"/>
+<line x1="181" y1="238" x2="185" y2="232" stroke="#000000" stroke-width="1.4"/>
+<line x1="189" y1="238" x2="185" y2="232" stroke="#000000" stroke-width="1.4"/>
+<text x="195" y="270" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">user_id</text>
+<line x1="610" y1="232" x2="610" y2="237" stroke="#000000" stroke-width="1.4"/>
+<line x1="610" y1="241" x2="610" y2="246" stroke="#000000" stroke-width="1.4"/>
+<line x1="610" y1="250" x2="610" y2="255" stroke="#000000" stroke-width="1.4"/>
+<line x1="610" y1="259" x2="610" y2="264" stroke="#000000" stroke-width="1.4"/>
+<line x1="610" y1="268" x2="610" y2="273" stroke="#000000" stroke-width="1.4"/>
+<line x1="610" y1="277" x2="610" y2="282" stroke="#000000" stroke-width="1.4"/>
+<line x1="610" y1="286" x2="610" y2="291" stroke="#000000" stroke-width="1.4"/>
+<line x1="610" y1="295" x2="610" y2="299" stroke="#000000" stroke-width="1.4"/>
+<line x1="606" y1="238" x2="610" y2="232" stroke="#000000" stroke-width="1.4"/>
+<line x1="614" y1="238" x2="610" y2="232" stroke="#000000" stroke-width="1.4"/>
+<text x="620" y="270" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">order_id</text>
+<line x1="1035" y1="232" x2="1035" y2="237" stroke="#000000" stroke-width="1.4"/>
+<line x1="1035" y1="241" x2="1035" y2="246" stroke="#000000" stroke-width="1.4"/>
+<line x1="1035" y1="250" x2="1035" y2="255" stroke="#000000" stroke-width="1.4"/>
+<line x1="1035" y1="259" x2="1035" y2="264" stroke="#000000" stroke-width="1.4"/>
+<line x1="1035" y1="268" x2="1035" y2="273" stroke="#000000" stroke-width="1.4"/>
+<line x1="1035" y1="277" x2="1035" y2="282" stroke="#000000" stroke-width="1.4"/>
+<line x1="1035" y1="286" x2="1035" y2="291" stroke="#000000" stroke-width="1.4"/>
+<line x1="1035" y1="295" x2="1035" y2="299" stroke="#000000" stroke-width="1.4"/>
+<line x1="1031" y1="238" x2="1035" y2="232" stroke="#000000" stroke-width="1.4"/>
+<line x1="1039" y1="238" x2="1035" y2="232" stroke="#000000" stroke-width="1.4"/>
+<text x="1045" y="270" fill="#000000" font-family="Consolas" font-size="13" font-weight="400" text-anchor="start">product_id</text>
+<line x1="35" y1="463" x2="69" y2="463" stroke="#000000" stroke-width="1.6"/>
+<line x1="63" y1="459" x2="69" y2="463" stroke="#000000" stroke-width="1.6"/>
+<line x1="63" y1="467" x2="69" y2="463" stroke="#000000" stroke-width="1.6"/>
+<text x="80" y="468" fill="#000000" font-family="Arial" font-size="15" font-weight="400" text-anchor="start">Khóa ngoại trong schema</text>
+<line x1="304" y1="463" x2="338" y2="463" stroke="#000000" stroke-width="1.6" stroke-dasharray="5 4"/>
+<line x1="332" y1="459" x2="338" y2="463" stroke="#000000" stroke-width="1.6"/>
+<line x1="332" y1="467" x2="338" y2="463" stroke="#000000" stroke-width="1.6"/>
+<text x="349" y="468" fill="#000000" font-family="Arial" font-size="15" font-weight="400" text-anchor="start">Tham chiếu logic giữa các schema</text>
+</svg>

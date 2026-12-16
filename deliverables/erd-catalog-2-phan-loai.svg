@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1170" height="725" viewBox="0 0 1170 725" role="img" aria-labelledby="title">
+<title id="title">Catalog Service — Phân loại và dữ liệu nhập</title>
+<rect x="0" y="0" width="1170" height="725" rx="0" fill="#FFFFFF"/>
+<text x="36" y="47" fill="#000000" font-family="Arial" font-size="32" font-weight="700" text-anchor="start">Catalog Service — Phân loại và dữ liệu nhập</text>
+<text x="36" y="75" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">Hình 2   |   14 bảng   |   Các cột chính</text>
+<rect x="36" y="108" width="290" height="75" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="46" y="130" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">sports</text>
+<line x1="36" y1="140" x2="326" y2="140" stroke="#000000" stroke-width="1"/>
+<text x="46" y="157" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="98" y="157" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="46" y="175" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">UQ</text>
+<text x="98" y="175" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">code</text>
+<rect x="440" y="108" width="290" height="75" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="450" y="130" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">product_sports</text>
+<line x1="440" y1="140" x2="730" y2="140" stroke="#000000" stroke-width="1"/>
+<text x="450" y="157" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK, FK</text>
+<text x="502" y="157" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">sport_id</text>
+<text x="450" y="175" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK, FK</text>
+<text x="502" y="175" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">product_id</text>
+<line x1="440" y1="152" x2="326" y2="152" stroke="#000000" stroke-width="1.3"/>
+<line x1="332" y1="148" x2="326" y2="152" stroke="#000000" stroke-width="1.3"/>
+<line x1="332" y1="156" x2="326" y2="152" stroke="#000000" stroke-width="1.3"/>
+<line x1="730" y1="170" x2="787" y2="170" stroke="#000000" stroke-width="1.3"/>
+<rect x="36" y="191" width="290" height="75" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="46" y="213" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">use_cases</text>
+<line x1="36" y1="223" x2="326" y2="223" stroke="#000000" stroke-width="1"/>
+<text x="46" y="240" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="98" y="240" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="46" y="258" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">UQ</text>
+<text x="98" y="258" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">code</text>
+<rect x="440" y="191" width="290" height="75" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="450" y="213" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">product_use_cases</text>
+<line x1="440" y1="223" x2="730" y2="223" stroke="#000000" stroke-width="1"/>
+<text x="450" y="240" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK, FK</text>
+<text x="502" y="240" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">use_case_id</text>
+<text x="450" y="258" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK, FK</text>
+<text x="502" y="258" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">product_id</text>
+<line x1="440" y1="235" x2="326" y2="235" stroke="#000000" stroke-width="1.3"/>
+<line x1="332" y1="231" x2="326" y2="235" stroke="#000000" stroke-width="1.3"/>
+<line x1="332" y1="239" x2="326" y2="235" stroke="#000000" stroke-width="1.3"/>
+<line x1="730" y1="253" x2="787" y2="253" stroke="#000000" stroke-width="1.3"/>
+<rect x="36" y="274" width="290" height="75" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="46" y="296" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">materials</text>
+<line x1="36" y1="306" x2="326" y2="306" stroke="#000000" stroke-width="1"/>
+<text x="46" y="323" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="98" y="323" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="46" y="341" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">UQ</text>
+<text x="98" y="341" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">code</text>
+<rect x="440" y="274" width="290" height="75" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="450" y="296" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">product_materials</text>
+<line x1="440" y1="306" x2="730" y2="306" stroke="#000000" stroke-width="1"/>
+<text x="450" y="323" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK, FK</text>
+<text x="502" y="323" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">material_id</text>
+<text x="450" y="341" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK, FK</text>
+<text x="502" y="341" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">product_id</text>
+<line x1="440" y1="318" x2="326" y2="318" stroke="#000000" stroke-width="1.3"/>
+<line x1="332" y1="314" x2="326" y2="318" stroke="#000000" stroke-width="1.3"/>
+<line x1="332" y1="322" x2="326" y2="318" stroke="#000000" stroke-width="1.3"/>
+<line x1="730" y1="336" x2="787" y2="336" stroke="#000000" stroke-width="1.3"/>
+<rect x="36" y="357" width="290" height="75" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="46" y="379" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">technologies</text>
+<line x1="36" y1="389" x2="326" y2="389" stroke="#000000" stroke-width="1"/>
+<text x="46" y="406" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="98" y="406" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="46" y="424" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">UQ</text>
+<text x="98" y="424" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">code</text>
+<rect x="440" y="357" width="290" height="75" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="450" y="379" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">product_technologies</text>
+<line x1="440" y1="389" x2="730" y2="389" stroke="#000000" stroke-width="1"/>
+<text x="450" y="406" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK, FK</text>
+<text x="502" y="406" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">technology_id</text>
+<text x="450" y="424" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK, FK</text>
+<text x="502" y="424" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">product_id</text>
+<line x1="440" y1="401" x2="326" y2="401" stroke="#000000" stroke-width="1.3"/>
+<line x1="332" y1="397" x2="326" y2="401" stroke="#000000" stroke-width="1.3"/>
+<line x1="332" y1="405" x2="326" y2="401" stroke="#000000" stroke-width="1.3"/>
+<line x1="730" y1="419" x2="787" y2="419" stroke="#000000" stroke-width="1.3"/>
+<rect x="36" y="440" width="290" height="75" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="46" y="462" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">catalog_datasets</text>
+<line x1="36" y1="472" x2="326" y2="472" stroke="#000000" stroke-width="1"/>
+<text x="46" y="489" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="98" y="489" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="46" y="507" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="98" y="507" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">version</text>
+<rect x="440" y="440" width="290" height="75" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="450" y="462" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">catalog_dataset_items</text>
+<line x1="440" y1="472" x2="730" y2="472" stroke="#000000" stroke-width="1"/>
+<text x="450" y="489" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK, FK</text>
+<text x="502" y="489" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">dataset_id</text>
+<text x="450" y="507" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK, FK</text>
+<text x="502" y="507" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">product_id</text>
+<line x1="440" y1="484" x2="326" y2="484" stroke="#000000" stroke-width="1.3"/>
+<line x1="332" y1="480" x2="326" y2="484" stroke="#000000" stroke-width="1.3"/>
+<line x1="332" y1="488" x2="326" y2="484" stroke="#000000" stroke-width="1.3"/>
+<line x1="730" y1="502" x2="787" y2="502" stroke="#000000" stroke-width="1.3"/>
+<rect x="844" y="274" width="290" height="57" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="854" y="296" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">products</text>
+<text x="1125" y="295" fill="#000000" font-family="Arial" font-size="12" font-weight="400" text-anchor="end">Hình 1</text>
+<line x1="844" y1="306" x2="1134" y2="306" stroke="#000000" stroke-width="1"/>
+<text x="854" y="323" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="906" y="323" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<line x1="787" y1="170" x2="787" y2="502" stroke="#000000" stroke-width="1.3"/>
+<line x1="787" y1="315" x2="844" y2="315" stroke="#000000" stroke-width="1.3"/>
+<line x1="838" y1="311" x2="844" y2="315" stroke="#000000" stroke-width="1.3"/>
+<line x1="838" y1="319" x2="844" y2="315" stroke="#000000" stroke-width="1.3"/>
+<rect x="36" y="543" width="243" height="93" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="46" y="565" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">sizes</text>
+<line x1="36" y1="575" x2="279" y2="575" stroke="#000000" stroke-width="1"/>
+<text x="46" y="592" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="98" y="592" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="46" y="610" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">FK</text>
+<text x="98" y="610" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">size_system_id</text>
+<text x="46" y="628" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="98" y="628" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">code</text>
+<rect x="321" y="543" width="243" height="93" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="331" y="565" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">size_systems</text>
+<line x1="321" y1="575" x2="564" y2="575" stroke="#000000" stroke-width="1"/>
+<text x="331" y="592" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="383" y="592" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="331" y="610" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">UQ</text>
+<text x="383" y="610" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">code</text>
+<text x="331" y="628" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="383" y="628" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">name</text>
+<rect x="606" y="543" width="243" height="93" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="616" y="565" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">product_types</text>
+<line x1="606" y1="575" x2="849" y2="575" stroke="#000000" stroke-width="1"/>
+<text x="616" y="592" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="668" y="592" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="616" y="610" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">FK</text>
+<text x="668" y="610" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">default_size_system_id</text>
+<text x="616" y="628" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">UQ</text>
+<text x="668" y="628" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">code</text>
+<rect x="891" y="543" width="243" height="93" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="901" y="565" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">colors</text>
+<line x1="891" y1="575" x2="1134" y2="575" stroke="#000000" stroke-width="1"/>
+<text x="901" y="592" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="953" y="592" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="901" y="610" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">UQ</text>
+<text x="953" y="610" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">code</text>
+<text x="901" y="628" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="953" y="628" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">hex_value</text>
+<line x1="279" y1="593" x2="321" y2="593" stroke="#000000" stroke-width="1.3"/>
+<line x1="315" y1="589" x2="321" y2="593" stroke="#000000" stroke-width="1.3"/>
+<line x1="315" y1="597" x2="321" y2="593" stroke="#000000" stroke-width="1.3"/>
+<line x1="606" y1="593" x2="564" y2="593" stroke="#000000" stroke-width="1.3"/>
+<line x1="570" y1="589" x2="564" y2="593" stroke="#000000" stroke-width="1.3"/>
+<line x1="570" y1="597" x2="564" y2="593" stroke="#000000" stroke-width="1.3"/>
+<text x="36" y="677" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Bốn bảng phân loại và bảng dữ liệu nhập nối với products qua các bảng liên kết.</text>
+<line x1="36" y1="700" x2="71" y2="700" stroke="#000000" stroke-width="1.6"/>
+<line x1="65" y1="696" x2="71" y2="700" stroke="#000000" stroke-width="1.6"/>
+<line x1="65" y1="704" x2="71" y2="700" stroke="#000000" stroke-width="1.6"/>
+<text x="81" y="705" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Khóa ngoại, từ bảng con đến bảng được tham chiếu</text>
+<text x="1134" y="705" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="end">PK = khóa chính     FK = khóa ngoại     UQ = duy nhất</text>
+</svg>

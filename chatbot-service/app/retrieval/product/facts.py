@@ -9,6 +9,11 @@ COLORS={
  'ORANGE':('cam','orange'), 'PURPLE':('tím','purple','violet'), 'BEIGE':('be','beige'),
 }
 _COLOR_LOOKUP={normalize_text(a):code for code,aliases in COLORS.items() for a in (*aliases,code)}
+_GENDER_PATTERNS = {
+    "MEN": r"\b(?:nam|men|mens)\b",
+    "WOMEN": r"\b(?:nu|women|womens)\b",
+    "UNISEX": r"\b(?:unisex|nam va nu|nu va nam)\b",
+}
 _INJECTION=re.compile(r'ignore.{0,50}(?:instruction|previous)|(?:system|assistant)\s*:|bỏ qua.{0,50}(?:hướng dẫn|chỉ dẫn)|```|<\s*script|\b(?:api[_ -]?key|bearer|password)\b',re.I)
 
 
@@ -19,6 +24,22 @@ def safe_text(value,limit=480):
 
 def canonical_color(value):
     return _COLOR_LOOKUP.get(normalize_text(str(value or '')))
+
+
+def matches_gender(document: dict, requested: str) -> bool:
+    """Use the current Catalog audience, falling back to public text for legacy products."""
+    explicit = document.get("gender") or (document.get("attributes") or {}).get("gender")
+    if explicit:
+        return explicit in {requested, "UNISEX"}
+
+    for field, limit in (("name", 200), ("description", 1500)):
+        text = normalize_text(safe_text(document.get(field), limit))
+        if re.search(_GENDER_PATTERNS["UNISEX"], text):
+            return True
+        audiences = {gender for gender in ("MEN", "WOMEN") if re.search(_GENDER_PATTERNS[gender], text)}
+        if audiences:
+            return audiences == {requested}
+    return False
 
 
 def variant_matches(variant,filters,excluded=()):
@@ -66,12 +87,7 @@ def matches(document,parsed):
     requested=[target for query,target in nouns if re.search(query,parsed.normalized and normalize_text(parsed.raw))]
     name=normalize_text(document.get('name') or '')
     if requested and not any(re.search(p,name) for p in requested):return False
-    if parsed.gender:
-        genders={'MEN':r'\b(?:nam|men|mens)\b','WOMEN':r'\b(?:nu|women|womens)\b','UNISEX':r'\bunisex\b'}
-        explicit=document.get('gender') or (document.get('attributes') or {}).get('gender')
-        if explicit:
-            if explicit not in {parsed.gender,'UNISEX'}:return False
-        elif not re.search(genders.get(parsed.gender,r'(?!)')+'|'+genders['UNISEX'],text):return False
+    if parsed.gender and not matches_gender(document, parsed.gender):return False
     if parsed.sport_type_hint:
         codes={'chạy bộ':'RUNNING','bóng đá':'FOOTBALL','gym':'GYM','yoga':'YOGA'}
         sports=document.get('sportCodes') or []

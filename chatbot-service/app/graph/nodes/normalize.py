@@ -7,7 +7,10 @@ Giống DigiAI normalize_and_parse node.
 """
 from __future__ import annotations
 
+from dataclasses import asdict
+
 from app.graph.state import AgentState
+from app.memory.shopping_request import merged_query
 from app.observability.trace_logger import get_logger
 
 logger = get_logger(__name__)
@@ -17,31 +20,10 @@ async def normalize_node(state: AgentState) -> dict:
     message = state.get("message", "")
 
     try:
-        from app.retrieval.product.parser.query_parser import parse_query
-        parsed = parse_query(message)
-        from app.config.settings import settings
-        if settings.RETRIEVAL_INTELLIGENCE_ENABLED:
-            from app.memory.shopping_request import merged_query
-            parsed=merged_query(message,state.get('session_context') or {})
-            from dataclasses import asdict
-            return {'normalized_query':parsed.normalized,'parsed_query':asdict(parsed)}
+        parsed = merged_query(message, state.get("session_context") or {})
         return {
             "normalized_query": parsed.normalized,
-            "parsed_query": {
-                "keyword":         parsed.keyword,
-                "normalized":      parsed.normalized,
-                "product_type":    parsed.product_type,
-                "sport_type_hint": parsed.sport_type_hint,
-                "gender":          parsed.gender,
-                "brand":           parsed.brand,
-                "color":           parsed.color,
-                "color_family":    parsed.color_family,
-                "surface":         parsed.surface,
-                "size":            parsed.size,
-                "price_min":       parsed.price_min,
-                "price_max":       parsed.price_max,
-                "feature_hints":   parsed.feature_hints,
-            },
+            "parsed_query": asdict(parsed),
         }
     except Exception as exc:
         logger.warning(f"[{state.get('session_id')}] normalize | parse_error={exc!r}")

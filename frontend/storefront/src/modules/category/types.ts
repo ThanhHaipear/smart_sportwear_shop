@@ -1,5 +1,10 @@
 import type { ProductListItem } from "@/modules/product/types";
 
+export interface BrandOption {
+  name: string;
+  slug: string;
+}
+
 export interface PageMeta {
   page: number;
   size: number;

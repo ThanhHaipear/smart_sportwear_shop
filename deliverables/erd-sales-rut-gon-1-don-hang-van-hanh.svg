@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1170" height="826" viewBox="0 0 1170 826" role="img" aria-labelledby="title">
+<title id="title">Sales Service — Đơn hàng và vận hành</title>
+<rect x="0" y="0" width="1170" height="826" rx="0" fill="#FFFFFF"/>
+<text x="36" y="47" fill="#000000" font-family="Arial" font-size="32" font-weight="700" text-anchor="start">Sales Service — Đơn hàng và vận hành</text>
+<text x="36" y="75" fill="#000000" font-family="Arial" font-size="16" font-weight="400" text-anchor="start">Hình 1   |   13 bảng   |   Các cột chính</text>
+<rect x="36" y="110" width="218" height="93" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="46" y="132" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">carts</text>
+<line x1="36" y1="142" x2="254" y2="142" stroke="#000000" stroke-width="1"/>
+<text x="46" y="159" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="98" y="159" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="46" y="177" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="98" y="177" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">user_ref</text>
+<text x="46" y="195" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="98" y="195" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">session_id</text>
+<rect x="36" y="265" width="218" height="111" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="46" y="287" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">cart_items</text>
+<line x1="36" y1="297" x2="254" y2="297" stroke="#000000" stroke-width="1"/>
+<text x="46" y="314" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="98" y="314" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="46" y="332" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">FK</text>
+<text x="98" y="332" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">cart_id</text>
+<text x="46" y="350" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="98" y="350" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">variant_ref</text>
+<text x="46" y="368" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="98" y="368" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">quantity</text>
+<rect x="330" y="245" width="218" height="129" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="340" y="267" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">orders</text>
+<line x1="330" y1="277" x2="548" y2="277" stroke="#000000" stroke-width="1"/>
+<text x="340" y="294" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="392" y="294" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="340" y="312" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">UQ</text>
+<text x="392" y="312" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">order_code</text>
+<text x="340" y="330" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="392" y="330" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">user_ref</text>
+<text x="340" y="348" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="392" y="348" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">order_status</text>
+<text x="340" y="366" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="392" y="366" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">total_amount</text>
+<rect x="330" y="110" width="218" height="111" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="340" y="132" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">order_items</text>
+<line x1="330" y1="142" x2="548" y2="142" stroke="#000000" stroke-width="1"/>
+<text x="340" y="159" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="392" y="159" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="340" y="177" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">FK</text>
+<text x="392" y="177" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">order_id</text>
+<text x="340" y="195" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="392" y="195" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">variant_ref</text>
+<text x="340" y="213" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="392" y="213" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">quantity</text>
+<rect x="330" y="430" width="218" height="111" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="340" y="452" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">order_status_history</text>
+<line x1="330" y1="462" x2="548" y2="462" stroke="#000000" stroke-width="1"/>
+<text x="340" y="479" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="392" y="479" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="340" y="497" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">FK</text>
+<text x="392" y="497" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">order_id</text>
+<text x="340" y="515" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="392" y="515" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">to_status</text>
+<text x="340" y="533" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="392" y="533" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">occurred_at</text>
+<rect x="624" y="245" width="218" height="111" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="634" y="267" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">shipments</text>
+<line x1="624" y1="277" x2="842" y2="277" stroke="#000000" stroke-width="1"/>
+<text x="634" y="294" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="686" y="294" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="634" y="312" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">FK</text>
+<text x="686" y="312" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">order_id</text>
+<text x="634" y="330" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">FK</text>
+<text x="686" y="330" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">shipping_method_id</text>
+<text x="634" y="348" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="686" y="348" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">tracking_number</text>
+<rect x="624" y="110" width="218" height="111" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="634" y="132" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">shipping_methods</text>
+<line x1="624" y1="142" x2="842" y2="142" stroke="#000000" stroke-width="1"/>
+<text x="634" y="159" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="686" y="159" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="634" y="177" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">UQ</text>
+<text x="686" y="177" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">code</text>
+<text x="634" y="195" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="686" y="195" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">name</text>
+<text x="634" y="213" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="686" y="213" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">base_fee</text>
+<rect x="624" y="430" width="218" height="111" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="634" y="452" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">notifications</text>
+<line x1="624" y1="462" x2="842" y2="462" stroke="#000000" stroke-width="1"/>
+<text x="634" y="479" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="686" y="479" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="634" y="497" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">FK</text>
+<text x="686" y="497" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">order_id</text>
+<text x="634" y="515" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">FK</text>
+<text x="686" y="515" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">resend_of_id</text>
+<text x="634" y="533" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="686" y="533" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">status</text>
+<rect x="624" y="620" width="218" height="93" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="634" y="642" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">notification_templates</text>
+<line x1="624" y1="652" x2="842" y2="652" stroke="#000000" stroke-width="1"/>
+<text x="634" y="669" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="686" y="669" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="634" y="687" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">UQ</text>
+<text x="686" y="687" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">type</text>
+<text x="634" y="705" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="686" y="705" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">subject</text>
+<rect x="918" y="430" width="218" height="111" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="928" y="452" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">inventory_restore_jobs</text>
+<line x1="918" y1="462" x2="1136" y2="462" stroke="#000000" stroke-width="1"/>
+<text x="928" y="479" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="980" y="479" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="928" y="497" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">FK</text>
+<text x="980" y="497" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">order_id</text>
+<text x="928" y="515" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">FK</text>
+<text x="980" y="515" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">return_id</text>
+<text x="928" y="533" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="980" y="533" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">attempts</text>
+<rect x="36" y="620" width="218" height="93" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="46" y="642" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">site_settings</text>
+<line x1="36" y1="652" x2="254" y2="652" stroke="#000000" stroke-width="1"/>
+<text x="46" y="669" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="98" y="669" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="46" y="687" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">UQ</text>
+<text x="98" y="687" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">setting_key</text>
+<text x="46" y="705" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="98" y="705" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">setting_value</text>
+<rect x="330" y="620" width="218" height="111" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="340" y="642" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">integration_outbox</text>
+<line x1="330" y1="652" x2="548" y2="652" stroke="#000000" stroke-width="1"/>
+<text x="340" y="669" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="392" y="669" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="340" y="687" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="392" y="687" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">event_type</text>
+<text x="340" y="705" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="392" y="705" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">aggregate_id</text>
+<text x="340" y="723" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="392" y="723" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">status</text>
+<rect x="36" y="430" width="218" height="111" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="46" y="452" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">audit_logs</text>
+<line x1="36" y1="462" x2="254" y2="462" stroke="#000000" stroke-width="1"/>
+<text x="46" y="479" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="98" y="479" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<text x="46" y="497" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="98" y="497" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">actor_ref</text>
+<text x="46" y="515" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="98" y="515" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">action</text>
+<text x="46" y="533" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start"></text>
+<text x="98" y="533" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">entity_id</text>
+<rect x="918" y="110" width="218" height="57" rx="3" fill="#FFFFFF" stroke="#000000"/>
+<text x="928" y="132" fill="#000000" font-family="Consolas" font-size="16" font-weight="700" text-anchor="start">returns</text>
+<text x="1127" y="131" fill="#000000" font-family="Arial" font-size="12" font-weight="400" text-anchor="end">Hình 2</text>
+<line x1="918" y1="142" x2="1136" y2="142" stroke="#000000" stroke-width="1"/>
+<text x="928" y="159" fill="#000000" font-family="Consolas" font-size="12" font-weight="700" text-anchor="start">PK</text>
+<text x="980" y="159" fill="#000000" font-family="Consolas" font-size="14" font-weight="400" text-anchor="start">id</text>
+<line x1="146" y1="265" x2="146" y2="203" stroke="#000000" stroke-width="1.3"/>
+<line x1="142" y1="209" x2="146" y2="203" stroke="#000000" stroke-width="1.3"/>
+<line x1="150" y1="209" x2="146" y2="203" stroke="#000000" stroke-width="1.3"/>
+<line x1="433" y1="221" x2="433" y2="245" stroke="#000000" stroke-width="1.3"/>
+<line x1="429" y1="239" x2="433" y2="245" stroke="#000000" stroke-width="1.3"/>
+<line x1="437" y1="239" x2="433" y2="245" stroke="#000000" stroke-width="1.3"/>
+<line x1="433" y1="430" x2="433" y2="374" stroke="#000000" stroke-width="1.3"/>
+<line x1="429" y1="380" x2="433" y2="374" stroke="#000000" stroke-width="1.3"/>
+<line x1="437" y1="380" x2="433" y2="374" stroke="#000000" stroke-width="1.3"/>
+<line x1="624" y1="311" x2="548" y2="311" stroke="#000000" stroke-width="1.3"/>
+<line x1="554" y1="307" x2="548" y2="311" stroke="#000000" stroke-width="1.3"/>
+<line x1="554" y1="315" x2="548" y2="311" stroke="#000000" stroke-width="1.3"/>
+<line x1="733" y1="245" x2="733" y2="221" stroke="#000000" stroke-width="1.3"/>
+<line x1="729" y1="227" x2="733" y2="221" stroke="#000000" stroke-width="1.3"/>
+<line x1="737" y1="227" x2="733" y2="221" stroke="#000000" stroke-width="1.3"/>
+<line x1="624" y1="500" x2="584" y2="500" stroke="#000000" stroke-width="1.3"/>
+<line x1="584" y1="500" x2="584" y2="351" stroke="#000000" stroke-width="1.3"/>
+<line x1="584" y1="351" x2="548" y2="351" stroke="#000000" stroke-width="1.3"/>
+<line x1="554" y1="347" x2="548" y2="351" stroke="#000000" stroke-width="1.3"/>
+<line x1="554" y1="355" x2="548" y2="351" stroke="#000000" stroke-width="1.3"/>
+<line x1="842" y1="516" x2="859" y2="516" stroke="#000000" stroke-width="1.3"/>
+<line x1="859" y1="516" x2="859" y2="571" stroke="#000000" stroke-width="1.3"/>
+<line x1="859" y1="571" x2="755" y2="571" stroke="#000000" stroke-width="1.3"/>
+<line x1="755" y1="571" x2="755" y2="541" stroke="#000000" stroke-width="1.3"/>
+<line x1="751" y1="547" x2="755" y2="541" stroke="#000000" stroke-width="1.3"/>
+<line x1="759" y1="547" x2="755" y2="541" stroke="#000000" stroke-width="1.3"/>
+<line x1="918" y1="496" x2="893" y2="496" stroke="#000000" stroke-width="1.3"/>
+<line x1="893" y1="496" x2="893" y2="407" stroke="#000000" stroke-width="1.3"/>
+<line x1="893" y1="407" x2="572" y2="407" stroke="#000000" stroke-width="1.3"/>
+<line x1="572" y1="407" x2="572" y2="367" stroke="#000000" stroke-width="1.3"/>
+<line x1="572" y1="367" x2="548" y2="367" stroke="#000000" stroke-width="1.3"/>
+<line x1="554" y1="363" x2="548" y2="367" stroke="#000000" stroke-width="1.3"/>
+<line x1="554" y1="371" x2="548" y2="367" stroke="#000000" stroke-width="1.3"/>
+<line x1="1027" y1="430" x2="1027" y2="167" stroke="#000000" stroke-width="1.3"/>
+<line x1="1023" y1="173" x2="1027" y2="167" stroke="#000000" stroke-width="1.3"/>
+<line x1="1031" y1="173" x2="1027" y2="167" stroke="#000000" stroke-width="1.3"/>
+<line x1="584" y1="401" x2="584" y2="413" stroke="#FFFFFF" stroke-width="5"/>
+<line x1="577" y1="407" x2="591" y2="407" stroke="#000000" stroke-width="1.3"/>
+<text x="36" y="756" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Đơn hàng lưu bản chụp địa chỉ giao hàng. Dòng đơn lưu bản chụp sản phẩm và giá.</text>
+<line x1="36" y1="802" x2="70" y2="802" stroke="#000000" stroke-width="1.6"/>
+<line x1="64" y1="798" x2="70" y2="802" stroke="#000000" stroke-width="1.6"/>
+<line x1="64" y1="806" x2="70" y2="802" stroke="#000000" stroke-width="1.6"/>
+<text x="80" y="807" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="start">Khóa ngoại, từ bảng con đến bảng được tham chiếu</text>
+<text x="1134" y="807" fill="#000000" font-family="Arial" font-size="14" font-weight="400" text-anchor="end">PK = khóa chính     FK = khóa ngoại     UQ = duy nhất</text>
+</svg>

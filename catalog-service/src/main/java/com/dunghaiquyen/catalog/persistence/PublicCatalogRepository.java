@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -84,8 +85,57 @@ public class PublicCatalogRepository {
                         "slug", rs.getString("slug"), "thumbnail", rs.getString("thumbnail"))).list();
     }
 
+    public record ProductFilters(String query, String categorySlug, String brandSlug, String gender, String sportType,
+                                 Boolean featured, String size, String color, BigDecimal minPrice, BigDecimal maxPrice,
+                                 String discount, UUID promotion) {
+        boolean filtersVariants() {
+            return !clean(size).isEmpty() || !clean(color).isEmpty() || minPrice != null || maxPrice != null
+                    || !clean(discount).isEmpty() || promotion != null;
+        }
+    }
+
+    public enum ProductSort {
+        UPDATED("p.updated_at desc"), NEWEST("p.created_at desc"), OLDEST("p.created_at asc"),
+        PRICE_ASC("card.effective_price asc nulls last"), PRICE_DESC("card.effective_price desc nulls last"),
+        BESTSELLING("""
+                (select coalesce(sum(t.quantity),0)
+                   from inventory_transactions t join product_variants sold on sold.id=t.variant_id
+                  where sold.product_id=p.id and t.ledger_entry
+                    and t.transaction_type in ('STORE_SALE','ONLINE_SALE')) desc
+                """);
+
+        private final String orderBy;
+
+        ProductSort(String orderBy) {
+            this.orderBy = orderBy;
+        }
+
+        public static ProductSort from(String sort, String sortBy, String sortOrder) {
+            boolean ascending = "asc".equalsIgnoreCase(sortOrder);
+            return switch (clean(sort)) {
+                case "newest" -> NEWEST;
+                case "bestselling" -> BESTSELLING;
+                case "price_asc" -> PRICE_ASC;
+                case "price_desc" -> PRICE_DESC;
+                default -> switch (clean(sortBy)) {
+                    case "createdAt" -> ascending ? OLDEST : NEWEST;
+                    case "price" -> ascending ? PRICE_ASC : PRICE_DESC;
+                    default -> UPDATED;
+                };
+            };
+        }
+    }
+
+    private static final ProductFilters UNFILTERED = new ProductFilters(
+            null, null, null, null, null, null, null, null, null, null, "", null);
+
     private static final String MATCHING_VARIANT = """
                  (cast(:promotion as uuid) is null or (cast(:promotion as uuid)=any(v.promotion_ids) and v.stock_quantity>v.reserved_quantity))
+                 and (:size='' or upper(trim(v.size_label))=:size)
+                 and (:color='' or lower(trim(v.color_label))=:color
+                      or (:colorPattern<>'' and lower(v.color_label) ~ :colorPattern))
+                 and (cast(:minPrice as numeric) is null or v.effective_price>=:minPrice)
+                 and (cast(:maxPrice as numeric) is null or v.effective_price<=:maxPrice)
                  and (:discount='' or (v.promotion_id is not null and case :discount
                    when 'any' then true
                    when 'lt30' then round((v.price-v.effective_price)*100/v.price)<30
@@ -98,16 +148,21 @@ public class PublicCatalogRepository {
                  where p.status='ACTIVE'
                    and (:query='' or lower(p.name) like lower(:queryLike) or lower(coalesce(p.description,'')) like lower(:queryLike))
                    and (:category='' or c.slug=:category) and (:brand='' or b.slug=:brand)
+                   and (:gender='' or upper(p.attributes->>'gender')=:gender)
+                   and (:sportType='' or upper(p.attributes->>'sportType')=:sportType
+                        or jsonb_exists(p.attributes->'sportCodes',:sportType))
+                   and (cast(:featured as boolean) is null
+                        or (coalesce(lower(p.attributes->>'isFeatured'),'false')='true')=:featured)
                 """;
 
-    public long productCount(String query, String categorySlug, String brandSlug, String discount, UUID promotion) {
+    public long productCount(ProductFilters filters) {
         return productFilters(jdbc.sql("""
                 select count(*) from products p
                   left join categories c on c.id=p.category_id left join brands b on b.id=p.brand_id
                 """ + PUBLIC_FILTER + """
-                 and ((:discount='' and cast(:promotion as uuid) is null) or exists (
+                 and (not :variantFiltered or exists (
                    select 1 from effective_variant_prices v where v.product_id=p.id and v.status='ACTIVE' and
-                """ + MATCHING_VARIANT + "))"),query,categorySlug,brandSlug,discount,promotion)
+                """ + MATCHING_VARIANT + "))"), filters)
                 .query(Long.class).single();
     }
 
@@ -129,27 +184,55 @@ public class PublicCatalogRepository {
                   ) card on true
                 """;
 
-    public List<Map<String, Object>> products(String query,String categorySlug,String brandSlug,String discount,
-                                               UUID promotion,int limit,int offset) {
-        return productFilters(jdbc.sql(PRODUCT_CARD_SQL + PUBLIC_FILTER + """
-                   and ((:discount='' and cast(:promotion as uuid) is null) or card.effective_price is not null)
-                 order by p.updated_at desc,p.id limit :limit offset :offset
-                """),query,categorySlug,brandSlug,discount,promotion)
+    public List<Map<String, Object>> products(ProductFilters filters, ProductSort sort, int limit, long offset) {
+        String sql = PRODUCT_CARD_SQL + PUBLIC_FILTER + """
+                   and (not :variantFiltered or card.effective_price is not null)
+                 order by
+                """ + sort.orderBy + ", p.updated_at desc, p.id limit :limit offset :offset";
+        return productFilters(jdbc.sql(sql), filters)
                 .param("limit",limit).param("offset",offset).query((rs,row)->productListItem(rs)).list();
     }
 
-    private JdbcClient.StatementSpec productFilters(JdbcClient.StatementSpec statement,String query,String category,
-                                                     String brand,String discount,UUID promotion) {
-        return statement.param("query",clean(query)).param("queryLike","%"+clean(query)+"%")
-                .param("category",clean(category)).param("brand",clean(brand))
-                .param("discount",clean(discount)).param("promotion",promotion);
+    private JdbcClient.StatementSpec productFilters(JdbcClient.StatementSpec statement, ProductFilters filters) {
+        return variantFilters(statement, filters)
+                .param("query", clean(filters.query())).param("queryLike", "%" + clean(filters.query()) + "%")
+                .param("category", clean(filters.categorySlug())).param("brand", clean(filters.brandSlug()))
+                .param("gender", clean(filters.gender()).toUpperCase(Locale.ROOT))
+                .param("sportType", clean(filters.sportType()).toUpperCase(Locale.ROOT))
+                .param("featured", filters.featured()).param("variantFiltered", filters.filtersVariants());
+    }
+
+    private JdbcClient.StatementSpec variantFilters(JdbcClient.StatementSpec statement, ProductFilters filters) {
+        String color = clean(filters.color()).toLowerCase(Locale.ROOT);
+        return statement.param("size", clean(filters.size()).toUpperCase(Locale.ROOT))
+                .param("color", color).param("colorPattern", colorPattern(color))
+                .param("minPrice", filters.minPrice()).param("maxPrice", filters.maxPrice())
+                .param("discount", clean(filters.discount())).param("promotion", filters.promotion());
+    }
+
+    private static String colorPattern(String color) {
+        String names = switch (color) {
+            case "black" -> "black|đen";
+            case "white" -> "white|trắng";
+            case "blue" -> "blue|navy|cobalt|xanh dương|xanh biển|xanh da trời";
+            case "yellow" -> "yellow|vàng|solar";
+            case "pink" -> "pink|hồng";
+            case "red" -> "red|đỏ";
+            case "gray" -> "gray|grey|xám";
+            case "brown" -> "brown|nâu";
+            case "green" -> "green|xanh lá|xanh lục";
+            case "orange" -> "orange|cam";
+            case "purple" -> "purple|violet|tím";
+            default -> "";
+        };
+        return names.isEmpty() ? "" : "(^|[^[:alnum:]])(" + names + ")($|[^[:alnum:]])";
     }
 
     public Map<UUID, Map<String, Object>> productCards(List<UUID> productIds) {
         Map<UUID, Map<String, Object>> cards = new LinkedHashMap<>();
         if (!productIds.isEmpty()) {
-            jdbc.sql(PRODUCT_CARD_SQL + " where p.status='ACTIVE' and p.id in (:ids)")
-                    .param("discount","").param("promotion",null).param("ids",productIds)
+            variantFilters(jdbc.sql(PRODUCT_CARD_SQL + " where p.status='ACTIVE' and p.id in (:ids)"), UNFILTERED)
+                    .param("ids",productIds)
                     .query((rs,row)->productListItem(rs)).list()
                     .forEach(card -> cards.put((UUID)card.get("id"),card));
         }
