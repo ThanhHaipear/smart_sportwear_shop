@@ -105,6 +105,7 @@ async def apply_turn_session_updates(
     keep_comparison = state.get('shortlist_choice_needs_preference') or (
         state.get('comparison_focus') and (state.get('errors') or result.get('error'))
     )
+    delegated_choice = (state.get('shopping_understanding') or {}).get('intent') == 'PRODUCT_SHORTLIST_PICK'
     pending_event = ""
     try:
         if intent in ("CONFIRM_ACTION", "REJECT_ACTION", "EXPIRED_CONFIRMATION"):
@@ -136,7 +137,13 @@ async def apply_turn_session_updates(
                 pending_action_created_at=session_store.now_iso(),
             )
 
-        elif not blocked and not keep_comparison:
+        elif delegated_choice:
+            items = result.get('items') or []
+            if not blocked and not state.get('errors') and not result.get('error') and len(items) == 1:
+                await _update_normal_session(storage_session_id, 'PRODUCT_DETAIL',
+                                             {**items[0], 'found': True}, previous_context=session_context)
+
+        elif not blocked and not keep_comparison and intent != 'PRODUCT_RESULTS_SCOPE':
             if session_context.get("pending_action"):
                 await session_store.clear_pending(storage_session_id)
             await _update_normal_session(storage_session_id, intent, result,previous_context=session_context)

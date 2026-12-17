@@ -9,7 +9,7 @@ from app.retrieval.product.facts import matches_gender
 from app.retrieval.product.parser.query_parser import ParsedQuery, parse_query, normalize_text
 from app.retrieval.product.query_rewrite import llm_rewriter
 from app.retrieval.product.query_rewrite.ambiguity_detector import needs_pre_retrieval_rewrite
-from app.retrieval.product.understanding import search_text
+from app.retrieval.product.understanding import search_text, shopping_content
 from app.schemas.product import AppliedFilters, ProductSearchItem, ProductSearchResult
 from app.config.settings import settings
 
@@ -158,7 +158,7 @@ async def _pipeline(query: str, limit: int, parsed: ParsedQuery | None = None,
     filters = _search_filters(parsed)
     retrieval = parsed if parsed.raw == query else parse_query(query)
     # Size/color/budget are facets, not mandatory literal words in a product name.
-    retrieval_query = retrieval.semantic_text
+    retrieval_query = shopping_content(retrieval.semantic_text) or retrieval.semantic_text
     candidate_filters = filters.copy()
     candidate_limit = limit
     if parsed.gender:

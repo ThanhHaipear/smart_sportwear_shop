@@ -93,6 +93,65 @@ async def test_size_filter_stays_a_product_search(http_client,products,message):
     assert 'size' not in query and '500' not in query
 
 
+@pytest.fixture
+def scope_interpreter(monkeypatch):
+    import json
+    from app.config.settings import settings
+    from app.providers.base_provider import Completion
+    from app.routing import fallback_router
+    from app.services.shopping_understanding import Changes
+
+    monkeypatch.setattr(settings, "RETRIEVAL_INTELLIGENCE_ENABLED", True)
+    monkeypatch.setattr(settings, "LLM_EXTERNAL_ENABLED", True)
+    monkeypatch.setattr(settings, "LLM_SHOPPING_UNDERSTANDING_ENABLED", True)
+    monkeypatch.setattr(settings, "LLM_FAST_PROVIDER", "openai")
+    monkeypatch.setattr(settings, "LLM_FAST_MODEL", "gpt-6-luna")
+    monkeypatch.setattr(settings, "LLM_ALLOWED_PROVIDERS", ["openai"])
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "test-key-scope")
+    interpretation = {
+        "intent": "PRODUCT_RESULTS_SCOPE", "confidence": 0.95, "scope": "current",
+        "keyword": None, "product_index": None,
+        "changes": {name: None for name in Changes.model_fields},
+        "clear_fields": [], "preferences": [],
+    }
+    model = AsyncMock(return_value=Completion(text=json.dumps(interpretation)))
+    monkeypatch.setattr(fallback_router, "complete", model)
+    return model
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_result_count_question_preserves_the_shopping_request(http_client, products, scope_interpreter, stream):
+    sid = uuid.uuid4().hex
+    await send(http_client, "Tìm áo Argentina", sid, stream=stream)
+    scope_interpreter.assert_not_awaited()
+    calls = search_api_client.search_products.await_count
+
+    answer = await send(http_client, "Chỉ có 2 sản phẩm này thôi à?", sid, stream=stream)
+
+    assert "lượt vừa rồi mình tìm được 1 mẫu phù hợp" in answer["reply"]
+    assert "mẫu tương tự" in answer["reply"]
+    assert search_api_client.search_products.await_count == calls
+    scope_interpreter.assert_awaited_once()
+    if stream:
+        assert answer["products"] == []
+    else:
+        assert answer["toolCalls"] == []
+
+    filtered = await send(http_client, "Dưới 90k", sid, stream=stream)
+    assert filtered["sessionState"]["intent"] == "PRODUCT_SEARCH"
+    assert "Trong tầm giá này" in filtered["reply"]
+    assert "Tìm áo Argentina" not in filtered["reply"]
+    scope_interpreter.assert_awaited_once()
+
+
+async def test_scope_intent_without_a_list_asks_for_context(http_client, products, scope_interpreter):
+    answer = await send(http_client, "Còn mẫu nào khác không?", uuid.uuid4().hex)
+
+    assert "Mình chưa chắc" in answer["reply"]
+    scope_interpreter.assert_awaited_once()
+    search_api_client.search_products.assert_not_awaited()
+
+
 @pytest.mark.parametrize('stream',[False,True])
 async def test_context_detail_and_color_followup_without_llm(http_client,products,stream):
     sid=uuid.uuid4().hex

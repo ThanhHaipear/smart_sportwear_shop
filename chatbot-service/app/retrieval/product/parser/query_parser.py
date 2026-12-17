@@ -38,8 +38,9 @@ PRODUCT_TYPES = (
     (("phu kien", "balo", "tui", "mu", "tat", "vo"), "ACCESSORY"),
     (("thiet bi", "dung cu"), "EQUIPMENT"),
 )
+FOOTBALL_ALIASES = ("bong da", "da bong", "da banh", "football", "soccer")
 SPORTS = (
-    (("bong da", "da banh", "football", "soccer"), "bóng đá"),
+    (FOOTBALL_ALIASES, "bóng đá"),
     (("chay bo", "running"), "chạy bộ"),
     (("bong ro", "basketball"), "bóng rổ"),
     (("boi loi", "swimming"), "bơi lội"),
@@ -82,7 +83,7 @@ FEATURES = (
 
 DEFAULT_BRANDS = ["Under Armour", "New Balance", "Nike", "Adidas", "Puma", "Mizuno", "Joma", "Hummel", "Reebok", "Asics", "Decathlon"]
 
-SIZE_RE = re.compile(r"\b(?:size|co)\s*[:\-]?\s*(?P<size>xxl|xl|xs|s|m|l|\d+(?:\.\d)?)\b", re.I)
+SIZE_RE = re.compile(r"\b(?:size|cỡ|co)\s*[:\-]?\s*(?P<size>xxl|xl|xs|s|m|l|\d+(?:\.\d)?)\b", re.I)
 SIZE_CHANGE_RE = re.compile(r"\b(?:doi sang|chuyen sang)\s+(?P<size>xxl|xl|xs|s|m|l)\b", re.I)
 SKU_SIZE_RE = re.compile(
     r"(?:(?:-|_)EU(?P<eu>\d{2}(?:\.\d)?)|(?:-|_)(?P<alpha>XXL|XL|XS|S|M|L)(?:-|_|$))",
@@ -183,7 +184,8 @@ def _parse_query_uncached(
         ),
         None,
     )
-    size_match = SIZE_RE.search(match_text) or SIZE_CHANGE_RE.search(match_text)
+    # Match the size label before accent folding so the verb "có" is not "cỡ".
+    size_match = SIZE_RE.search(unicodedata.normalize("NFC", query)) or SIZE_CHANGE_RE.search(match_text)
     size = size_match.group("size").upper() if size_match else None
     if size is None and ("-" in query or "_" in query):
         sku_size_match = SKU_SIZE_RE.search(query)
@@ -209,7 +211,7 @@ def _parse_query_uncached(
 
     semantic = match_text
     removable = consumed + [
-        term for term in (gender_term, surface_term, color_term, size_match.group(0) if size_match else None) if term
+        term for term in (gender_term, surface_term, color_term, normalize_text(size_match.group(0)) if size_match else None) if term
     ]
     if color_term:
         removable.append("mau " + color_term)

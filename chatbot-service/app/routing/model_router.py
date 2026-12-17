@@ -9,7 +9,7 @@ def generation_tier(intent: str, message: str) -> str:
     from app.services.greetings import is_greeting
     if is_greeting(message):
         return 'template'
-    if intent in PRIVATE_INTENTS or intent in {'CAPABILITIES','SKU_LOOKUP','PRODUCT_DETAIL','KNOWLEDGE_QA','SIZE_ADVISOR'}:
+    if intent in PRIVATE_INTENTS or intent in {'CAPABILITIES','SKU_LOOKUP','PRODUCT_DETAIL','PRODUCT_RESULTS_SCOPE','KNOWLEDGE_QA','SIZE_ADVISOR'}:
         return 'template'
     text = normalize_text(message)
     advanced = sum(bool(re.search(pattern,text)) for pattern in

@@ -65,6 +65,41 @@ async def test_uncertain_size_change_calls_openai_once_and_preserves_constraints
     assert settings.OPENAI_RESPONSE_SCHEMA==original and s==before
 
 
+@pytest.mark.parametrize("message", [
+    "Chỉ có 2 sản phẩm này thôi à?",
+    "Hai lựa chọn này đã là toàn bộ danh sách mình xem được chưa vậy?",
+])
+async def test_questions_about_the_list_are_interpreted_by_the_model(config, message):
+    s = state(message)
+    s["session_context"]["last_intent"] = "PRODUCT_SEARCH"
+    config.return_value = Completion(text=json.dumps(decision(intent="PRODUCT_RESULTS_SCOPE")))
+
+    result = await intent_router_node(s)
+
+    assert result["intent"] == "PRODUCT_RESULTS_SCOPE"
+    assert result["shopping_understanding_status"] == "accepted"
+    assert "parsed_query" not in result
+    config.assert_awaited_once()
+    outgoing = json.loads(config.await_args.args[1][-1]["content"])
+    assert outgoing["list_context"] == "PRODUCT_SEARCH"
+    assert not any("id" in product for product in outgoing["products"])
+    assert parse_query("chỉ có 2 sản phẩm này").size is None
+    assert parse_query("giày cỡ 42").size == "42"
+
+
+async def test_model_cannot_change_filters_on_a_scope_question(config):
+    s = state("Hai lựa chọn này đã là toàn bộ danh sách chưa?")
+    s["session_context"]["last_intent"] = "PRODUCT_SEARCH"
+    value = decision(intent="PRODUCT_RESULTS_SCOPE")
+    value["changes"]["price_max"] = 500000
+    config.return_value = Completion(text=json.dumps(value))
+
+    result = await intent_router_node(s)
+
+    assert result["shopping_understanding_status"] == "clarify"
+    assert "parsed_query" not in result
+
+
 async def test_unknown_preference_can_compare_without_keyword_rule(config):
     s=state('Mình dễ bị bí bách lắm');s['session_context']['last_intent']='SHOPPING_CLARIFY'
     value=decision(intent='PRODUCT_COMPARE',preferences=['breathable'])
@@ -327,6 +362,56 @@ async def test_vague_choice_asks_for_criteria_without_losing_shortlist(http_clie
     assert 'nghiêng về Áo chạy bộ dài tay Uni Cloud' in answered.json()['reply']
     config.assert_not_awaited()
     await save_result.drain_pending_saves()
+
+
+@pytest.mark.parametrize(('message', 'stock', 'expected'), [
+    ('bạn chọn đại đi', 4, 'Mình chọn Áo chạy bộ dài tay Uni Cloud'),
+    ('Mình giao bạn quyết định, gợi ý giúp mình một mẫu', 0, 'Mình chưa xác nhận được mẫu nào'),
+])
+async def test_delegated_choice_checks_catalog_and_retains_context(http_client, config, compared_shirts, message, stock, expected):
+    from app.clients import catalog_api_client
+    from app.graph.nodes import save_result
+    from app.memory import session_store
+
+    sid = f'synthetic-delegated-choice-{stock}'
+    initial = await http_client.post('/chat', json={'sessionId': sid, 'message': 'So sánh Aero Navy với Uni Cloud'})
+    assert initial.json()['sessionState']['intent'] == 'PRODUCT_COMPARE'
+    request = {'product_ids': ['aero', 'uni'], 'parsed': asdict(parse_query('Size M dưới 550k'))}
+    await session_store.update_context('guest:'+sid, shopping_request=request)
+    clarification = await http_client.post('/chat', json={'sessionId': sid, 'message': 'Nên chọn mẫu nào?'})
+    assert clarification.json()['sessionState']['intent'] == 'SHOPPING_CLARIFY'
+    before = await session_store.get_context('guest:'+sid)
+    catalog = catalog_api_client.get_index_documents
+    aero, uni = await catalog(['aero', 'uni'])
+    aero['variants'][0]['price'] = 580000
+    aero['variants'].append({**aero['variants'][0], 'id': 'aero-l', 'size': 'L', 'price': 200000})
+    uni['variants'][0]['availableQuantity'] = stock
+    catalog.reset_mock()
+    compared_shirts.reset_mock()
+    config.assert_not_awaited()
+    config.return_value = Completion(text=json.dumps(decision(intent='PRODUCT_SHORTLIST_PICK')))
+
+    response = await http_client.post('/chat/stream', json={'sessionId': sid, 'message': message})
+    assert response.status_code == 200
+    result = next(event for line in response.text.splitlines() if line.startswith('data: ')
+                  and (event := json.loads(line[6:])).get('done'))
+    assert expected in result['reply']
+    assert '200,000đ' not in result['reply']
+    assert [(product['slug'], product['price']) for product in result['products']] == ([('uni', 499000)] if stock else [])
+    config.assert_awaited_once()
+    catalog.assert_awaited_once_with(['aero', 'uni'])
+    compared_shirts.assert_not_awaited()
+    after = await session_store.get_context('guest:'+sid)
+    assert after['last_products_summary'] == before['last_products_summary']
+    assert after['shopping_request'] == before['shopping_request'] == request
+    assert after['selected_product_id'] == ('uni' if stock else before['selected_product_id'])
+    await save_result.drain_pending_saves()
+
+
+def test_model_cannot_choose_a_product_index_for_delegated_choice():
+    value = decision(intent='PRODUCT_SHORTLIST_PICK', product_index=0)
+    with pytest.raises(ValueError, match='invalid_shortlist_pick'):
+        service.apply(state(), service.Interpretation.model_validate(value))
 
 
 async def test_price_followup_can_retry_while_preserving_shortlist(http_client, config, compared_shirts):

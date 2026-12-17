@@ -68,15 +68,19 @@ def _build_tool_args(intent: str, state: AgentState) -> dict[str, Any]:
         shortlist = context.get('last_products_summary', [])[:3]
         args = {'message':message, 'context':context}
         understanding=state.get('shopping_understanding') or {}
-        if state.get('comparison_focus') or understanding.get('intent')=='PRODUCT_COMPARE':
-            from app.services.shopping_understanding import question
-            names = [p['name'] for p in shortlist]
-            args['message'] = 'So sánh ' + ' với '.join('"'+name.replace('"','')+'"' for name in names) + ', ' + question(state)
+        delegated = understanding.get('intent') == 'PRODUCT_SHORTLIST_PICK'
+        focus = state.get('comparison_focus')
+        if delegated or focus or understanding.get('intent') == 'PRODUCT_COMPARE':
+            if not delegated:
+                from app.services.shopping_understanding import question
+                names = [p['name'] for p in shortlist]
+                args['message'] = 'So sánh ' + ' với '.join('"'+name.replace('"','')+'"' for name in names) + ', ' + question(state)
             ids = [product.get('id') for product in shortlist]
-            if all(isinstance(product_id, str) and product_id for product_id in ids) and 2 <= len(ids) == len(set(ids)) <= 3:
+            minimum = 1 if delegated else 2
+            if all(isinstance(product_id, str) and product_id for product_id in ids) and minimum <= len(ids) == len(set(ids)):
                 args['shortlist_ids'] = ids
                 saved = context.get('shopping_request') or {}
-                if state.get('comparison_focus') and set(ids).issubset(saved.get('product_ids') or []):
+                if (delegated or focus) and set(ids).issubset(saved.get('product_ids') or []):
                     parsed = saved.get('parsed') or {}
                     args['variant_filters'] = {key: parsed[key] for key in (
                         'size', 'color_family', 'color', 'price_min', 'price_max', 'excluded_colors',
