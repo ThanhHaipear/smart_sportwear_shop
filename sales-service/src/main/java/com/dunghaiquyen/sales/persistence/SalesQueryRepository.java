@@ -44,8 +44,8 @@ public class SalesQueryRepository {
         return jdbc.sql("""
                 select id,product_ref,variant_ref,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,
                        unit_price_snapshot,quantity,line_total,discount_allocated,net_line_amount,promotion_name_snapshot,
-                       promotion_refs,thumbnail_snapshot
-                  from order_items where order_id=:id order by id
+                       promotion_refs,to_jsonb(item)->>'thumbnail_snapshot' as thumbnail_snapshot
+                  from order_items item where order_id=:id order by id
                 """).param("id", orderId).query((rs, row) -> map(
                 "id", uuid(rs,"id"), "productId", uuid(rs,"product_ref"), "variantId", uuid(rs,"variant_ref"),
                 "productName", rs.getString("product_name_snapshot"), "sku", rs.getString("sku_snapshot"),
