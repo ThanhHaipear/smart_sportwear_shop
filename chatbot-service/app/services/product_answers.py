@@ -5,7 +5,7 @@ product feature. Untrusted descriptions go through the existing text guard.
 """
 import re
 import math
-from app.retrieval.product.facts import safe_text
+from app.retrieval.product.facts import canonical_color, safe_text
 from app.retrieval.product.parser.query_parser import normalize_text
 
 FEATURES={
@@ -22,6 +22,66 @@ COLOR_LABELS={'BLUE':'xanh dương','GREEN':'xanh lá','BLACK':'đen','WHITE':'t
     'YELLOW':'vàng','ORANGE':'cam','PINK':'hồng','PURPLE':'tím','GRAY':'xám','BROWN':'nâu','BEIGE':'be'}
 
 _WITHDRAW_PREFERENCE = re.compile(r'^(?:(?:minh|toi|em) )?(?:khong|chua) (?:can )?uu tien\s+\w')
+def result_scope_answer(context: dict) -> str:
+    request = context.get('shopping_request') or {}
+    if context.get('last_intent') not in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS'}:
+        return 'Bạn đang hỏi về danh sách nào nhỉ? Cho mình biết loại sản phẩm bạn muốn xem nhé.'
+    if request.get('unavailable'):
+        return 'Lúc nãy mình chưa lấy được dữ liệu sản phẩm. Bạn muốn mình thử tìm lại không?'
+    product_ids = context.get('last_product_ids') or [
+        item.get('id') for item in context.get('last_products_summary') or []
+    ]
+    count = len({product_id for product_id in product_ids if product_id})
+    if not count:
+        return 'Lượt tìm vừa rồi chưa có mẫu phù hợp. Bạn muốn mình mở rộng tiêu chí nào để có thêm lựa chọn?'
+    return f'Với điều kiện bạn đưa ra, lượt vừa rồi mình tìm được {count} mẫu phù hợp. Bạn muốn mình tìm thêm các mẫu tương tự không?'
+
+
+def no_product_matches(result: dict, parsed: dict | None = None) -> str:
+    if result.get('error'):
+        return 'Mình chưa truy cập được dữ liệu sản phẩm lúc này. Bạn thử lại sau nhé.'
+    parsed = parsed or {}
+    filters = result.get('appliedFilters') or {}
+    budget = any(filters.get(key) is not None for key in ('priceMin', 'priceMax', 'minPrice', 'maxPrice')) or any(
+        parsed.get(key) is not None for key in ('price_min', 'price_max')
+    )
+    conditions = []
+    size = parsed.get('size') or filters.get('size')
+    if isinstance(size, str) and re.fullmatch(r'(?:XXL|XL|XS|S|M|L|[0-9]{1,3}(?:\.\d+)?)', size):
+        conditions.append(f'size {size}')
+    color = COLOR_LABELS.get(canonical_color(parsed.get('color_family') or parsed.get('color') or filters.get('color')))
+    if color:
+        conditions.append(f'màu {color}')
+    if conditions:
+        if budget:
+            conditions.append('tầm giá bạn chọn')
+        requirements = ', '.join(conditions[:-1]) + ' và ' + conditions[-1] if len(conditions) > 1 else conditions[0]
+        match = 'đáp ứng đồng thời' if len(conditions) > 1 else 'đúng'
+        return f'Mình chưa thấy mẫu nào còn hàng {match} {requirements}. Bạn muốn đổi điều kiện tìm hay xem các mẫu tương tự?'
+    if budget:
+        return 'Trong tầm giá này, mình chưa tìm được mẫu phù hợp. Bạn muốn giữ ngân sách và xem kiểu khác, hay thử một tầm giá khác?'
+    return 'Mình chưa tìm được mẫu phù hợp với nhu cầu này. Bạn muốn mình tìm các mẫu tương tự không?'
+
+
+def shortlist_pick(result: dict) -> tuple[dict, str]:
+    items = result.get('items') or []
+    if not items:
+        return result, ('Mình chưa xác nhận được mẫu nào trong danh sách vừa xem còn hàng '
+                        'theo điều kiện của bạn. Bạn muốn mình tìm thêm mẫu tương tự không?')
+
+    chosen = min(items, key=lambda item: (item['priceMin'], -item['totalAvailable']))
+    same_price = [item for item in items if item['priceMin'] == chosen['priceMin']]
+    if len(items) == 1:
+        reason = 'Đây là mẫu duy nhất mình xác nhận còn hàng theo điều kiện của bạn.'
+    elif len(same_price) == 1:
+        reason = 'Mẫu này có giá khởi điểm thấp nhất trong các mẫu còn hàng vừa xem.'
+    elif any(item['totalAvailable'] < chosen['totalAvailable'] for item in same_price):
+        reason = 'Trong nhóm có giá thấp nhất, mẫu này còn nhiều hàng nhất.'
+    else:
+        reason = 'Đây là một trong những mẫu có giá khởi điểm thấp nhất.'
+    name = safe_text(chosen['name'], 200)
+    reply = f"Mình chọn {name} cho bạn nhé, giá từ {chosen['priceMin']:,.0f}đ. {reason}"
+    return {**result, 'items': [chosen], 'total': 1}, reply
 
 
 def withdraws_preference(message):
@@ -159,7 +219,6 @@ def constraint_result(state):
         f'giá từ {minimum:,.0f}đ' if isinstance(minimum,(int,float)) else '',
         f'giá không quá {maximum:,.0f}đ' if isinstance(maximum,(int,float)) else '']))
     if not labels or not all(isinstance(i.get('matchingVariants'),list) for i in items):return result,'',False
-    from app.retrieval.product.facts import canonical_color
     def color_matches(actual,expected):
         left,right=canonical_color(actual),canonical_color(expected)
         return left==right if left and right else normalize_text(str(actual))==normalize_text(str(expected))
@@ -177,7 +236,7 @@ def constraint_result(state):
                 'availableSizes':list(dict.fromkeys(v.get('size') for v in variants)),
                 'availableColors':list(dict.fromkeys(v.get('color') for v in variants))})
     filtered={**result,'items':eligible,'total':len(eligible)}
-    if not eligible:return filtered,'Hiện chưa có biến thể còn hàng đáp ứng đồng thời '+', '.join(labels)+'. Mình chưa nới lỏng các điều kiện này.',True
+    if not eligible:return filtered,no_product_matches(filtered,p),True
     confirmation='Đã đối chiếu trên cùng biến thể còn hàng: '+', '.join(labels)+'.'
     if len(eligible)<len(items):confirmation+=' Một số mẫu ban đầu không đáp ứng đồng thời các điều kiện nên không được hiển thị.'
     return filtered,confirmation,False

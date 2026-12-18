@@ -42,7 +42,7 @@ def _recommended_item(item: dict) -> RecommendedProductItem:
 async def recommend_related(product_id: str, limit: int = 4, query: str = "") -> RecommendationResult:
     if not product_id:
         return RecommendationResult(items=[], basedOnProductId=None, mode="related",
-                                    error="Bạn chưa chọn sản phẩm nào.")
+                                    error="Bạn muốn tìm mẫu tương tự sản phẩm nào? Bạn có thể tìm theo tên mẫu rồi chọn sản phẩm để mình dựa vào đó gợi ý.")
     try:
         body = await get_product_recommendations(product_id, limit)
         candidates = [item for item in (body or {}).get("items") or [] if item.get("product")]
@@ -88,8 +88,8 @@ async def _verify_related(product_ids: list[str], query: str, limit: int,
     documents = await get_index_documents(list(dict.fromkeys(product_ids)))
     parsed = parse_query(query or "sản phẩm")
     remaining = normalize_text(parsed.semantic_text)
-    for phrase in ("gợi ý", "tương tự", "liên quan", "giống mẫu", "mẫu này", "mẫu đó",
-                   "sản phẩm này", "sản phẩm", "cái này"):
+    for phrase in ("gợi ý", "tương tự", "liên quan", "giống mẫu", "giống cái này", "cùng loại",
+                   "mẫu này", "mẫu đó", "mẫu khác", "mẫu", "sản phẩm này", "sản phẩm", "cái này"):
         remaining = re.sub(rf"\b{re.escape(normalize_text(phrase))}\b", " ", remaining)
     parsed = replace(parsed, semantic_text=" ".join(remaining.split()))
     items = [_verified_recommendation(item) for doc in documents

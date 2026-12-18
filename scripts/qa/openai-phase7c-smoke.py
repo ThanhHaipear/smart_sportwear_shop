@@ -62,7 +62,7 @@ class Ledger:
         write_json(self.path, self.doc)
 
     def admit(self, *, generation=False):
-        if self.budget.http_requests >= self.budget.max_http_requests:
+        if self.budget.max_http_requests is not None and self.budget.http_requests >= self.budget.max_http_requests:
             raise SecurityStop('http_request_budget_exhausted')
         if generation:
             self.budget.reserve(2500, INPUT_RATE, OUTPUT_RATE)

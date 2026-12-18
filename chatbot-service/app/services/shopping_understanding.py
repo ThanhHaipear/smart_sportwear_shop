@@ -25,7 +25,7 @@ class Changes(BaseModel):
 
 class Interpretation(BaseModel):
     model_config=ConfigDict(extra='forbid',strict=True)
-    intent: Literal['PRODUCT_SEARCH','PRODUCT_DETAIL','PRODUCT_COMPARE','SHOPPING_CLARIFY']
+    intent: Literal['PRODUCT_SEARCH','PRODUCT_DETAIL','PRODUCT_COMPARE','PRODUCT_RESULTS_SCOPE','PRODUCT_SHORTLIST_PICK','SHOPPING_CLARIFY']
     confidence: float=Field(ge=0,le=1)
     scope: Literal['current','new']
     product_index: int|None=Field(ge=0,le=2)
@@ -47,24 +47,44 @@ def candidate(state,rule):
     from app.config.settings import settings
     from app.routing.model_router import configured_target,available
     from app.services.greetings import is_greeting,unbound_confirmation
-    if unbound_confirmation(state['message'],state.get('session_context') or {}):return False
+    message = state['message']
+    context = state.get('session_context') or {}
+    if unbound_confirmation(message, context):return False
     if not settings.LLM_SHOPPING_UNDERSTANDING_ENABLED or not settings.RETRIEVAL_INTELLIGENCE_ENABLED:return False
-    if (state.get('session_context') or {}).get('pending_action') or is_greeting(state['message']):return False
-    if rule.get('intent') not in {'UNKNOWN','PRODUCT_SEARCH','PRODUCT_DETAIL','RECOMMEND_PRODUCTS'}:return False
-    if rule.get('intent_confidence',0)>=.75:
-        # A broad shopping keyword (e.g. "cần") is not evidence that the
-        # customer's new preference was understood. With an existing shortlist,
-        # unresolved wording can still require interpretation.
-        parsed=parse_query(state['message'])
-        context=state.get('session_context') or {}
-        unresolved=(rule.get('intent')=='PRODUCT_SEARCH' and
-            context.get('last_intent') in {'SHOPPING_CLARIFY','PRODUCT_COMPARE','RECOMMEND_PRODUCTS'} and
-            2<=len(context.get('last_products_summary') or [])<=3 and
-            not any((parsed.product_type,parsed.brand,parsed.size,parsed.color_family,
-                     parsed.price_min is not None,parsed.price_max is not None)))
-        if not unresolved:return False
+    if context.get('pending_action') or is_greeting(message):return False
+    intent = rule.get('intent')
+    if intent not in {'UNKNOWN','PRODUCT_SEARCH','PRODUCT_DETAIL','RECOMMEND_PRODUCTS'}:return False
+    from app.memory.context_resolver import asks_for_related_products, resolve_product_reference
+    if intent == 'RECOMMEND_PRODUCTS' and asks_for_related_products(message):
+        return False
     target=configured_target(settings)
-    return target.provider=='openai' and available(settings,target)
+    if target.provider != 'openai' or not available(settings,target):return False
+    if rule.get('intent_confidence',0)<.75:return True
+
+    from app.retrieval.product.query_rewrite.ambiguity_detector import needs_pre_retrieval_rewrite
+    from app.retrieval.product.understanding import shopping_content
+    from app.services.product_answers import question_subject
+    parsed = parse_query(message)
+    shortlist = context.get('last_products_summary') or []
+    from_list = context.get('last_intent') in {
+        'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS', 'PRODUCT_COMPARE', 'SHOPPING_CLARIFY',
+    }
+    # A search result automatically selects its first card. That implicit
+    # selection is insufficient evidence that the customer means one item.
+    if resolve_product_reference(message, context, allow_implicit_selection=not from_list):return False
+    if intent == 'PRODUCT_DETAIL':
+        return not (rule.get('intent_confidence',0) >= .90 or question_subject(message))
+    if parsed.unsupported_constraints:return False
+    if needs_pre_retrieval_rewrite(message, parsed):return True
+    if any((parsed.brand, parsed.sport_type_hint, parsed.size, parsed.color_family,
+            parsed.price_min is not None, parsed.price_max is not None, parsed.required_features)):
+        return False
+    # Confident category lookups can stay local. Longer wrappers over an active
+    # list may express a preference, ask about the list, or change the request.
+    content = shopping_content(parsed.semantic_text)
+    if shortlist and from_list:
+        return not parsed.product_type or len(content.split()) > 2
+    return not parsed.product_type and len(content.split()) > 2
 
 
 def apply(state,decision):
@@ -75,6 +95,25 @@ def apply(state,decision):
     known={f.name for f in fields(ParsedQuery)}
     current=state.get('parsed_query') or asdict(parse_query(state['message']))
     changes = decision.changes.model_dump(exclude_none=True)
+    if decision.intent == 'PRODUCT_SHORTLIST_PICK':
+        presented = ctx.get('last_products_summary') or []
+        if (decision.scope != 'current' or not ctx.get('product_list_presented') or not presented
+            or ctx.get('last_intent') not in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS', 'PRODUCT_COMPARE', 'SHOPPING_CLARIFY'}
+            or not all(isinstance(item.get('id'), str) and item['id'] for item in presented)
+            or len({item['id'] for item in presented}) != len(presented)
+            or changes or decision.clear_fields or decision.preferences
+            or decision.product_index is not None or decision.keyword is not None):
+            raise ValueError('invalid_shortlist_pick')
+        return {'intent': 'PRODUCT_COMPARE', 'intent_confidence': decision.confidence,
+                'shopping_understanding': decision.model_dump(), 'shopping_understanding_status': 'accepted'}
+    if decision.intent == 'PRODUCT_RESULTS_SCOPE':
+        if (decision.scope != 'current' or not summaries
+            or ctx.get('last_intent') not in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS'}
+            or changes or decision.clear_fields or decision.preferences
+            or decision.product_index is not None or decision.keyword is not None):
+            raise ValueError('invalid_result_scope')
+        return {'intent': decision.intent, 'intent_confidence': decision.confidence,
+                'shopping_understanding': decision.model_dump(), 'shopping_understanding_status': 'accepted'}
     explicit_filters = (*Changes.model_fields, 'brand', 'category', 'sport_type_hint',
                         'material', 'fit', 'surface', 'excluded_colors', 'excluded_brands',
                         'unsupported_constraints')
@@ -135,11 +174,22 @@ async def understand(state,rule):
     from app.retrieval.product.facts import safe_text
     from app.services import context_dictionary
     from app.services.greetings import is_greeting,unbound_confirmation
+    from app.services.shopping_clarification import delegates_shortlist_choice
     if rule.get('preference_withdrawn'):return rule
     ctx=state.get('session_context') or {}
     if (settings.RETRIEVAL_INTELLIGENCE_ENABLED and not ctx.get('pending_action') and
         not is_greeting(state['message']) and not unbound_confirmation(state['message'],ctx) and
         rule.get('intent') in {'UNKNOWN','PRODUCT_SEARCH','PRODUCT_DETAIL','RECOMMEND_PRODUCTS','PRODUCT_COMPARE','SHOPPING_CLARIFY'}):
+        if ctx.get('product_list_presented') and delegates_shortlist_choice(state['message']):
+            choice = Interpretation(
+                intent='PRODUCT_SHORTLIST_PICK', confidence=.96, scope='current',
+                product_index=None, keyword=None, changes=Changes(**dict.fromkeys(Changes.model_fields)),
+                clear_fields=[], preferences=[],
+            )
+            try:
+                return {**rule, **apply(state, choice)}
+            except ValueError:
+                return {**rule, 'shopping_understanding_status': 'clarify'}
         entry=context_dictionary.lookup(state['message'],ctx)
         known=context_dictionary.entry_for_message(state['message'])
         if not entry and known and known.kind=='size_up':
@@ -155,6 +205,9 @@ async def understand(state,rule):
     previous=(ctx.get('shopping_request') or {}).get('parsed') or {}
     payload={'message':state['message'],
              'products':[{'index':i,'name':safe_text(p.get('name'),100)} for i,p in enumerate((ctx.get('last_products_summary') or [])[:3])],
+             'list_context':ctx.get('last_intent') if ctx.get('last_intent') in {
+                 'PRODUCT_SEARCH','RECOMMEND_PRODUCTS','PRODUCT_COMPARE','SHOPPING_CLARIFY',
+             } else None,
              'current_filters':{k:previous.get(k) for k in Changes.model_fields}}
     messages=[{'role':'system','content':
         'Hiểu ý định mua sắm từ câu khách và ngữ cảnh công khai. Chỉ trả JSON theo schema, không gọi công cụ. '
@@ -165,6 +218,14 @@ async def understand(state,rule):
         'Chỉ dùng bước cỡ chữ thông dụng XS,S,M,L,XL,XXL; nếu không có cỡ hiện tại hoặc bước cỡ không rõ thì hỏi lại. '
         'keyword chỉ trích nguyên cụm có trong câu khách, không tự đặt tên sản phẩm. '
         'product_index là chỉ số trong danh sách cho PRODUCT_DETAIL. '
+        'PRODUCT_RESULTS_SCOPE dùng khi khách hỏi danh sách vừa tìm có giới hạn ở các mẫu đã thấy hay còn lựa chọn khác. '
+        'Chỉ dùng với danh sách PRODUCT_SEARCH hoặc RECOMMEND_PRODUCTS và scope=current. '
+        'Giữ tất cả trường thay đổi rỗng, để keyword và product_index là null. '
+        'Phân biệt câu hỏi về danh sách với yêu cầu trực tiếp tìm thêm mẫu hoặc đổi bộ lọc. '
+        'PRODUCT_SHORTLIST_PICK dùng khi khách giao cho trợ lý tự chọn một mẫu trong danh sách đang xem, '
+        'kể cả khi vừa được hỏi muốn ưu tiên tiêu chí gì và khách để trợ lý quyết định. '
+        'Cần có danh sách, dùng scope=current, để product_index và keyword là null, không đổi bộ lọc hoặc tự thêm sở thích. '
+        'Backend sẽ xác minh hàng và chọn mẫu. Nếu khách nêu tiêu chí để so sánh, dùng PRODUCT_COMPARE. '
         'PRODUCT_COMPARE dùng so sánh/tư vấn các mẫu vừa xem; preferences là tiêu chí khách ưu tiên. '
         'Chỉ giữ tiêu chí có căn cứ trong câu khách. Cảm giác nóng, bí hoặc muốn mặc mát có thể là thoáng khí, không suy thành yêu cầu trọng lượng nhẹ. '
         'Nếu không chắc hoặc thiếu ngữ cảnh, trả SHOPPING_CLARIFY; không hỏi lại loại hàng đã có trong current_filters. '

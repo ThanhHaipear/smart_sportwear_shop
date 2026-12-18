@@ -9,4 +9,6 @@ def is_greeting(message: str) -> bool:
 
 def unbound_confirmation(message,context):
     return not context.get('pending_action') and bool(re.fullmatch(
-        r'(?:(?:minh|toi) )?(?:dong y|xac nhan|ok|oke|okay|yes)(?: (?:nhe|nha|a|di))*[.!? ]*',normalize_text(message).strip()))
+        r'(?:(?:u|uh|vang)[, ]+)?(?:(?:minh|toi|ban) )?'
+        r'(?:dong y|xac nhan(?: giup (?:minh|toi|em))?|ok|oke|okay|yes)'
+        r'(?: (?:nhe|nha|a|di))*[.!? ]*',normalize_text(message).strip()))

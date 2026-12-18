@@ -21,14 +21,7 @@ public class JdbcSalesRepository implements SalesRepository {
     @Override @Transactional public OrderResponse createOrder(OrderAggregate o){
         jdbc.update("insert into orders(id,order_code,user_ref,reservation_ref,address_snapshot_json,subtotal_amount,shipping_fee,discount_amount,total_amount,payment_method,order_status,payment_status,note) values(?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?)",
                 o.id(),o.orderCode(),o.userId(),o.reservationId(),toJson(o.address()),o.subtotal(),o.shippingFee(),o.discount(),o.total(),o.paymentMethod().name(),"PENDING_CONFIRMATION",o.paymentMethod()==PaymentMethod.VIETQR?"PENDING":"UNPAID",o.note());
-        for(OrderLine i:o.items()) jdbc.update("""
-                insert into order_items(id,order_id,product_ref,variant_ref,product_name_snapshot,sku_snapshot,size_snapshot,
-                  color_snapshot,unit_price_snapshot,quantity,line_total,discount_allocated,net_line_amount,promotion_ref,
-                  promotion_name_snapshot,promotion_refs,thumbnail_snapshot)
-                values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,cast(? as uuid[]),?)
-                """,i.id(),o.id(),i.productId(),i.variantId(),i.productName(),i.sku(),i.size(),i.color(),i.unitPrice(),
-                i.quantity(),i.total(),i.discount(),i.netTotal(),i.promotionId(),i.promotionName(),
-                "{"+String.join(",",i.promotionIds().stream().map(UUID::toString).toList())+"}",i.thumbnail());
+        insertOrderItems(o);
         String provider=o.paymentMethod()==PaymentMethod.VIETQR?"BANK_TRANSFER":"COD"; String status=o.paymentMethod()==PaymentMethod.VIETQR?"PENDING":"UNPAID";
         jdbc.update("insert into payments(id,order_id,provider,transaction_ref,amount,status,expires_at) values(?,?,?,?,?,?,?)",o.paymentId(),o.id(),provider,o.transactionRef(),o.total(),status,ts(o.paymentExpiresAt()));
         jdbc.update("insert into order_status_history(order_id,to_status,reason) values(?,?,?)",o.id(),"PENDING_CONFIRMATION","ORDER_CREATED");
@@ -37,6 +30,34 @@ public class JdbcSalesRepository implements SalesRepository {
                 "items",o.items().stream().map(OrderLine::variantId).toList()));
         return new OrderResponse(o.id(),o.orderCode(),"PENDING_CONFIRMATION",status,o.paymentMethod(),o.total(),o.transactionRef(),o.paymentExpiresAt());
     }
+
+    private void insertOrderItems(OrderAggregate order) {
+        boolean hasThumbnailSnapshot = Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (
+                    select 1 from pg_catalog.pg_attribute
+                    where attrelid = 'order_items'::regclass and attname = 'thumbnail_snapshot' and not attisdropped
+                )
+                """, Boolean.class));
+        // Checkout also runs against databases where the optional thumbnail column has not rolled out yet.
+        String sql = """
+                insert into order_items(id,order_id,product_ref,variant_ref,product_name_snapshot,sku_snapshot,size_snapshot,
+                  color_snapshot,unit_price_snapshot,quantity,line_total,discount_allocated,net_line_amount,promotion_ref,
+                  promotion_name_snapshot,promotion_refs%s)
+                values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,cast(? as uuid[])%s)
+                """.formatted(hasThumbnailSnapshot ? ",thumbnail_snapshot" : "", hasThumbnailSnapshot ? ",?" : "");
+        for (OrderLine item : order.items()) {
+            String promotionRefs = "{" + String.join(",", item.promotionIds().stream().map(UUID::toString).toList()) + "}";
+            List<Object> parameters = new ArrayList<>(Arrays.asList(item.id(), order.id(), item.productId(),
+                    item.variantId(), item.productName(), item.sku(), item.size(), item.color(), item.unitPrice(),
+                    item.quantity(), item.total(), item.discount(), item.netTotal(), item.promotionId(),
+                    item.promotionName(), promotionRefs));
+            if (hasThumbnailSnapshot) {
+                parameters.add(item.thumbnail());
+            }
+            jdbc.update(sql, parameters.toArray());
+        }
+    }
+
     @Override public Optional<IngestionResult> findIngestion(String externalId){
         jdbc.execute((ConnectionCallback<Void>) connection->{try(PreparedStatement statement=connection.prepareStatement("select pg_advisory_xact_lock(hashtextextended(?,0))")){statement.setString(1,"SEPAY:WEBHOOK:"+externalId);statement.execute();}return null;});
         List<IngestionResult> rows=jdbc.query("select id,match_status from bank_transactions where source='SEPAY' and external_transaction_id=?",(rs,n)->new IngestionResult(rs.getObject(1,UUID.class),MatchStatus.valueOf(rs.getString(2)),true),externalId);

@@ -29,6 +29,12 @@ async def model_router_node(state):
         tier='template'
     if state.get('intent')=='PRODUCT_COMPARE' and (state.get('comparison_focus') or not re.search(r'\b(?:nen chon|goi y|tu van|phu hop|uu tien|danh doi|tot hon)\b',normalize_text(state.get('message','')))):
         tier='template'
+    if (state.get('shopping_understanding') or {}).get('intent') == 'PRODUCT_SHORTLIST_PICK':
+        tier = 'template'
+    if (state.get('secondary_results') or {}).get('answer_knowledge'):
+        # Keep both verified product data and the approved policy answer in the
+        # reply, including when product synthesis is enabled.
+        tier = 'template'
     reason='policy_or_error' if state.get('execution_blocked') or state.get('errors') else 'intent_rule'
     if tier=='advanced' and not (settings.LLM_ADVANCED_PROVIDER and settings.LLM_ADVANCED_MODEL):
         tier,reason='fast','advanced_unconfigured'

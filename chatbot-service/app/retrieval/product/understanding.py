@@ -15,26 +15,44 @@ FEATURES={
 }
 _ENGLISH_COLORS={'blue','navy','green','black','white','red','pink','yellow','gray','grey','brown','orange','purple','violet','beige'}
 _GENERIC=set('ao quan giay mau color shirt shoes shorts chay bo the thao nike adidas puma size tim toi muon xem shop co khong va voi duoi tren'.split())
+_REQUEST_OPENING = re.compile(
+    r"^(?:(?:(?:mình|minh|tôi|toi|em)\s+(?:muốn|muon)\s+)?"
+    r"(?:tìm kiếm|tim kiem|tìm|tim|kiếm|kiem|gợi ý|goi y)"
+    r"(?:\s+(?:cho|giúp|giup))?(?:\s+(?:mình|minh|tôi|toi|em))?"
+    r"|cho\s+(?:mình|minh|tôi|toi|em)(?:\s+xem)?)\s+",
+    re.I,
+)
+_QUANTITY_BEFORE_PRODUCT = re.compile(
+    r"^(?:vài|vai|mấy|may|một số|mot so)\s+(?:(?:đôi|doi|chiếc|chiec|cái|cai|mẫu|mau)\s+)?"
+    r"(?=(?:giày|giay|dép|dep|áo|ao|quần|quan|phụ kiện|phu kien)\b)",
+    re.I,
+)
+_VIETNAMESE_FOOTBALL = re.compile(r"\b(?:đá (?:banh|bóng)|da (?:banh|bong)|bong da)\b", re.I)
 
 
 def shopping_content(text):
     """Remove reviewed request wording without folding nhé into the feature nhẹ."""
     text=unicodedata.normalize('NFC',text)
+    # Keep punctuation inside names (e.g. version 2.0), while removing separators.
+    text = ' '.join(re.sub(r'[,;:!?]+', ' ', text).split()).strip(' .')
     # Conversational topic switches are not product-name tokens. Only strip
     # anchored request phrases; preserve names and negative constraints.
-    text=re.sub(r'^(?:thôi|thoi)\s+(?=(?:tìm|tim|cho|mình|minh|tôi|toi|xem|đổi|doi)\b)','',text,flags=re.I)
+    text=re.sub(r'^(?:thôi|thoi)(?:\s*[.—–-]\s*|\s+)(?=(?:tìm|tim|cho|mình|minh|tôi|toi|xem|đổi|doi)\b)','',text,flags=re.I)
     text=re.sub(r'(?<!\w)(?:nhé|ạ|nha|cần)(?!\w)',' ',text,flags=re.I)
     text=_without_terms(text,['minh la','toi la','em la','minh can','toi can','em can',
         'va giai thich dua tren mo ta','giai thich dua tren mo ta'])
-    # Keep punctuation inside names (e.g. version 2.0), while removing separators.
-    text=re.sub(r'[,;:!?]+',' ',text)
-    return ' '.join(text.split()).strip(' .')
+    text = ' '.join(text.split()).strip(' .')
+    text, opening_removed = _REQUEST_OPENING.subn('', text, count=1)
+    text = _QUANTITY_BEFORE_PRODUCT.sub('', text, count=1)
+    if opening_removed:
+        text = re.sub(r'\s+(?:đi|di)$', '', text, flags=re.I)
+    text = _VIETNAMESE_FOOTBALL.sub('bóng đá', text)
+    return 'giày bóng đá' if normalize_text(text) == 'giay bong da' else text
 
 
 def enhance(parsed, overrides=None):
     raw=unicodedata.normalize('NFC',parsed.raw);folded=normalize_text(raw)
     sport=parsed.sport_type_hint
-    if re.search(r'\b(?:da bong|futsal)\b',folded):sport='bóng đá'
     surface=parsed.surface
     if re.search(r'\btrong nha\b',folded) and (sport=='bóng đá' or 'futsal' in folded):surface='IC'
     protected=set()
@@ -89,8 +107,9 @@ def enhance(parsed, overrides=None):
                 if field=='max':price_max=money(match[1])
                 else:price_min=money(match[1])
                 remove.append(match[0])
-    for expression in (RANGE_RE,MAX_RE,MIN_RE,SIZE_RE):
+    for expression in (RANGE_RE,MAX_RE,MIN_RE):
         remove.extend(m.group(0) for m in expression.finditer(folded))
+    remove.extend(normalize_text(match.group(0)) for match in SIZE_RE.finditer(raw))
     if not explicit:
         # Price connectors (đến -> den) are not black color requirements.
         # Recognize colors only in the text left after complete numeric facets.
