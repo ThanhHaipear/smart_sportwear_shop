@@ -14,11 +14,46 @@ router = APIRouter()
 logger = get_logger(__name__)
 
 
+def _extract_products(state: dict) -> list[dict]:
+    """Select the result items presented to the customer, in reply order."""
+    results = [state.get("tool_result") or {}]
+    secondary_results = state.get("secondary_results") or {}
+    if isinstance(secondary_results, dict):
+        results.extend(secondary_results.values())
+
+    products: list[dict] = []
+    seen_slugs: set[str] = set()
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+        for item in result.get("items") or []:
+            if not isinstance(item, dict):
+                continue
+            slug = item.get("slug")
+            if not slug or not item.get("name") or slug in seen_slugs:
+                continue
+            seen_slugs.add(slug)
+            products.append(item)
+
+    reply = str(state.get("reply") or "").casefold()
+    mentioned = []
+    for index, product in enumerate(products):
+        position = reply.find(str(product["name"]).casefold())
+        if position >= 0:
+            mentioned.append((position, index, product))
+
+    if mentioned:
+        mentioned.sort(key=lambda item: (item[0], item[1]))
+        return [item[2] for item in mentioned[:6]]
+
+    return products[:6]
+
+
 async def _update_normal_session(session_id: str, intent: str, result: dict, previous_context: dict | None = None) -> None:
     """Persist product context to session after a normal (non-blocked) turn."""
     ctx_update: dict = {"last_intent": intent}
     if intent in {"PRODUCT_SEARCH", "SKU_LOOKUP", "RECOMMEND_PRODUCTS", "PRODUCT_COMPARE"}:
-        ctx_update.update(last_product_ids=[], last_products_summary=[], selected_product_id=None,
+        ctx_update.update(last_product_ids=[], last_products_summary=[], product_list_presented=False, selected_product_id=None,
                           selected_product_name=None, selected_variant_hints={})
 
     if intent in {"PRODUCT_SEARCH", "RECOMMEND_PRODUCTS", "PRODUCT_COMPARE"} and result:
@@ -32,6 +67,7 @@ async def _update_normal_session(session_id: str, intent: str, result: dict, pre
                 ctx_update['shopping_request'] = {}
         if items:
             ctx_update.update({
+                "product_list_presented": True,
                 "last_product_ids": [it["productId"] for it in items],
                 "last_products_summary": [
                     {"id": it["productId"], "name": it["name"], "slug": it["slug"]}
@@ -70,7 +106,7 @@ async def _update_normal_session(session_id: str, intent: str, result: dict, pre
         if request and product_id not in owners:
             ctx_update['shopping_request']={}
         if product_id not in old_ids:
-            ctx_update.update(last_product_ids=[product_id],last_products_summary=[{
+            ctx_update.update(product_list_presented=False, last_product_ids=[product_id],last_products_summary=[{
                 'id':product_id,'name':result.get('name'),'slug':result.get('slug') or product_id}])
         hints = {
             k: v for k, v in {
@@ -92,6 +128,8 @@ async def apply_turn_session_updates(
     intent: str,
     state: dict,
     session_context: dict,
+    *,
+    presented_items: list[dict] | None = None,
 ) -> str:
     """Persist per-turn session context (pending action, product context).
 
@@ -105,6 +143,7 @@ async def apply_turn_session_updates(
     keep_comparison = state.get('shortlist_choice_needs_preference') or (
         state.get('comparison_focus') and (state.get('errors') or result.get('error'))
     )
+    delegated_choice = (state.get('shopping_understanding') or {}).get('intent') == 'PRODUCT_SHORTLIST_PICK'
     pending_event = ""
     try:
         if intent in ("CONFIRM_ACTION", "REJECT_ACTION", "EXPIRED_CONFIRMATION"):
@@ -136,21 +175,41 @@ async def apply_turn_session_updates(
                 pending_action_created_at=session_store.now_iso(),
             )
 
-        elif not blocked and not keep_comparison:
+        elif delegated_choice:
+            items = result.get('items') or []
+            if not blocked and not state.get('errors') and not result.get('error') and len(items) == 1:
+                await _update_normal_session(storage_session_id, 'PRODUCT_DETAIL',
+                                             {**items[0], 'found': True}, previous_context=session_context)
+
+        elif not blocked and not keep_comparison and intent != 'PRODUCT_RESULTS_SCOPE':
             if session_context.get("pending_action"):
                 await session_store.clear_pending(storage_session_id)
-            await _update_normal_session(storage_session_id, intent, result,previous_context=session_context)
+            session_intent = intent
+            session_result = result
+            request_state = state
+            secondary_search = (state.get('secondary_results') or {}).get('search_products')
+            if intent == 'KNOWLEDGE_QA' and secondary_search:
+                session_intent = 'PRODUCT_SEARCH'
+                session_result = secondary_search
+                search_args = next((tool['args'] for tool in state.get('secondary_tools') or []
+                                    if tool['tool'] == 'search_products'), {})
+                request_state = {**state, 'tool_result': secondary_search, 'parsed_query': search_args.get('parsed_query')}
+                if presented_items is None:
+                    presented_items = _extract_products(state)
+            if presented_items is not None and session_intent in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS', 'PRODUCT_COMPARE'}:
+                session_result = {**session_result, 'items': [item for item in presented_items if item.get('productId')]}
+            await _update_normal_session(storage_session_id, session_intent, session_result, previous_context=session_context)
             if intent=='SIZE_ADVISOR':
                 from app.services.size_advisor_service import _parse_height_cm,_parse_weight_kg
                 previous=dict(session_context.get('size_measurements') or {}) if session_context.get('last_intent')=='SIZE_ADVISOR' else {}
                 for key,value in (('height_cm',_parse_height_cm(state['message'])),('weight_kg',_parse_weight_kg(state['message']))):
                     if value is not None:previous[key]=value
                 await session_store.update_context(storage_session_id,size_measurements=previous)
-            if intent in {'PRODUCT_SEARCH','RECOMMEND_PRODUCTS','SHOPPING_CLARIFY'} and not state.get('preference_withdrawn'):
+            if session_intent in {'PRODUCT_SEARCH','RECOMMEND_PRODUCTS','SHOPPING_CLARIFY'} and not state.get('preference_withdrawn'):
                 from app.memory.shopping_request import snapshot
-                request=snapshot(state)
+                request=snapshot(request_state)
                 if request:
-                    request['product_ids']=list(dict.fromkeys(i['productId'] for i in (result.get('items') or []) if i.get('productId')))
+                    request['product_ids']=list(dict.fromkeys(i['productId'] for i in (session_result.get('items') or []) if i.get('productId')))
                     await session_store.update_context(storage_session_id,shopping_request=request)
 
     except Exception as _sess_err:

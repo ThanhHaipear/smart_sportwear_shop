@@ -102,6 +102,10 @@ def detect_intent(message: str) -> tuple[str, float]:
         return "ADD_TO_CART", 0.95
     if re.search(r'\b(?:don hang|ma don|trang thai don)\b',normalized):
         return 'ORDER_STATUS',0.92
+    if re.search(r'\bdon (?:gan day|moi nhat|vua dat|moi dat|cua (?:minh|toi|em)|nay|do)\b', normalized) and re.search(
+        r'\b(?:kiem tra|xem|theo doi|toi dau|den dau|giao chua|giao den dau|trang thai)\b', normalized
+    ):
+        return 'ORDER_STATUS', .92
     if re.search(r'\bdoi (?:size|co)\b',normalized) and re.search(r'\b(?:neu|khong vua|duoc|chinh sach)\b',normalized):
         return 'KNOWLEDGE_QA',0.94
     if re.search(r'\b(?:\d+\s*kg|\d+\s*cm|\d\s*m\s*\d+)\b',normalized) and re.search(r'\b(?:mac|chon|tu van|size|toi|minh|cao|nang)\b',normalized):
@@ -154,12 +158,25 @@ async def _rule_intent_router_node(state: AgentState) -> dict:
         return {'intent':'SIZE_ADVISOR','intent_confidence':.95}
     from app.config.settings import settings
     from app.services.product_answers import requested_features,question_subject,withdraws_preference
-    from app.services.shopping_clarification import INTENT as CLARIFY_INTENT, comparison_focus, needs_comparison_preference, vague_need, shortlist_preference
+    from app.services.shopping_clarification import INTENT as CLARIFY_INTENT, asks_about_result_extent, comparison_focus, needs_comparison_preference, vague_need, shortlist_preference
     # Comparison follow-ups refer to the last compared set, not its first item.
     comparative=bool(re.search(r'\b(?:mau nao|cai nao|mau nhe hon|cai nhe hon)\b',normalize_text(state['message']))
                      and re.search(r'\b(?:hon|nen chon|tot|phu hop)\b',normalize_text(state['message'])))
     private={'CANCEL_ORDER','ADD_TO_CART','ORDER_STATUS','REJECT_ACTION','SKU_LOOKUP','KNOWLEDGE_QA'}
+    has_result_list = ctx.get('last_intent') in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS'} and ctx.get('product_list_presented')
+    if (not pending and (intent == 'RECOMMEND_PRODUCTS' or (intent == 'UNKNOWN' and has_result_list))
+        and asks_about_result_extent(state['message'])):
+        return {'intent': 'PRODUCT_RESULTS_SCOPE', 'intent_confidence': .96}
     if settings.RETRIEVAL_INTELLIGENCE_ENABLED and intent not in private|{'CAPABILITIES','SIZE_ADVISOR'}:
+        previous = ctx.get('shopping_request') or {}
+        if (not pending and previous.get('unavailable') and not ctx.get('last_product_ids')
+            and ctx.get('last_intent') in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS'}):
+            text = normalize_text(state['message'])
+            if re.search(r'\b(?:mau|san pham|danh sach) vua (?:tim|xem|goi y)\b', text) and re.search(r'\bchon\b', text):
+                return {'intent': 'PRODUCT_RESULTS_SCOPE', 'intent_confidence': .96}
+        from app.memory.context_resolver import resolve_related_product
+        if not pending and intent != 'PRODUCT_COMPARE' and resolve_related_product(state['message'], ctx):
+            return {'intent': 'RECOMMEND_PRODUCTS', 'intent_confidence': .96}
         if not pending and withdraws_preference(state['message']):
             return {'intent':CLARIFY_INTENT,'intent_confidence':.96,'preference_withdrawn':True}
         if not pending and needs_comparison_preference(state['message'], ctx):

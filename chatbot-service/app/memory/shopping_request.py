@@ -11,6 +11,14 @@ def refinement(message,ctx):
     if len(message)>180 or p.product_type or p.brand or p.sport_type_hint:return False
     if re.search(r'\b(?:don hang|gio|doi tra|doi size|cao|nang|vua|so sanh|mau dau|mau nay|mau do|cai dau)\b',text):return False
     if not (p.size or p.color_family or p.price_min is not None or p.price_max is not None or p.excluded_colors or p.excluded_brands):return False
+    if (
+        ctx.get('last_intent') in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS'}
+        and (p.price_min is not None or p.price_max is not None)
+        and re.match(r'^(?:duoi|tren|khong qua|toi da|toi thieu|tu|ngan sach)\b', text)
+    ):
+        # A list may set its first result as the implicit selection. A budget
+        # follow-up still applies to the current search until the user opens a detail.
+        return True
     explicit=bool(re.match(r'^(?:uu tien|chi|loc|bo|loai|doi sang|chuyen sang|them dieu kien)\b',text))
     # With an existing category request, "similar but white" refines that
     # request rather than treating conversational words as a product name.

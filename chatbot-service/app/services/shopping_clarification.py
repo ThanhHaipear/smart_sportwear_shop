@@ -25,6 +25,22 @@ def shortlist_preference(message,context):
     return bool(entry and entry.kind=='shortlist_preference')
 
 
+def asks_about_result_extent(message: str) -> bool:
+    """Separate a question about a visible list from a request to extend it."""
+    text = normalize_text(message)
+    result_noun = r'\b(?:mau|san pham|lua chon|ket qua|danh sach|doi|chiec)\b'
+    quantity = r'(?:\d+|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)'
+    limited_count = re.search(rf'\bco (?:dung |chinh xac )?{quantity} {result_noun}.*\bthoi\b', text)
+    return bool(
+        re.search(result_noun, text)
+        and (limited_count or re.search(r'\b(?:(?:chi|moi) (?:co|thay|tim duoc|hien thi|goi y)|toan bo|tat ca)\b', text))
+        and re.search(r'\b(?:nay|do|vua (?:tim|xem|goi y)|danh sach|ket qua|thoi)\b', text)
+        and (message.rstrip().endswith('?') or re.search(r'\b(?:thoi|a|ha|sao|khong|chua)[.!?]*$', text))
+        and not re.search(r'\b(?:tim|goi y|de xuat|xem) them\b', text)
+        and not re.match(r'^(?:(?:ban|shop) (?:co the )?)?(?:tim|goi y|de xuat|cho (?:minh|toi|em) xem)\b', text)
+    )
+
+
 def needs_comparison_preference(message, context):
     if context.get('last_intent') != 'PRODUCT_COMPARE' or not 2 <= len(context.get('last_products_summary') or []) <= 3:
         return False

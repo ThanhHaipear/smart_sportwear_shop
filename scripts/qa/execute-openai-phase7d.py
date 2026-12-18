@@ -118,6 +118,7 @@ async def application(evaluation,cases,modes=(False,True),artifact_name='applica
                 LLM_FAST_PROVIDER='',LLM_FAST_MODEL='',LLM_ADVANCED_PROVIDER='',LLM_ADVANCED_MODEL='',LLM_APPROVED_FALLBACKS=[],
                 LLM_EXTERNAL_ENABLED=True,LLM_MAX_ATTEMPTS=1,LLM_RETRIES_PER_MODEL=0,LLM_MAX_OUTPUT_TOKENS=384,
                 RETRIEVAL_INTELLIGENCE_ENABLED=True,LLM_SHOPPING_SYNTHESIS_ENABLED=assisted,
+                LLM_SHOPPING_UNDERSTANDING_ENABLED=False,
                 REDIS_URL='',CHATBOT_DATABASE_URL='',DB_WRITE_URL='',EVALUATION_LOGGING_ENABLED=False)
             store=InMemorySessionStore();sid='synthetic-phase7d-'+name+str(assisted)
             ctx=dict(chat_history=history,last_product_ids=[i['productId'] for i in items],

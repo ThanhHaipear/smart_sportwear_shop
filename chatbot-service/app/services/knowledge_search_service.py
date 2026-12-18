@@ -25,17 +25,25 @@ def policy_sections(text: str) -> list[tuple[str, str]]:
     if re.search(r"\b(?:phi|tien) (?:ship|giao hang|van chuyen)\b|\b(?:ship|giao hang) (?:bao nhieu|het bao nhieu)(?! ngay)\b", text):
         sections.append(("shipping-policy.md", "Phí giao hàng"))
     if re.search(r"\b(?:thoi gian giao|lich giao hang|giao hoa toc|ship gap)\b", text) or (
-        re.search(r"\b(?:ship|giao hang|nhan hang|van chuyen)(?: (?:mat|can|khoang|trong))? (?:may ngay|bao nhieu ngay|bao lau|khi nao|ngay nao)\b", text)
+        re.search(r"\b(?:ship|giao hang|nhan hang|van chuyen)"
+                  r"(?: (?:ve|den|toi|o)(?: (?!va\b|hoac\b|con\b|roi\b)\w+){1,6}?)?"
+                  r"(?: (?:mat|can|khoang|trong))? (?:may ngay|bao nhieu ngay|bao lau|khi nao|ngay nao)\b", text)
     ):
         sections.append(("shipping-policy.md", "Thời gian giao hàng"))
-    if re.search(r"\b(?:phi gui tra|phi tra hang|gui hang ve|gui tra)\b", text):
+    if re.search(r"\bdoi (?:sang )?(?:size|co|kich co)\b", text) and re.search(
+        r"\b(?:duoc|chinh sach|thu tuc|quy trinh|gui|phi|khong vua|mac chat|mac rong)\b", text
+    ):
+        sections.append(("return-policy.md", "Đổi size và các phương thức khác"))
+    if re.search(r"\b(?:phi (?:gui|ship)(?: hang)? (?:tra|lai)|phi tra hang|gui hang ve|gui tra)\b", text):
         sections.append(("return-policy.md", "Quy trình trả hàng"))
     elif re.search(r"\b(?:doi tra|tra hang)\b", text):
         section = "Thời hạn đổi trả" if re.search(r"\b(?:ngay|bao lau|thoi han)\b", text) else "Điều kiện đổi trả"
         sections.append(("return-policy.md", section))
     if re.search(r"\b(?:vietqr|ma qr|chuyen khoan|thanh toan)\b", text) and re.search(r"\b(?:het han|chuyen sai|chuyen muon|sai so tien|sai noi dung)\b", text):
         sections.append(("payment-policy.md", "Thanh toán hết hạn hoặc chuyển sai"))
-    elif re.search(r"\b(?:vnpay|momo|zalopay|vietqr|cod)\b|\b(?:phuong thuc|hinh thuc|cach) thanh toan\b|\bthanh toan (?:bang|the nao|nhu the nao)\b", text):
+    elif re.search(r"\b(?:vnpay|momo|zalopay|vietqr|cod)\b|\b(?:phuong thuc|hinh thuc|cach) thanh toan\b"
+                   r"|\bthanh toan (?:bang|the nao|nhu the nao)\b"
+                   r"|\b(?:tra(?: tien)?|thanh toan) (?:sau )?(?:khi|luc) nhan(?: hang)?\b", text):
         sections.append(("payment-policy.md", "Phương thức thanh toán"))
     return sections
 

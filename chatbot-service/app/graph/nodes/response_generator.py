@@ -227,13 +227,13 @@ _SECONDARY_TOOL_CTX: dict[str, Any] = {
 
 # ── Legacy template fallbacks (used when LLM unavailable) ─────────────────────
 
-def _fallback_product_search(result: dict) -> str:
+def _fallback_product_search(result: dict, parsed: dict | None = None) -> str:
     if result.get('clarification'):return result['clarification']
     items = result.get("items") or []
     total = result.get("total", 0)
     if not items:
-        kw = (result.get("appliedFilters") or {}).get("keyword", "")
-        return f"Tôi chưa tìm thấy sản phẩm phù hợp với '{kw}'. Bạn thử từ khóa khác không?"
+        from app.services.product_answers import no_product_matches
+        return no_product_matches(result, parsed)
     lines = [f"Tôi tìm thấy {total} sản phẩm:"]
     for item in items[:3]:
         p = item.get("priceMin", 0)
@@ -319,7 +319,8 @@ def _fallback_detail(result: dict) -> str:
 def _fallback_recommend(result: dict) -> str:
     items = result.get("items") or []
     if not items:
-        return result.get("error") or "Tôi chưa tìm được gợi ý phù hợp."
+        from app.services.product_answers import no_product_matches
+        return result.get("error") or result.get("clarification") or no_product_matches(result)
     return "Các mẫu gợi ý:\n" + "\n".join(f"• {i.get('name', '')}" + (f" — từ {i['priceMin']:,.0f}đ" if i.get('priceMin') is not None else "") for i in items[:5])
 
 
@@ -415,6 +416,9 @@ async def _response_generator_node(state: AgentState) -> dict:
             return {'reply':('Bạn đang xem '+name+'. ' if name else '')+'Bạn muốn đổi từ size nào sang size nào? Mình chưa có size hiện tại phù hợp để tăng một cỡ và sẽ không dùng size của mẫu đã xem trước đó.'}
         return {'reply':'Mình chưa chắc bạn muốn đổi điều kiện nào hoặc chọn mẫu nào. Bạn nói rõ hơn về sản phẩm, size, màu hay ngân sách nhé?'}
     if intent=='CAPABILITIES':return {'reply':_capabilities_reply(state)}
+    if intent == 'PRODUCT_RESULTS_SCOPE':
+        from app.services.product_answers import result_scope_answer
+        return {'reply': result_scope_answer(state.get('session_context') or {})}
     if intent=='SHOPPING_CLARIFY':
         from app.services.shopping_clarification import reply
         return {'reply':await reply(state)}
@@ -432,6 +436,8 @@ async def _response_generator_node(state: AgentState) -> dict:
             )
         else:
             reply = _BLOCKED_REPLIES.get(reason, "Yêu cầu bị từ chối.")
+            if reason == 'auth_required' and intent == 'ORDER_STATUS':
+                reply = 'Bạn đăng nhập và mở mục Đơn hàng của tôi để xem trạng thái. Bạn cũng có thể gửi mã đơn để mình tra cứu sau khi đăng nhập.'
             if reason=='unknown_tool':
                 reply={
                     'KNOWLEDGE_QA':'Phiên chat này chưa truy cập được chính sách của shop, nên mình chưa thể xác nhận phí giao hàng hay điều kiện đổi trả.',
@@ -469,6 +475,8 @@ async def _response_generator_node(state: AgentState) -> dict:
     # can suggest product types that are not present in the current catalog.
     if intent in {"PRODUCT_SEARCH", "RECOMMEND_PRODUCTS", "SKU_LOOKUP"}:
         if result and not (result.get("items") or []):
+            if intent == 'PRODUCT_SEARCH':
+                return {"reply": _fallback_product_search(result, state.get('parsed_query'))}
             fallback = _FALLBACK_BUILDERS.get(intent, _FALLBACK_BUILDERS["UNKNOWN"])
             return {"reply": fallback(result)}
 
@@ -601,7 +609,7 @@ def _fallback_reply(intent, result, secondary_results):
 
 
 async def response_generator_node(state: AgentState) -> dict:
-    from app.services.product_answers import feature_answer, constraint_result
+    from app.services.product_answers import constraint_result, feature_answer, shortlist_pick
     from app.config.settings import settings
     if state.get('execution_blocked') or state.get('errors'):
         return await _response_generator_node(state)
@@ -610,6 +618,9 @@ async def response_generator_node(state: AgentState) -> dict:
         confirmation=state['constraint_confirmation'];unmet=state.get('constraints_unmet',False)
     current={**state,'tool_result':prepared}
     if unmet:return {'reply':confirmation,'tool_result':prepared}
+    if (state.get('shopping_understanding') or {}).get('intent') == 'PRODUCT_SHORTLIST_PICK':
+        selected, reply = shortlist_pick(prepared)
+        return {'reply': reply, 'tool_result': selected}
     direct=feature_answer(current)
     if direct is not None:
         return {'reply':direct+('\n'+confirmation if confirmation else ''),'tool_result':prepared}

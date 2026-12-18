@@ -11,6 +11,7 @@ def default_context() -> dict:
         "last_intent": "",
         "last_product_ids": [],
         "last_products_summary": [],
+        "product_list_presented": False,
         "selected_product_id": None,
         "selected_product_name": None,
         "selected_variant_hints": {},

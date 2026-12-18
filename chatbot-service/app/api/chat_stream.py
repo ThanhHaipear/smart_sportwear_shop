@@ -7,7 +7,7 @@ import time
 from fastapi import APIRouter, Header
 from fastapi.responses import StreamingResponse
 
-from app.api.chat import apply_turn_session_updates
+from app.api.chat import _extract_products, apply_turn_session_updates
 from app.graph.chat_graph import run_chat_graph
 from app.graph.stream_context import stream_sink
 from app.memory import session_store
@@ -21,60 +21,6 @@ logger = get_logger(__name__)
 
 def _sse(payload: dict) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
-
-
-def _extract_products(state: dict) -> list[dict]:
-    """Pull a compact, clickable product list out of the tool result so the
-    widget can render image cards linking to each product detail page.
-
-    Works for search / recommend / sku-lookup items — all expose slug, name,
-    a price (priceMin or price) and primaryImage.
-    """
-    results = [state.get("tool_result") or {}]
-    secondary_results = state.get("secondary_results") or {}
-    if isinstance(secondary_results, dict):
-        results.extend(secondary_results.values())
-
-    products: list[dict] = []
-    seen_slugs: set[str] = set()
-    for result in results:
-        if not isinstance(result, dict):
-            continue
-        for it in result.get("items") or []:
-            if not isinstance(it, dict):
-                continue
-            slug = it.get("slug")
-            name = it.get("name")
-            if not slug or not name or slug in seen_slugs:
-                continue
-            seen_slugs.add(slug)
-            price = next(
-                (it.get(key) for key in ("priceMin", "price", "priceMax") if it.get(key) is not None),
-                None,
-            )
-            products.append({
-                "name": name,
-                "slug": slug,
-                "price": price,
-                "image": it.get("primaryImage"),
-            })
-
-    # The LLM may choose fewer products and a different presentation order than
-    # retrieval ranking. Render only the cards it actually names, in reply order.
-    reply = str(state.get("reply") or "").casefold()
-    original_positions = {product["slug"]: index for index, product in enumerate(products)}
-    mentioned = [
-        (reply.find(str(product["name"]).casefold()), original_positions[product["slug"]], product)
-        for product in products
-        if reply.find(str(product["name"]).casefold()) >= 0
-    ]
-    if mentioned:
-        mentioned.sort(key=lambda item: (item[0], item[1]))
-        return [item[2] for item in mentioned[:6]]
-
-    # Deterministic fallback replies can occasionally describe results without
-    # repeating their full names. Keep retrieval order in that exceptional case.
-    return products[:6]
 
 
 @router.post("/chat/stream")
@@ -140,7 +86,9 @@ async def chat_stream(request: ChatRequest, idempotency_key: str | None = Header
                 yield _sse({"delta": reply})
 
             intent = state.get("intent") or "UNKNOWN"
-            await apply_turn_session_updates(storage_session_id, intent, state, session_context)
+            presented_items = _extract_products(state)
+            await apply_turn_session_updates(storage_session_id, intent, state, session_context,
+                                             presented_items=presented_items)
 
             from app.observability.llm_metrics import record_chat
             record_chat(time.perf_counter()-t0,first_token_at-t0 if first_token_at is not None else None)
@@ -148,7 +96,15 @@ async def chat_stream(request: ChatRequest, idempotency_key: str | None = Header
             yield _sse({
                 "done": True,
                 "reply": reply,
-                "products": _extract_products(state),
+                "products": [
+                    {
+                        "name": item["name"],
+                        "slug": item["slug"],
+                        "price": next((item[key] for key in ("priceMin", "price", "priceMax") if item.get(key) is not None), None),
+                        "image": item.get("primaryImage"),
+                    }
+                    for item in presented_items
+                ],
                 "sessionState": {
                     "sessionId": request.sessionId,
                     "intent": intent,

@@ -124,6 +124,55 @@ async def test_candidates_hydrate_once_and_keep_fresh_constraints(monkeypatch):
     assert result.items[0].matchingVariants[0]['size']=='L'
 
 
+@pytest.mark.parametrize("intelligence", [False, True])
+@pytest.mark.parametrize("phrase", [
+    "Tìm cho mình vài đôi giày đá banh đi",
+    "Cho mình xem mấy đôi giày đá bóng nhé",
+    "tim cho minh vai doi giay da banh di",
+])
+async def test_conversational_football_shoe_search(monkeypatch, intelligence, phrase):
+    monkeypatch.setattr(settings, "RETRIEVAL_INTELLIGENCE_ENABLED", intelligence)
+    search = AsyncMock(return_value={"items": [{"productId": "football"}, {"productId": "running"}]})
+    variants = [{"size": "42", "color": "Đen", "price": 450000, "availableQuantity": 2, "status": "ACTIVE"}]
+    documents = [
+        doc("football", "Giày bóng đá Rapid Turf", "", category="Giày thể thao",
+            productType="FOOTWEAR", sportCodes=["FOOTBALL"], variants=variants),
+        doc("running", "Giày chạy bộ Track", "", category="Giày thể thao",
+            productType="FOOTWEAR", sportCodes=["RUNNING"], variants=variants),
+    ]
+    monkeypatch.setattr(search_service.search_api_client, "search_products", search)
+    monkeypatch.setattr(search_service.catalog_api_client, "get_index_documents", AsyncMock(return_value=documents))
+    monkeypatch.setattr(search_service.chat_history_repository, "save_retrieval_trace", AsyncMock())
+
+    result = await search_service.search(f"{phrase} size 42 dưới 600k")
+
+    assert search.await_args.args == ("giày bóng đá",)
+    assert search.await_args.kwargs["filters"]["size"] == "42"
+    assert search.await_args.kwargs["filters"]["maxPrice"] == 600000
+    assert [item.productId for item in result.items] == ["football"]
+    assert result.appliedFilters.sportType == "bóng đá"
+
+
+async def test_price_followup_refines_a_product_list_with_an_implicit_selection():
+    from dataclasses import asdict
+    from app.graph.nodes.intent_router import intent_router_node
+    from app.memory.shopping_request import merged_query
+
+    ctx = {
+        "last_intent": "PRODUCT_SEARCH",
+        "selected_product_id": "football",
+        "shopping_request": {"parsed": asdict(parse_query("tìm cho mình vài đôi giày đá banh đi"))},
+    }
+    message = "dưới 900k"
+    state = {"message": message, "session_context": ctx, "session_id": "budget-test"}
+
+    assert (await intent_router_node(state))["intent"] == "PRODUCT_SEARCH"
+    result = merged_query(message, ctx)
+    assert result.price_max == 900000
+    assert result.sport_type_hint == "bóng đá"
+    assert result.product_type == "FOOTWEAR"
+
+
 async def test_comparison_parallel_search_single_batch_and_dedup(monkeypatch):
     active=peak=0
     async def candidates(ref,limit):
@@ -189,6 +238,16 @@ async def test_recommendations_only_carry_fresh_matching_variants(monkeypatch):
     result=await recommend_by_need('Gợi ý áo chạy bộ thoáng khí size L dưới 400k')
     assert len(result.items)==1 and result.items[0].material=='POLYESTER'
     assert result.items[0].matchingVariants[0]['size']=='L'
+
+
+@pytest.mark.parametrize('separator', [', ', '. ', ' — '])
+def test_topic_switch_keeps_product_query_and_facets(monkeypatch, separator):
+    from app.retrieval.product.understanding import search_text
+
+    monkeypatch.setattr(settings, 'RETRIEVAL_INTELLIGENCE_ENABLED', True)
+    parsed = parse_query(f'Thôi{separator}mình muốn tìm áo chạy bộ nam size M dưới 500k.')
+    assert search_text(parsed) == 'áo chạy bộ'
+    assert parsed.size == 'M' and parsed.price_max == 500000
 
 
 async def test_related_recommendations_hydrate_fresh_and_keep_user_budget(monkeypatch):

@@ -48,7 +48,7 @@ async def select_mode_node(state: AgentState) -> dict:
     from app.services.greetings import unbound_confirmation
     if unbound_confirmation(state['message'],state.get('session_context') or {}):return {'execution_mode':'clarify'}
     if state.get('shopping_understanding_status')=='clarify':return {'execution_mode':'clarify'}
-    if intent=='SHOPPING_CLARIFY':return {'execution_mode':'clarify'}
+    if intent in {'SHOPPING_CLARIFY', 'PRODUCT_RESULTS_SCOPE'}:return {'execution_mode':'clarify'}
     from app.services.greetings import is_greeting
     if is_greeting(state.get('message','')):
         return {'execution_mode':'clarify'}

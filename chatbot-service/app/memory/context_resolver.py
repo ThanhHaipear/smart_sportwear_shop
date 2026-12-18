@@ -27,7 +27,7 @@ _COLOR_MAP: list[tuple[str, str]] = [
 ]
 
 
-def resolve_product_reference(message: str, ctx: dict) -> str | None:
+def resolve_product_reference(message: str, ctx: dict, *, allow_implicit_selection: bool = True) -> str | None:
     """
     Resolve which product the user is referencing.
 
@@ -67,10 +67,10 @@ def resolve_product_reference(message: str, ctx: dict) -> str | None:
             return None  # ordinal out of range → don't fall through
 
     # 2. Proximal reference
-    for ref in _THIS_REFS:
-        if ref in lower:
-            # A list is not a selection. Do not silently choose its first item.
-            return selected or (last_ids[0] if len(last_ids) == 1 else None)
+    if allow_implicit_selection:
+        for ref in _THIS_REFS:
+            if ref in lower:
+                return selected or (last_ids[0] if len(last_ids) == 1 else None)
 
     # 3. Name match (require at least 4 chars to avoid single-word false positives)
     for item in summary:
@@ -79,6 +79,23 @@ def resolve_product_reference(message: str, ctx: dict) -> str | None:
             return item.get("id")
 
     return None
+
+
+def asks_for_related_products(message: str) -> bool:
+    from app.retrieval.product.parser.query_parser import normalize_text
+
+    text = normalize_text(message)
+    related = re.search(r'\b(?:tuong tu|lien quan|giong mau|giong cai nay|cung loai)\b', text)
+    return bool(related and not re.search(
+        r'\b(?:khong|dung)(?: (?:can|muon|goi y|tim|mau|san pham))*$', text[:related.start()].rstrip()
+    ))
+
+
+def resolve_related_product(message: str, context: dict) -> str | None:
+    """Anchor an explicit related-product request to a server-owned product."""
+    if not asks_for_related_products(message):
+        return None
+    return resolve_product_reference(message, context) or context.get('selected_product_id')
 
 
 def parse_variant_hints(message: str) -> dict[str, str]:

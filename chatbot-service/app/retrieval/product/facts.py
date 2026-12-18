@@ -1,6 +1,6 @@
 """Conservative public facts and canonical legacy colors; no data mutation."""
 import json,re
-from app.retrieval.product.parser.query_parser import normalize_text,_without_terms
+from app.retrieval.product.parser.query_parser import FOOTBALL_ALIASES, normalize_text, _without_terms
 
 COLORS={
  'BLACK':('đen','black'), 'WHITE':('trắng','white'), 'BLUE':('xanh dương','xanh biển','xanh navy','blue','navy'),
@@ -14,6 +14,7 @@ _GENDER_PATTERNS = {
     "WOMEN": r"\b(?:nu|women|womens)\b",
     "UNISEX": r"\b(?:unisex|nam va nu|nu va nam)\b",
 }
+_FOOTBALL_TEXT = re.compile(r"\b(?:" + "|".join(map(re.escape, (*FOOTBALL_ALIASES, "futsal"))) + r")\b")
 _INJECTION=re.compile(r'ignore.{0,50}(?:instruction|previous)|(?:system|assistant)\s*:|bỏ qua.{0,50}(?:hướng dẫn|chỉ dẫn)|```|<\s*script|\b(?:api[_ -]?key|bearer|password)\b',re.I)
 
 
@@ -92,7 +93,7 @@ def matches(document,parsed):
         codes={'chạy bộ':'RUNNING','bóng đá':'FOOTBALL','gym':'GYM','yoga':'YOGA'}
         sports=document.get('sportCodes') or []
         if codes.get(parsed.sport_type_hint) not in sports and normalize_text(parsed.sport_type_hint) not in text:
-            if not (parsed.sport_type_hint=='bóng đá' and re.search(r'\b(?:futsal|da bong)\b',text)):return False
+            if not (parsed.sport_type_hint == 'bóng đá' and _FOOTBALL_TEXT.search(text)):return False
     if parsed.surface:
         surfaces={'TF':r'co nhan tao|\bturf\b','IC':r'\bfutsal\b|trong nha','FG':r'co tu nhien|co that','AG':r'\bag\b'}
         if not re.search(surfaces.get(parsed.surface,r'(?!)'),text):return False
