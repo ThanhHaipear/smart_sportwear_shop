@@ -84,6 +84,29 @@ public class SalesWorkflowRepository {
         return cancelOrder(orderId, userId, request, userId, "CUSTOMER");
     }
 
+    // An unpaid VietQR order whose payment window closed and that the warehouse has not taken over.
+    private static final String EXPIRED_VIETQR = """
+            o.payment_method='VIETQR' and o.payment_status='PENDING'
+            and o.order_status in ('PENDING_CONFIRMATION','CONFIRMED','PACKING')
+            and o.warehouse_handover_requested_at is null and o.warehouse_handed_over_at is null
+            and exists(select 1 from payments p where p.order_id=o.id and p.status='PENDING' and p.expires_at<current_timestamp)
+            """;
+
+    public List<UUID> expiredVietQrOrders(int limit){
+        return jdbc.sql("select o.id from orders o where " + EXPIRED_VIETQR + " order by o.created_at limit :limit")
+                .param("limit",limit).query(UUID.class).list();
+    }
+
+    /** Cancels one expired order. Re-checks under a row lock because a payment or a staff action may have won the race. */
+    @Transactional public boolean expireUnpaidOrder(UUID orderId){
+        var owner=jdbc.sql("select o.user_ref from orders o where o.id=:id and " + EXPIRED_VIETQR + " for update of o")
+                .param("id",orderId).query(UUID.class).optional();
+        if(owner.isEmpty())return false;
+        cancelOrder(orderId,owner.get(),new CancelRequest("PAYMENT_EXPIRED",null,null,null,null),null,"SYSTEM");
+        jdbc.sql("update payments set status='CANCELLED' where order_id=:id and status='PENDING'").param("id",orderId).update();
+        return true;
+    }
+
     private Map<String,Object> cancelOrder(UUID orderId, UUID userId, CancelRequest request, UUID actor, String role) {
         Map<String,Object> order=jdbc.sql("select * from orders where id=:id and user_ref=:user for update")
                 .param("id",orderId).param("user",userId).query().listOfRows().stream().findFirst().orElseThrow(()->new IllegalArgumentException("Order not found"));
@@ -100,7 +123,7 @@ public class SalesWorkflowRepository {
         String payment=String.valueOf(order.get("payment_status"));
         jdbc.sql("update orders set order_status='CANCELLED',payment_status=case when payment_status in ('UNPAID','PENDING') then 'CANCELLED' else payment_status end,cancellation_requested_by=:source,cancellation_reason=:reason,cancellation_requested_at=current_timestamp,updated_at=current_timestamp where id=:id")
                 .param("reason",request==null?null:request.reason()).param("id",orderId)
-                .param("source", "CUSTOMER".equals(role) ? "CUSTOMER" : "STAFF").update();
+                .param("source", "CUSTOMER".equals(role) || "SYSTEM".equals(role) ? role : "STAFF").update();
         jdbc.sql("insert into order_status_history(order_id,from_status,to_status,reason,actor_ref) values(:id,:before,'CANCELLED',:reason,:actor)")
                 .param("id",orderId).param("before",status).param("reason",request==null?null:request.reason()).param("actor",actor).update();
         if(payment.equals("PAID")||payment.equals("PARTIALLY_REFUNDED"))createCancellationRefund(orderId,actor,request);
