@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useOperationsHref } from "@/components/ui/OperationsNavigation";
+import { useOperationsHref, useOperationsRole } from "@/components/ui/OperationsNavigation";
 import { listAdminOrdersPage } from "@/modules/orders/browser-api";
 import type { AdminOrderResponse } from "@/modules/orders/types";
 import { ApiRequestError } from "@/modules/api/common";
@@ -27,6 +27,8 @@ function extractError(error: unknown, fallback: string) {
  */
 export function PackingSlipQueueModal({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const warehouse = useOperationsRole() === "WAREHOUSE_STAFF";
+  const queueLabel = warehouse ? "đơn chờ soạn" : "đơn đã xác nhận";
   const printPath = useOperationsHref()("/orders/packing-slip-batch");
   const [orders, setOrders] = useState<AdminOrderResponse[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,12 +46,12 @@ export function PackingSlipQueueModal({ onClose }: { onClose: () => void }) {
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(extractError(err, "Không tải được danh sách đơn chờ đóng gói"));
+        setError(extractError(err, `Không tải được danh sách ${queueLabel}`));
       });
     return () => {
       cancelled = true;
     };
-  }, [printPath, router]);
+  }, [printPath, router, queueLabel]);
 
   function toggle(id: string) {
     setSelectedIds((current) => {
@@ -71,11 +73,13 @@ export function PackingSlipQueueModal({ onClose }: { onClose: () => void }) {
     const selectedOrders = orders.filter((order) => selectedIds.has(order.id));
     const payloadKey = `packing-slip:${printPath}:${Date.now()}-${Math.random().toString(36).slice(2)}`;
     let transferred = false;
-    try {
-      window.localStorage.setItem(payloadKey, JSON.stringify(selectedOrders));
-      transferred = true;
-    } catch {
-      // Storage can be unavailable or full; the print page will use the batch API instead.
+    if (!warehouse) {
+      try {
+        window.localStorage.setItem(payloadKey, JSON.stringify(selectedOrders));
+        transferred = true;
+      } catch {
+        // The print page will use the batch API instead.
+      }
     }
     const ids = selectedOrders.map((order) => order.id).join(",");
     const payloadParam = transferred ? `&payload=${encodeURIComponent(payloadKey)}` : "";
@@ -87,7 +91,7 @@ export function PackingSlipQueueModal({ onClose }: { onClose: () => void }) {
     <div className="admin-modal-overlay" role="dialog" aria-modal="true" onClick={onClose}>
       <div className="admin-modal" onClick={(event) => event.stopPropagation()}>
         <div className="admin-modal-header">
-          <h3>Đơn hàng chờ đóng gói {orders ? `(${orders.length})` : ""}</h3>
+          <h3>{warehouse ? "Đơn chờ soạn" : "Đơn đã xác nhận"} {orders ? `(${total})` : ""}</h3>
           <button className="admin-btn secondary" type="button" onClick={onClose}>Đóng</button>
         </div>
 
@@ -96,7 +100,7 @@ export function PackingSlipQueueModal({ onClose }: { onClose: () => void }) {
         ) : !orders ? (
           <p>Đang tải...</p>
         ) : orders.length === 0 ? (
-          <p>Không có đơn nào đang ở trạng thái Đã xác nhận.</p>
+          <p>Không có {queueLabel} để in phiếu.</p>
         ) : (
           <>
             {total > orders.length ? (

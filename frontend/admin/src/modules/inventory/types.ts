@@ -11,6 +11,7 @@ export type InventoryItemResponse = {
   variantId: string;
   productId: string;
   productName: string;
+  productType?: string | null;
   thumbnail: string | null;
   sku: string;
   size: string | null;
@@ -54,6 +55,7 @@ export type InventoryDocumentLine = {
   variantId: string;
   sku: string;
   productName: string;
+  productType?: string | null;
   size: string | null;
   color: string | null;
   quantity: number;

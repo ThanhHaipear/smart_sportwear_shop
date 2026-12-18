@@ -33,7 +33,7 @@ public class InventoryDocuments {
     public record Edit(@Positive int revision, @NotNull @Valid Draft draft) {}
     public record EnteredQuantity(int quantity, Unit unit, int factor, String baseUnit) {}
     public record Line(UUID id, UUID variantId, String sku, String productName, String size, String color,
-                       int quantity, Instant occurredAt, EnteredQuantity entered, Packaging packaging) {}
+                       int quantity, Instant occurredAt, EnteredQuantity entered, Packaging packaging, String productType) {}
     public record Header(UUID id, long number, Kind kind, Instant occurredAt, String note, String title, String relatedOrderCode, UUID createdBy,
                          Instant createdAt, UUID postedBy, Instant postedAt, int revision) {
         @JsonProperty public String documentCode() { return (kind == Kind.IMPORT ? "PN-" : "PX-") + number; }
@@ -194,8 +194,8 @@ public class InventoryDocuments {
 
     private List<Line> lines(UUID id) {
         return jdbc.sql("""
-                select l.*, v.stock_base_unit, v.stock_units_per_tube, v.stock_tubes_per_case
-                from inventory_document_lines l join product_variants v on v.id=l.variant_id
+                select l.*, v.stock_base_unit, v.stock_units_per_tube, v.stock_tubes_per_case, p.attributes->>'productType' product_type
+                from inventory_document_lines l join product_variants v on v.id=l.variant_id join products p on p.id=v.product_id
                 where l.document_id=:id order by l.position
                 """).param("id", id).query((rs, row) -> new Line(rs.getObject("id", UUID.class),
                         rs.getObject("variant_id", UUID.class), rs.getString("sku"), rs.getString("product_name"),
@@ -203,7 +203,7 @@ public class InventoryDocuments {
                         rs.getTimestamp("occurred_at").toInstant(),
                         rs.getString("entered_unit") == null ? null : new EnteredQuantity(rs.getInt("entered_quantity"),
                                 Unit.valueOf(rs.getString("entered_unit")), rs.getInt("unit_factor"), rs.getString("base_unit")),
-                        InventoryUnits.readPackaging(rs))).list();
+                        InventoryUnits.readPackaging(rs), rs.getString("product_type"))).list();
     }
 
     private void lockVariants(List<UUID> variants) {

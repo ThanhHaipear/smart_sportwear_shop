@@ -7,6 +7,12 @@ export const orderStatusLabels: Record<string, string> = {
   CANCELLED: "Đã hủy",
 };
 
+export const warehouseOrderStatusLabels: Record<string, string> = {
+  ...orderStatusLabels,
+  CONFIRMED: "Chờ soạn",
+  SHIPPING: "Đã bàn giao",
+};
+
 export const paymentStatusLabels: Record<string, string> = {
   UNPAID: "Chưa thanh toán",
   PENDING: "Chờ thanh toán",

@@ -16,6 +16,10 @@ export function useOperationsHref() {
   return (href: string) => operationsHref(role, href);
 }
 
+export function useOperationsRole() {
+  return useContext(OperationsRoleContext);
+}
+
 export function useOperationsPathname() {
   return operationsRoute(usePathname()).pathname;
 }

@@ -81,7 +81,7 @@ function Ledger({ options, onOpen }: { options: InventoryItemResponse[]; onOpen:
           <td>{entry.documentId && <button type="button" className="admin-btn secondary" onClick={() => onOpen(entry.documentId!)}>{entry.documentCode}</button>}
             {entry.orderId && (["ONLINE_SALE", "ONLINE_RESTOCK"].includes(entry.type)
               ? <Link href={`/orders/${entry.orderId}/packing-slip`}>{entry.orderCode}</Link>
-              : <Link href={`/orders?keyword=${encodeURIComponent(entry.orderCode ?? "")}`}>{entry.orderCode}</Link>)}
+              : <Link href={`/orders?status=all&keyword=${encodeURIComponent(entry.orderCode ?? "")}`}>{entry.orderCode}</Link>)}
             {!entry.orderId && entry.orderCode && <div className="table-subtle">{entry.orderCode}</div>}
             {!entry.documentId && !entry.orderId && "–"}</td>
           <td title={entry.actorId ?? undefined}>{entry.actorId?.slice(0, 8) ?? "–"}</td><td>{entry.note || "–"}</td>

@@ -42,6 +42,30 @@ public class SalesAdminRepository {
 
     public record SalesOrderPage(List<Map<String,Object>> items, long total, Map<String,Long> statusCounts) {}
 
+    public SalesOrderPage warehouseOrders(int limit, int offset, String keyword, String status, LocalDate dateFrom, LocalDate dateTo, UUID productId) {
+        String filters = orderFilters(keyword, null, null, dateFrom, dateTo, productId) + WAREHOUSE_SCOPE;
+        var countsQuery = bindOrderFilters(jdbc.sql("select o.order_status, count(*) total from orders o where " + filters + " group by o.order_status"),
+                keyword, null, null, dateFrom, dateTo, productId);
+        Map<String,Long> counts = countsQuery.query((rs, row) -> Map.entry(rs.getString("order_status"), rs.getLong("total")))
+                .list().stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        boolean workQueue = "WORK_QUEUE".equals(status);
+        String singleStatus = workQueue ? null : status;
+        long total = workQueue ? counts.getOrDefault("CONFIRMED", 0L) + counts.getOrDefault("PACKING", 0L)
+                : singleStatus == null || singleStatus.isBlank() ? counts.values().stream().mapToLong(Long::longValue).sum()
+                : counts.getOrDefault(singleStatus, 0L);
+        if (total == 0) return new SalesOrderPage(List.of(), total, counts);
+
+        String statusFilter = workQueue ? " and o.order_status in ('CONFIRMED','PACKING')"
+                : singleStatus == null || singleStatus.isBlank() ? "" : " and o.order_status=:status";
+        String sort = workQueue ? " order by case when o.order_status='PACKING' then 0 else 1 end, o.placed_at, o.id"
+                : " order by o.placed_at desc,o.id";
+        var pageQuery = bindOrderFilters(jdbc.sql("select o.id from orders o where " + filters + statusFilter + sort + " limit :limit offset :offset"),
+                keyword, singleStatus, null, dateFrom, dateTo, productId);
+        List<Map<String,Object>> items = pageQuery.param("limit", limit).param("offset", offset)
+                .query(UUID.class).list().stream().map(id -> order(id, true)).toList();
+        return new SalesOrderPage(items, total, counts);
+    }
+
     public SalesOrderPage salesOrders(int limit, int offset, String keyword, String status, UUID customerId,
                                       LocalDate dateFrom, LocalDate dateTo, UUID productId) {
         String term = keyword == null ? "" : keyword.trim();

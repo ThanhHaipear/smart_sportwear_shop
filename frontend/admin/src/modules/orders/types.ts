@@ -47,5 +47,5 @@ export type AdminOrderResponse = {
   createdAt: string;
 };
 
-export type PageMeta = { page: number; limit: number; total: number; totalPages: number; statusCounts?: Record<string, number> };
+export type PageMeta = { page: number; limit: number; total: number; totalPages: number; statusCounts?: Record<string, number>; printableCount?: number };
 export type AdminOrderPage = { items: AdminOrderResponse[]; meta: PageMeta };

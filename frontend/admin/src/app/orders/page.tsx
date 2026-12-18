@@ -14,7 +14,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Order
   const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page);
   const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const keyword = (Array.isArray(params.keyword) ? params.keyword[0] : params.keyword)?.trim() ?? "";
-  const status = (Array.isArray(params.status) ? params.status[0] : params.status) ?? (role === "SALES_STAFF" ? "PENDING_CONFIRMATION" : "all");
+  const status = (Array.isArray(params.status) ? params.status[0] : params.status) ?? (role === "SALES_STAFF" ? "PENDING_CONFIRMATION" : role === "WAREHOUSE_STAFF" ? "WORK_QUEUE" : "all");
   const warehouse = role === "WAREHOUSE_STAFF";
 
   return (
@@ -40,7 +40,7 @@ async function OrdersContent({ page, keyword, status, role }: { page: number; ke
 
   return (
     <AdminOrdersClient
-      key={`${page}:${keyword}:${status}${role === "SALES_STAFF" ? "" : `:${orderPage.items.map((item) => item.id).join(",")}`}`}
+      key={`${page}:${keyword}:${status}${role === "ADMIN" ? `:${orderPage.items.map((item) => item.id).join(",")}` : ""}`}
       role={role}
       initialOrders={orderPage.items}
       pageMeta={orderPage.meta}
@@ -65,7 +65,7 @@ function OrderTableSkeleton({ warehouse }: { warehouse: boolean }) {
       {[1, 2, 3, 4, 5, 6, 7].map((row) => (
         <div
           key={row}
-          style={{ display: "grid", gridTemplateColumns: warehouse ? "1fr 1fr 2fr" : "1fr 2fr 1fr 1fr 1fr", gap: 12, alignItems: "center", padding: "13px 0", borderBottom: "1px solid var(--admin-line)" }}
+          style={{ display: "grid", gridTemplateColumns: warehouse ? "1fr 1fr 1fr 2fr" : "1fr 2fr 1fr 1fr 1fr", gap: 12, alignItems: "center", padding: "13px 0", borderBottom: "1px solid var(--admin-line)" }}
         >
           <div className="skeleton" style={{ height: 13 }} />
           <div style={{ display: "grid", gap: 6 }}>
@@ -73,6 +73,7 @@ function OrderTableSkeleton({ warehouse }: { warehouse: boolean }) {
             <div className="skeleton" style={{ width: "50%", height: 11 }} />
           </div>
           <div className="skeleton" style={{ width: 70, height: 22, borderRadius: 999 }} />
+          {warehouse && <div className="skeleton" style={{ width: 120, height: 22 }} />}
           {!warehouse && <>
             <div className="skeleton" style={{ height: 13 }} />
             <div className="skeleton" style={{ height: 13 }} />

@@ -5,7 +5,7 @@ import { ApiRequestError } from "@/modules/api/common";
 import type { PageMeta } from "@/modules/inventory/types";
 
 export const stockTime = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short"
+  timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
 });
 
 export function inventoryError(error: unknown) {

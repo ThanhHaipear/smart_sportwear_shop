@@ -1,6 +1,6 @@
 "use client";
 
-import Link, { useOperationsHref } from "@/components/ui/OperationsNavigation";
+import Link, { useOperationsHref, useOperationsRole } from "@/components/ui/OperationsNavigation";
 
 import { useEffect, useState } from "react";
 import { fetchPackingSlipBatch, updateOrderStatus } from "@/modules/orders/browser-api";
@@ -40,14 +40,16 @@ function readTransferredOrders(printPath: string, payloadKey?: string) {
 
 export function PackingSlipBatchClient({ orderIds, payloadKey }: { orderIds: string[]; payloadKey?: string }) {
   const printPath = useOperationsHref()("/orders/packing-slip-batch");
+  const warehouse = useOperationsRole() === "WAREHOUSE_STAFF";
   const [orders, setOrders] = useState<AdminOrderResponse[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [resultMessage, setResultMessage] = useState<string | null>(null);
+  const [excludedCount, setExcludedCount] = useState(0);
 
   useEffect(() => {
     const transferredOrders = readTransferredOrders(printPath, payloadKey);
-    if (transferredOrders) {
+    if (transferredOrders && !warehouse) {
       setOrders(transferredOrders);
       return;
     }
@@ -58,7 +60,11 @@ export function PackingSlipBatchClient({ orderIds, payloadKey }: { orderIds: str
     let cancelled = false;
     fetchPackingSlipBatch(orderIds)
       .then((data) => {
-        if (!cancelled) setOrders(data);
+        if (!cancelled) {
+          const printable = warehouse ? data.filter((order) => ["CONFIRMED", "PACKING"].includes(order.orderStatus)) : data;
+          setExcludedCount(warehouse ? new Set(orderIds).size - printable.length : 0);
+          setOrders(printable);
+        }
       })
       .catch((err) => {
         if (cancelled) return;
@@ -67,7 +73,7 @@ export function PackingSlipBatchClient({ orderIds, payloadKey }: { orderIds: str
     return () => {
       cancelled = true;
     };
-  }, [orderIds, payloadKey, printPath]);
+  }, [orderIds, payloadKey, printPath, warehouse]);
 
   if (error) {
     return <div className="packing-slip-status" role="alert">{error} <Link href="/orders">Về danh sách đơn</Link></div>;
@@ -112,10 +118,12 @@ export function PackingSlipBatchClient({ orderIds, payloadKey }: { orderIds: str
             {confirming ? "Đang xử lý..." : `Đã in xong — chuyển ${confirmedIds.length} đơn sang đóng gói`}
           </button>
         ) : null}
-        <button type="button" onClick={() => window.print()}>In tất cả ({orders.length} đơn)</button>
+        <button type="button" onClick={() => window.print()} disabled={orders.length === 0}>In tất cả ({orders.length} đơn)</button>
       </div>
+      {excludedCount > 0 && <p className="packing-slip-status no-print">{excludedCount} đơn đã chuyển trạng thái và được bỏ khỏi lô in.</p>}
+      {orders.length === 0 && <p className="packing-slip-status no-print">Không còn đơn chờ soạn hoặc đang đóng gói để in phiếu.</p>}
       {orders.map((order, index) => (
-        <PackingSlipContent key={order.id} order={order} pageBreakBefore={index > 0} />
+        <PackingSlipContent key={order.id} order={order} pageBreakBefore={index > 0} warehouse={warehouse} />
       ))}
     </>
   );

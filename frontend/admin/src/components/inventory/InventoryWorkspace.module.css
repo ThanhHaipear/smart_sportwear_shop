@@ -54,6 +54,84 @@
   margin-inline-start: auto;
 }
 
+.stockSearch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  margin-bottom: 14px;
+}
+.stockSearch label { grid-column: 1 / -1; font-weight: 700; font-size: 13px; }
+.stockTable { min-width: 780px; }
+.stockTable th:nth-child(n+4), .stockTable td:nth-child(n+4) { white-space: nowrap; }
+.stockTable td:nth-child(n+5), .stockTable th:nth-child(n+5) { text-align: right; }
+.stockTable td:nth-child(7) { font-weight: 750; }
+
+.adjustmentForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(110px, .7fr) minmax(120px, .7fr);
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  background: #f0f6ff;
+}
+.adjustmentHeading { grid-column: 1 / -1; }
+.adjustmentHeading h3 { margin: 0 0 4px; font-size: 16px; }
+.adjustmentHeading p { margin: 0; color: var(--admin-muted); font-size: 13px; }
+.adjustmentForm label, .adjustmentItem { display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 650; }
+.adjustmentItem label { display: block; }
+.adjustmentForm input, .adjustmentForm select { width: 100%; min-width: 0; }
+.adjustmentBatch { grid-column: 1 / -1; }
+.adjustmentReason { grid-column: span 2; }
+.adjustmentMessage { grid-column: 1 / -1; }
+.adjustmentForm button:disabled { opacity: .55; cursor: not-allowed; }
+
+.documentFields { min-width: 0; padding: 0; margin: 0; border: 0; }
+.documentMeta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; align-items: end; margin-bottom: 16px; }
+.documentMeta label, .dateTimeField, .documentLine label, .lineProduct, .lineUnit, .lineTime {
+  display: grid; gap: 5px; font-size: 13px; font-weight: 650; min-width: 0;
+}
+.documentMeta :is(input, select), .documentLine :is(input, select) { width: 100%; min-width: 0; font-weight: 400; }
+.dateTimeInput { position: relative; min-width: 0; }
+.dateTimeInput > input:first-child { width: 100%; padding-right: 42px; }
+.calendarButton { position: absolute; inset: 4px 4px 4px auto; width: 34px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--admin-muted); }
+.calendarButton:hover { background: var(--admin-accent-soft); color: var(--admin-accent); }
+.nativePicker { position: absolute; bottom: 0; right: 0; width: 1px !important; height: 1px; opacity: 0; pointer-events: none; }
+.documentToolbar { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: var(--admin-surface); padding: 10px 0; border-bottom: 1px solid var(--admin-line); }
+.documentActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.documentToolbar p { flex: 1 0 100%; margin: 0; }
+.documentToolbar button:disabled, .lineRemove:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+.documentLines { display: grid; gap: 8px; margin-top: 10px; }
+.documentLine { display: grid; grid-template-columns: 24px minmax(0, 1fr) 94px 108px 132px auto; gap: 8px; align-items: end; padding: 10px; border: 1px solid var(--admin-line); border-radius: 12px; background: #f9fafc; }
+.outboundLine { grid-template-columns: 24px minmax(0, 1fr) 94px 108px auto; }
+.lineNumber { align-self: end; display: grid; place-items: center; height: var(--field-h); font-size: 13px; font-weight: 750; color: var(--admin-muted); }
+.unitValue { display: flex; align-items: center; min-height: var(--field-h); border: 1px solid var(--admin-line); padding: 0 10px; border-radius: 10px; background: white; font-weight: 500; }
+.lineTime button, .lineRemove { min-height: var(--field-h); padding: 4px 9px; font-size: 12px; }
+.lineExtra { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.lineExtra .dateTimeField { flex: 0 1 270px; }
+
+@media (max-width: 900px) {
+  .documentMeta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .documentLine { grid-template-columns: 24px minmax(0, 1fr) 94px 100px; }
+  .lineTime { grid-column: 2 / 4; }
+  .lineRemove { grid-column: 4; }
+}
+
+@media (max-width: 600px) {
+  .documentMeta, .adjustmentForm { grid-template-columns: 1fr; }
+  .adjustmentReason { grid-column: 1; }
+  .documentToolbar { align-items: flex-start; }
+  .documentActions { flex: 1 0 100%; }
+  .documentActions button { flex: 1 1 auto; padding-inline: 10px; }
+  .documentLine { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .lineNumber { grid-column: 1 / -1; justify-content: start; height: auto; }
+  .lineProduct, .lineExtra { grid-column: 1 / -1; }
+  .lineTime, .lineRemove { grid-column: auto; }
+  .lineExtra .dateTimeField { flex: 1 1 100%; }
+}
+
 @container (max-width: 760px) {
   .sections {
     display: grid;

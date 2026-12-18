@@ -2,10 +2,13 @@ package com.dunghaiquyen.sales.api;
 
 import com.dunghaiquyen.sales.persistence.SalesAdminRepository;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/admin")
@@ -27,8 +30,14 @@ public class AdminSalesApi {
             return ApiResponse.ok(result.items(), pagination);
         }
         if ("WAREHOUSE_STAFF".equals(role)) {
-            long total = repository.orderCount(keyword, status, null, dateFrom, dateTo, productId, true);
-            return ApiResponse.ok(repository.orders(l, (p-1)*l, keyword, status, null, dateFrom, dateTo, productId, true), meta(p,l,total));
+            var result = repository.warehouseOrders(l, (p-1)*l, keyword, status, dateFrom, dateTo, productId);
+            Map<String,Object> pagination = new java.util.LinkedHashMap<>(meta(p,l,result.total()));
+            pagination.put("statusCounts", result.statusCounts());
+            long printableCount = (keyword == null || keyword.isBlank()) && dateFrom == null && dateTo == null && productId == null
+                    ? result.statusCounts().getOrDefault("CONFIRMED", 0L)
+                    : repository.orderCount(null, "CONFIRMED", null, null, null, null, true);
+            pagination.put("printableCount", printableCount);
+            return ApiResponse.ok(result.items(), pagination);
         }
         long total=repository.orderCount(keyword,status,customerId,dateFrom,dateTo,productId);
         return ApiResponse.ok(repository.orders(l,(p-1)*l,keyword,status,customerId,dateFrom,dateTo,productId),meta(p,l,total));
@@ -39,8 +48,20 @@ public class AdminSalesApi {
     }
     @PostMapping("/orders/packing-slip-batch")
     ApiResponse<List<Map<String,Object>>> packingSlips(@RequestBody OrderIds body, @RequestHeader(value="X-User-Role", required=false) String role){
-        return ApiResponse.ok(body.orderIds()==null ? List.of() : body.orderIds().stream().distinct()
-                .map(id -> "WAREHOUSE_STAFF".equals(role) ? repository.order(id, true) : repository.order(id)).toList());
+        if (body.orderIds() == null) return ApiResponse.ok(List.of());
+        if (!"WAREHOUSE_STAFF".equals(role)) {
+            return ApiResponse.ok(body.orderIds().stream().distinct().map(repository::order).toList());
+        }
+        List<Map<String,Object>> printable = new ArrayList<>();
+        for (UUID id : body.orderIds().stream().distinct().toList()) {
+            try {
+                var order = repository.order(id, true);
+                if (List.of("CONFIRMED", "PACKING").contains(order.get("orderStatus"))) printable.add(order);
+            } catch (ResponseStatusException failure) {
+                if (failure.getStatusCode() != HttpStatus.NOT_FOUND) throw failure;
+            }
+        }
+        return ApiResponse.ok(printable);
     }
     @PatchMapping("/orders/{id}/status")
     ApiResponse<Map<String,Object>> status(@RequestHeader("X-User-Id") UUID actor,

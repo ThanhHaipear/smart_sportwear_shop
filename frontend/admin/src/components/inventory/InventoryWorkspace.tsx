@@ -5,7 +5,7 @@ import Link from "@/components/ui/OperationsNavigation";
 import { useCallback, useRef, useState } from "react";
 import { adjustStock, getInventoryDocument, listInventoryAdjustmentBatches, listInventoryDocuments, listInventoryPage } from "@/modules/inventory/browser-api";
 import type { DocumentKind, InventoryDocument, InventoryItemResponse, InventoryPage } from "@/modules/inventory/types";
-import { formatStockQuantity } from "@/modules/inventory/quantity";
+import { inventoryBaseUnitLabel } from "@/modules/inventory/quantity";
 import { InventoryDocumentForm } from "./InventoryDocumentForm";
 import { InventoryReports } from "./InventoryReports";
 import { VariantCombobox } from "./VariantCombobox";
@@ -100,19 +100,21 @@ function CurrentStock({ initial }: { initial: InventoryPage<InventoryItemRespons
         <button type="button" className="admin-btn secondary" onClick={() => setAdjusting(!adjusting)}>{adjusting ? "Đóng điều chỉnh" : "Điều chỉnh tồn"}</button>
       </div>
       {adjusting && <AdjustStock options={data?.items ?? []} onSaved={() => setVersion((value) => value + 1)} />}
-      <form className="admin-inline-form wrap" onSubmit={(event) => { event.preventDefault(); setPage(1); setKeyword(search.trim()); }}>
-        <input className="admin-input" aria-label="Tìm tồn kho" placeholder="Mã hàng, tên sản phẩm, kích cỡ hoặc màu" value={search} onChange={(event) => setSearch(event.target.value)} />
-        <button className="admin-btn secondary">Tìm</button>
+      <form className={styles.stockSearch} onSubmit={(event) => { event.preventDefault(); setPage(1); setKeyword(search.trim()); }} role="search">
+        <label htmlFor="stock-lookup">Tra cứu tồn kho hiện tại</label>
+        <input id="stock-lookup" className="admin-input" aria-label="Tìm tồn kho" placeholder="Mã hàng, tên sản phẩm, kích cỡ hoặc màu" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <button className="admin-btn secondary">Tìm tồn kho</button>
       </form>
       {error && <p role="alert">{error}</p>}
       <div className="table-scroll">
-        <table className="data-table">
-          <thead><tr><th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th><th>Sản phẩm</th><th>Kích cỡ / màu</th><th>Tồn thực</th><th>Đang giữ</th><th>Khả dụng</th></tr></thead>
+        <table className={`data-table ${styles.stockTable}`}>
+          <thead><tr><th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th><th>Sản phẩm</th><th>Kích cỡ / màu</th><th>Đơn vị tính</th><th>Tồn thực</th><th>Đang giữ</th><th>Khả dụng</th></tr></thead>
           <tbody>{data?.items.map((item) => <tr key={item.variantId}>
             <td>{item.sku}</td><td>{item.productName}</td><td>{formatVariantSize(item.size) || "–"} / {item.color ?? "–"}</td>
-            <td>{formatStockQuantity(item.stockQuantity, item.packaging?.baseUnit)}</td>
-            <td>{formatStockQuantity(item.reservedQuantity, item.packaging?.baseUnit)}</td>
-            <td>{formatStockQuantity(item.availableQuantity, item.packaging?.baseUnit)}</td>
+            <td title={item.packaging ? "Đơn vị cơ sở đã thiết lập" : "Đơn vị hiển thị theo loại sản phẩm"}>{inventoryBaseUnitLabel(item)}</td>
+            <td>{item.stockQuantity.toLocaleString("vi-VN")}</td>
+            <td>{item.reservedQuantity.toLocaleString("vi-VN")}</td>
+            <td>{item.availableQuantity.toLocaleString("vi-VN")}</td>
           </tr>)}</tbody>
         </table>
       </div>
@@ -162,28 +164,32 @@ function AdjustStock({ options, onSaved }: { options: InventoryItemResponse[]; o
     }
   }
 
-  return <form className="admin-inline-form wrap" onSubmit={submit}>
-    <VariantCombobox options={options} value={variantId} onChange={(item) => {
+  return <form className={styles.adjustmentForm} onSubmit={submit}>
+    <div className={styles.adjustmentHeading}><h3>Điều chỉnh số lượng tồn</h3><p>Chọn chính xác mặt hàng cần tăng hoặc giảm tồn kho.</p></div>
+    <div className={styles.adjustmentItem}>
+    <label htmlFor="adjustment-product">Mặt hàng cần điều chỉnh</label>
+    <VariantCombobox options={options} value={variantId} inputId="adjustment-product" label="Chọn mặt hàng cần điều chỉnh" placeholder="Tìm và chọn mặt hàng cần điều chỉnh" onChange={(item) => {
       if (item.variantId === variantId) return;
       setVariantId(item.variantId);
-      setBaseUnit(item.packaging?.baseUnit);
+      setBaseUnit(inventoryBaseUnitLabel(item));
       setBatchChoice("");
     }} />
-    <select className="select" aria-label="Loại điều chỉnh" value={direction} onChange={(event) => {
+    </div>
+    <label>Loại điều chỉnh<select className="select" aria-label="Loại điều chỉnh" value={direction} onChange={(event) => {
       setDirection(event.target.value);
       setBatchChoice("");
     }}>
       <option value="ADJUSTMENT_UP">Tăng tồn</option><option value="ADJUSTMENT_DOWN">Giảm tồn</option>
-    </select>
+    </select></label>
     {increasing && variantId && <>
-      <select className="select" aria-label="Lô nhập để tăng tồn" value={batchChoice} required disabled={busy || !batches.data}
+      <label className={styles.adjustmentBatch}>Lô nhập để tăng tồn<select className="select" aria-label="Lô nhập để tăng tồn" value={batchChoice} required disabled={busy || !batches.data}
         onChange={(event) => setBatchChoice(event.target.value)}>
         <option value="" disabled>{batches.loading ? "Đang tải lô nhập…" : "Chọn lô theo ngày nhập"}</option>
         {batches.data?.map((batch) => <option key={batch.id} value={batch.id}>
           {stockTime.format(new Date(batch.receivedAt))}{batch.documentCode ? ` · ${batch.documentCode}` : ""} · Còn {batch.remaining}
         </option>)}
         <option value="unknown">Chưa rõ ngày nhập</option>
-      </select>
+      </select></label>
       {batches.error && <>
         <span role="alert">{batches.error}</span>
         <button type="button" className="admin-btn secondary" onClick={() => setBatchVersion((version) => version + 1)}>Tải lại lô nhập</button>
@@ -193,9 +199,9 @@ function AdjustStock({ options, onSaved }: { options: InventoryItemResponse[]; o
       <input className="admin-input" type="number" min={1} max={2147483647} required value={quantity}
         onChange={(event) => setQuantity(event.target.valueAsNumber || 0)} />
     </label>
-    <input className="admin-input" aria-label="Lý do điều chỉnh" required maxLength={1000} placeholder="Lý do điều chỉnh" value={note} onChange={(event) => setNote(event.target.value)} />
+    <label className={styles.adjustmentReason}>Lý do điều chỉnh<input className="admin-input" aria-label="Lý do điều chỉnh" required maxLength={1000} placeholder="Ví dụ: Kiểm kê thực tế" value={note} onChange={(event) => setNote(event.target.value)} /></label>
     <button className="admin-btn" disabled={busy || !variantId || !batchReady}>Ghi điều chỉnh</button>
-    {message && <span role="status">{message}</span>}
+    {message && <span className={styles.adjustmentMessage} role="status">{message}</span>}
   </form>;
 }
 

@@ -12,7 +12,7 @@ import { ApiRequestError } from "@/modules/api/common";
 import { cancelOrderByStaff, confirmManualRefund, fetchOrderDetail, fetchOrderRefunds, updateOrderStatus } from "@/modules/orders/browser-api";
 import type { OrderRefundResponse } from "@/modules/orders/browser-api";
 import type { OperationsRole } from "@/modules/auth/operations";
-import { orderStatusLabels, paymentStatusLabels } from "@/modules/orders/status-labels";
+import { orderStatusLabels, paymentStatusLabels, warehouseOrderStatusLabels } from "@/modules/orders/status-labels";
 import type { AdminOrderResponse, PageMeta } from "@/modules/orders/types";
 import { PackingSlipQueueModal } from "@/components/orders/PackingSlipQueueModal";
 import { WarehouseReturnForm } from "@/components/orders/WarehouseReturnForm";
@@ -25,6 +25,18 @@ const orderStatuses = [
   "DELIVERED",
   "CANCELLED"
 ] as const;
+type OrderFilter = "all" | "WORK_QUEUE" | (typeof orderStatuses)[number];
+
+function matchesOrderFilter(orderStatus: string, filter: OrderFilter) {
+  return filter === "all" || (filter === "WORK_QUEUE" ? ["CONFIRMED", "PACKING"].includes(orderStatus) : orderStatus === filter);
+}
+
+function countOrders(counts: Record<string, number> | undefined, filter: string) {
+  if (!counts) return null;
+  if (filter === "all") return Object.values(counts).reduce((sum, count) => sum + count, 0);
+  if (filter === "WORK_QUEUE") return (counts.CONFIRMED ?? 0) + (counts.PACKING ?? 0);
+  return counts[filter] ?? 0;
+}
 
 const editableOrderStatuses = ["PENDING_CONFIRMATION", "CONFIRMED", "PACKING", "SHIPPING", "DELIVERED"] as const;
 
@@ -45,8 +57,9 @@ function nextSalesStatus(order: AdminOrderResponse) {
   }
 }
 
-function StatusBadge({ status }: { status: string }) {
-  return <span className="order-status-badge" data-status={status}>{orderStatusLabels[status] ?? status}</span>;
+function StatusBadge({ status, warehouse = false }: { status: string; warehouse?: boolean }) {
+  const labels = warehouse ? warehouseOrderStatusLabels : orderStatusLabels;
+  return <span className="order-status-badge" data-status={status}>{labels[status] ?? status}</span>;
 }
 
 function extractError(error: unknown, fallback: string) {
@@ -104,7 +117,7 @@ const OrderRow = memo(function OrderRow({
     <tr>
       <td>
         <strong>{order.orderCode}</strong>
-        {!sales && <div className="table-subtle">{orderStatusLabels[order.orderStatus] ?? order.orderStatus}</div>}
+        {!sales && !warehouse && <div className="table-subtle">{orderStatusLabels[order.orderStatus] ?? order.orderStatus}</div>}
         <div className="table-subtle">{new Date(order.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</div>
       </td>
       <td>
@@ -113,7 +126,7 @@ const OrderRow = memo(function OrderRow({
           {warehouse || sales ? order.customerPhone || "Chưa có số điện thoại" : order.customerEmail || "Chưa có email tài khoản"}
         </div>
       </td>
-      {sales && <td><StatusBadge status={order.orderStatus} /></td>}
+      {(sales || warehouse) && <td><StatusBadge status={order.orderStatus} warehouse={warehouse} /></td>}
       {!warehouse && <td>
         {order.paymentMethod}
         <div className="table-subtle">{paymentStatusLabels[order.paymentStatus] ?? order.paymentStatus}</div>
@@ -140,7 +153,7 @@ const OrderRow = memo(function OrderRow({
           </div> : null}
           <div className="order-action-buttons">
           {showStatus && nextStatus ? <button className="admin-btn" type="button" onClick={() => onSaveStatus(nextStatus)}
-            disabled={savingOrder || order.warehouseHandoverPending || nextStatus === order.orderStatus}>
+            disabled={savingOrder || (warehouse && savingId !== null) || order.warehouseHandoverPending || nextStatus === order.orderStatus}>
             {savingId === order.id ? "Đang lưu..." : order.warehouseHandoverPending ? "Đang ghi phiếu xuất..."
               : warehouse ? staffActionLabels[nextStatus]
               : nextStatus === "SHIPPING" && !order.warehouseHandedOverAt ? "Xác nhận bàn giao" : "Lưu trạng thái"}
@@ -153,7 +166,11 @@ const OrderRow = memo(function OrderRow({
           <button className="admin-btn secondary" type="button" onClick={onLoadDetail} disabled={savingId === `detail:${order.id}`}>
             {savingId === `detail:${order.id}` ? "Đang tải..." : detail ? "Ẩn chi tiết" : "Chi tiết"}
           </button>
-          <Link className="admin-btn secondary" href={`/orders/${order.id}/packing-slip`}>Phiếu giao hàng</Link>
+          <Link className="admin-btn secondary" href={`/orders/${order.id}/packing-slip`}>
+            {warehouse && order.orderStatus === "CANCELLED" ? "Xem chứng từ hủy"
+              : warehouse && ["SHIPPING", "DELIVERED"].includes(order.orderStatus) ? "Xem chứng từ giao hàng"
+                : "Phiếu giao hàng"}
+          </Link>
           </div>
         </div>
 
@@ -194,7 +211,7 @@ const OrderRow = memo(function OrderRow({
     </tr>
     {detail && !sales ? (
       <tr className="order-detail-row">
-        <td colSpan={warehouse ? 3 : 5}>
+        <td colSpan={warehouse ? 4 : 5}>
           <OrderDetailContent detail={detail} order={order} role={role} />
         </td>
       </tr>
@@ -339,7 +356,7 @@ export function AdminOrdersClient({
   const operationsHref = useOperationsHref();
   const [orders, setOrders] = useState(initialOrders);
   const [searchTerm, setSearchTerm] = useState(initialKeyword);
-  const [statusFilter, setStatusFilter] = useState<"all" | (typeof orderStatuses)[number]>(initialStatus as "all" | (typeof orderStatuses)[number]);
+  const [statusFilter, setStatusFilter] = useState<OrderFilter>(initialStatus as OrderFilter);
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>(Object.fromEntries(initialOrders.map((item) => [item.id, item.orderStatus])));
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [orderDetails, setOrderDetails] = useState<Record<string, AdminOrderResponse>>({});
@@ -351,13 +368,16 @@ export function AdminOrdersClient({
   const [salesDetailLoading, setSalesDetailLoading] = useState(false);
   const [salesDetailError, setSalesDetailError] = useState<string | null>(null);
   const [statusCounts, setStatusCounts] = useState(pageMeta.statusCounts);
+  const [printableCount, setPrintableCount] = useState(pageMeta.printableCount);
   const salesDetailRequestRef = useRef(0);
   const orderDetailCacheRef = useRef<Record<string, AdminOrderResponse>>({});
   const sales = role === "SALES_STAFF";
+  const warehouse = role === "WAREHOUSE_STAFF";
+  const staffQueue = sales || warehouse;
+  const statusLabels = warehouse ? warehouseOrderStatusLabels : orderStatusLabels;
   const selectedSalesOrder = salesDetailId ? orders.find((order) => order.id === salesDetailId) ?? orderDetails[salesDetailId] : undefined;
-  const allQueueCount = statusCounts ? Object.values(statusCounts).reduce((sum, count) => sum + count, 0) : null;
-  const displayedTotal = sales && statusCounts ? initialStatus === "all" ? allQueueCount ?? 0 : statusCounts[initialStatus] ?? 0 : pageMeta.total;
-  const displayedPages = sales && statusCounts ? Math.ceil(displayedTotal / pageMeta.limit) : pageMeta.totalPages;
+  const displayedTotal = staffQueue ? countOrders(statusCounts, initialStatus) ?? pageMeta.total : pageMeta.total;
+  const displayedPages = staffQueue && statusCounts ? Math.ceil(displayedTotal / pageMeta.limit) : pageMeta.totalPages;
   const pendingCancellationCount = role === "ADMIN" ? orders.filter((order) =>
     order.orderStatus === "CANCELLED"
     && ["PAID", "PARTIALLY_REFUNDED"].includes(order.paymentStatus)).length : 0;
@@ -368,20 +388,28 @@ export function AdminOrdersClient({
   }, [initialOrders]);
 
   useEffect(() => setStatusCounts(pageMeta.statusCounts), [pageMeta.statusCounts]);
+  useEffect(() => setPrintableCount(pageMeta.printableCount), [pageMeta.printableCount]);
+
+  useEffect(() => {
+    if (!warehouse) return;
+    const refreshQueue = () => router.refresh();
+    window.addEventListener("focus", refreshQueue);
+    return () => window.removeEventListener("focus", refreshQueue);
+  }, [warehouse, router]);
 
   function navigate(nextPage: number, keyword = searchTerm, status = statusFilter) {
     const params = new URLSearchParams();
     if (nextPage > 1) params.set("page", String(nextPage));
     if (keyword.trim()) params.set("keyword", keyword.trim());
-    if (status !== "all" || sales) params.set("status", status);
+    if (status !== "all" || staffQueue) params.set("status", status);
     router.replace(operationsHref(`/orders${params.size ? `?${params.toString()}` : ""}`));
   }
 
   useEffect(() => {
     const lastPage = Math.max(1, pageMeta.totalPages);
-    if (sales && !loadError && pageMeta.page > lastPage) navigate(lastPage, initialKeyword, statusFilter);
+    if (staffQueue && !loadError && pageMeta.page > lastPage) navigate(lastPage, initialKeyword, statusFilter);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sales, loadError, pageMeta.page, pageMeta.totalPages, initialKeyword, statusFilter]);
+  }, [staffQueue, loadError, pageMeta.page, pageMeta.totalPages, initialKeyword, statusFilter]);
 
   useEffect(() => {
     if (sales || searchTerm === initialKeyword) return;
@@ -403,7 +431,7 @@ export function AdminOrdersClient({
   }, [initialOrders, role]);
 
   async function handleUpdate(id: string, next: string) {
-    if (sales && savingId) return;
+    if (staffQueue && savingId) return;
     const currentOrder = orders.find((item) => item.id === id) ?? (sales ? orderDetails[id] : undefined);
     if (!currentOrder || !next || next === currentOrder.orderStatus) {
       setMessage("Hãy chọn trạng thái tiếp theo trước khi lưu.");
@@ -490,15 +518,16 @@ export function AdminOrdersClient({
     };
     orderDetailCacheRef.current[updated.id] = merged;
     setOrders((current) => current.map((item) => item.id === updated.id ? merged : item)
-      .filter((item) => !sales || statusFilter === "all" || item.orderStatus === statusFilter));
+      .filter((item) => !staffQueue || matchesOrderFilter(item.orderStatus, statusFilter)));
     setOrderDetails((current) => ({ ...current, [updated.id]: merged }));
     setStatusDrafts((current) => ({ ...current, [updated.id]: updated.orderStatus }));
-    if (sales) {
+    if (staffQueue) {
       if (previous.orderStatus !== updated.orderStatus) {
         setStatusCounts((current) => current && ({ ...current,
           [previous.orderStatus]: Math.max(0, (current[previous.orderStatus] ?? 0) - 1),
           [updated.orderStatus]: (current[updated.orderStatus] ?? 0) + 1,
         }));
+        if (warehouse && previous.orderStatus === "CONFIRMED") setPrintableCount((current) => current === undefined ? current : Math.max(0, current - 1));
       }
       router.refresh();
     }
@@ -586,8 +615,8 @@ export function AdminOrdersClient({
     setSalesDetailLoading(false);
   }
 
-  const quickStatuses = role === "WAREHOUSE_STAFF"
-    ? [["CONFIRMED", "Chờ soạn"], ["PACKING", "Đang đóng gói"], ["SHIPPING", "Đã bàn giao"]] as const
+  const quickStatuses = warehouse
+    ? [["WORK_QUEUE", "Cần xử lý"], ["CONFIRMED", "Chờ soạn"], ["PACKING", "Đang đóng gói"], ["SHIPPING", "Đã bàn giao"], ["all", "Tất cả"]] as const
     : [["PENDING_CONFIRMATION", "Chờ xác nhận"], ["SHIPPING", "Đang giao"], ["all", "Tất cả"]] as const;
 
   return (
@@ -601,9 +630,12 @@ export function AdminOrdersClient({
             </p>
           ) : null}
         </div>
-        {role !== "SALES_STAFF" && <button className="admin-btn" type="button" onClick={() => setShowPackingModal(true)}>
-          In phiếu giao hàng
-        </button>}
+        {!sales && <div className="warehouse-print-action">
+          <button className="admin-btn" type="button" disabled={warehouse && (printableCount === undefined || printableCount === 0)} onClick={() => setShowPackingModal(true)}>
+            {warehouse ? `In phiếu chờ soạn (${printableCount ?? "…"})` : "In phiếu giao hàng"}
+          </button>
+          {warehouse && printableCount === 0 && <span className="table-subtle" role="status">Không có đơn chờ soạn để in phiếu.</span>}
+        </div>}
       </div>
       {message ? <p className="action-message">{message}</p> : null}
       {loadError ? <p className="action-message" role="alert">{loadError}</p> : null}
@@ -612,10 +644,9 @@ export function AdminOrdersClient({
         {quickStatuses.map(([status, label]) => (
           <button key={status} className={`admin-btn${statusFilter === status ? "" : " secondary"}`} type="button"
             aria-pressed={statusFilter === status} onClick={() => {
-              const next = !sales && statusFilter === status ? "all" : status;
-              setStatusFilter(next);
-              navigate(1, searchTerm, next);
-            }}>{label}{sales && <span className="order-queue-count">({status === "all" ? allQueueCount ?? "…" : statusCounts ? statusCounts[status] ?? 0 : "…"})</span>}</button>
+              setStatusFilter(status);
+              navigate(1, searchTerm, status);
+            }}>{label}<span className="order-queue-count">({countOrders(statusCounts, status) ?? "…"})</span></button>
         ))}
       </div>}
       {sales ? <form className="sales-order-search" role="search" onSubmit={(event) => { event.preventDefault(); navigate(1, searchTerm); }}>
@@ -632,17 +663,18 @@ export function AdminOrdersClient({
       </form> : <div className="admin-form-grid" style={{ marginBottom: 16 }}>
         <input className="admin-input" aria-label="Tìm theo mã đơn" placeholder="Tìm theo mã đơn" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
         <select className="select" aria-label="Lọc theo trạng thái" value={statusFilter} onChange={(event) => {
-          const status = event.target.value as "all" | (typeof orderStatuses)[number];
+          const status = event.target.value as OrderFilter;
           setStatusFilter(status);
           navigate(1, searchTerm, status);
         }}>
+          {warehouse && <option value="WORK_QUEUE">Cần xử lý</option>}
           <option value="all">Tất cả trạng thái</option>
-          {orderStatuses.filter((status) => role !== "WAREHOUSE_STAFF" || status !== "PENDING_CONFIRMATION").map((status) => <option value={status} key={status}>{orderStatusLabels[status] ?? status}</option>)}
+          {orderStatuses.filter((status) => !warehouse || status !== "PENDING_CONFIRMATION").map((status) => <option value={status} key={status}>{statusLabels[status] ?? status}</option>)}
         </select>
       </div>}
       {!loadError && orders.length === 0 ? (
-        <div className={`empty-state${sales ? " sales-orders-empty" : ""}`}>{sales && statusFilter === "PENDING_CONFIRMATION" && !initialKeyword ? "Không có đơn nào cần xác nhận." : "Không có đơn hàng nào khớp bộ lọc hiện tại."}
-          {sales && initialKeyword && statusFilter !== "all" && <button className="admin-btn secondary" type="button" onClick={() => { setStatusFilter("all"); navigate(1, initialKeyword, "all"); }}>Tìm trong tất cả trạng thái</button>}
+        <div className={`empty-state${staffQueue ? " sales-orders-empty" : ""}`}>{sales && statusFilter === "PENDING_CONFIRMATION" && !initialKeyword ? "Không có đơn nào cần xác nhận." : warehouse && statusFilter === "WORK_QUEUE" && !initialKeyword ? "Không có đơn chờ soạn hoặc đang đóng gói." : "Không có đơn hàng nào khớp bộ lọc hiện tại."}
+          {staffQueue && initialKeyword && statusFilter !== "all" && <button className="admin-btn secondary" type="button" onClick={() => { setStatusFilter("all"); navigate(1, initialKeyword, "all"); }}>Tìm trong tất cả trạng thái</button>}
         </div>
       ) : orders.length > 0 ? (
         <div className="table-scroll">
@@ -651,7 +683,7 @@ export function AdminOrdersClient({
             <tr>
               <th>Mã đơn</th>
               <th>{role === "WAREHOUSE_STAFF" ? "Người nhận" : "Khách hàng"}</th>
-              {sales && <th>Trạng thái</th>}
+              {staffQueue && <th>Trạng thái</th>}
               {role !== "WAREHOUSE_STAFF" && <><th>Thanh toán</th><th>Giá trị</th></>}
               <th>Thao tác</th>
             </tr>

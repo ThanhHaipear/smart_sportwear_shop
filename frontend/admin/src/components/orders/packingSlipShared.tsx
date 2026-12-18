@@ -1,14 +1,6 @@
 import { formatVariantSize } from "@/modules/ui/variant-size";
 import type { AdminOrderResponse } from "@/modules/orders/types";
-
-export const orderStatusLabels: Record<string, string> = {
-  PENDING_CONFIRMATION: "Chờ xác nhận",
-  CONFIRMED: "Đã xác nhận",
-  PACKING: "Đang đóng gói",
-  SHIPPING: "Đang giao",
-  DELIVERED: "Đã giao",
-  CANCELLED: "Đã hủy"
-};
+import { orderStatusLabels, warehouseOrderStatusLabels } from "@/modules/orders/status-labels";
 
 const paymentMethodLabels: Record<string, string> = {
   COD: "Thanh toán khi nhận hàng (COD)",
@@ -35,6 +27,8 @@ export const PACKING_SLIP_STYLES = `
   .ps-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-bottom: 20px; }
   .ps-toolbar a { margin-right: auto; }
   .ps-toolbar button { padding: 8px 16px; border-radius: 6px; border: 1px solid #ccc; background: #f5f5f5; cursor: pointer; font-size: 14px; }
+  .ps-toolbar button:disabled { opacity: .5; cursor: not-allowed; }
+  .ps-cancelled-notice { border: 2px solid #b91c1c; color: #991b1b; font-weight: 800; text-align: center; padding: 10px; margin-bottom: 16px; }
   .ps-toolbar-message { font-size: 14px; color: #257A4D; }
   .ps-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1a1a1a; padding-bottom: 16px; margin-bottom: 20px; }
   .ps-shop { font-size: 20px; font-weight: 800; }
@@ -66,8 +60,10 @@ export const PACKING_SLIP_STYLES = `
   }
 `;
 
-export function PackingSlipContent({ order, pageBreakBefore }: { order: AdminOrderResponse; pageBreakBefore?: boolean }) {
+export function PackingSlipContent({ order, pageBreakBefore, warehouse = false }: { order: AdminOrderResponse; pageBreakBefore?: boolean; warehouse?: boolean }) {
   const address = order.shippingAddress;
+  const labels = warehouse ? warehouseOrderStatusLabels : orderStatusLabels;
+  const cancelled = order.orderStatus === "CANCELLED";
   const codAmount = order.paymentMethod === "COD" && order.paymentStatus === "UNPAID"
     && !["DELIVERED", "CANCELLED"].includes(order.orderStatus) ? order.totalAmount : null;
 
@@ -76,11 +72,13 @@ export function PackingSlipContent({ order, pageBreakBefore }: { order: AdminOrd
       <div className="ps-header">
         <div className="ps-shop">DHQ</div>
         <div className="ps-title">
-          <h1>PHIẾU ĐÓNG GÓI / GIAO HÀNG</h1>
+          <h1>{cancelled ? "CHỨNG TỪ ĐỐI CHIẾU" : "PHIẾU ĐÓNG GÓI / GIAO HÀNG"}</h1>
           <div>Mã đơn: <strong>{order.orderCode}</strong></div>
           <div>Ngày đặt: {new Date(order.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</div>
         </div>
       </div>
+
+      {cancelled && <div className="ps-cancelled-notice">ĐƠN ĐÃ HỦY · CHỈ DÙNG ĐỐI CHIẾU, KHÔNG GIAO HÀNG</div>}
 
       <div className="ps-grid ps-section">
         <div className="ps-box">
@@ -91,7 +89,7 @@ export function PackingSlipContent({ order, pageBreakBefore }: { order: AdminOrd
         </div>
         <div className="ps-box">
           <h2>Thông tin đơn hàng</h2>
-          <p>Trạng thái: {orderStatusLabels[order.orderStatus] ?? order.orderStatus}</p>
+          <p>Trạng thái: {labels[order.orderStatus] ?? order.orderStatus}</p>
           <p>Thanh toán: {paymentMethodLabels[order.paymentMethod] ?? order.paymentMethod}</p>
           <p>Tình trạng thanh toán: {paymentStatusLabels[order.paymentStatus] ?? order.paymentStatus}</p>
           {order.note ? <p>Ghi chú của khách: {order.note}</p> : null}

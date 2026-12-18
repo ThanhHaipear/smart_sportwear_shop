@@ -454,7 +454,7 @@ public class PublicCatalogRepository {
                     or lower(v.size_label) like lower(:like) or lower(v.color_label) like lower(:like))
             """).param("q",q).param("like","%"+q+"%").query(Long.class).single();}
     public List<Map<String,Object>> inventory(String keyword,int limit,int offset){String q=clean(keyword);return jdbc.sql("""
-            select v.id variant_id,p.id product_id,p.name product_name,v.sku,v.size_label,v.color_label,
+            select v.id variant_id,p.id product_id,p.name product_name,p.attributes->>'productType' product_type,v.sku,v.size_label,v.color_label,
                    v.stock_quantity,v.reserved_quantity,v.stock_quantity-v.reserved_quantity available_quantity,
                    v.stock_base_unit,v.stock_units_per_tube,v.stock_tubes_per_case,
                    (select i.secure_url from product_images i where i.product_id=p.id order by i.is_primary desc,i.sort_order,i.id limit 1) thumbnail
@@ -463,7 +463,7 @@ public class PublicCatalogRepository {
                     or lower(v.size_label) like lower(:like) or lower(v.color_label) like lower(:like))
              order by p.name,v.sku limit :limit offset :offset
             """).param("q",q).param("like","%"+q+"%").param("limit",limit).param("offset",offset).query((rs,row)->map(
-            "variantId",uuid(rs,"variant_id"),"productId",uuid(rs,"product_id"),"productName",rs.getString("product_name"),
+            "variantId",uuid(rs,"variant_id"),"productId",uuid(rs,"product_id"),"productName",rs.getString("product_name"),"productType",rs.getString("product_type"),
             "thumbnail",rs.getString("thumbnail"),"sku",rs.getString("sku"),"size",rs.getString("size_label"),
             "color",rs.getString("color_label"),"stockQuantity",rs.getInt("stock_quantity"),
             "reservedQuantity",rs.getInt("reserved_quantity"),"availableQuantity",rs.getInt("available_quantity"),

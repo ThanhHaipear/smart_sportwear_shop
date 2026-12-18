@@ -5,7 +5,9 @@ import { adminEndpoints } from "@/modules/api/endpoints";
 import type { InventoryDocument } from "@/modules/inventory/types";
 import type { AdminUserResponse } from "@/modules/users/types";
 
-const dateTime = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" });
+const dateTime = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+});
 
 export default async function PrintStockDocumentPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ kind?: string }>;

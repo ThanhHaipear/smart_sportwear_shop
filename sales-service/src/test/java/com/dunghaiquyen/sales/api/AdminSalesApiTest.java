@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 class AdminSalesApiTest {
     @Test
@@ -24,6 +26,37 @@ class AdminSalesApiTest {
         var result = new AdminSalesApi(repository).orders(2, 20, "0901234", "PENDING_CONFIRMATION", null, null, null, null, "SALES_STAFF");
 
         assertThat(result.meta()).isEqualTo(Map.of("page", 2, "limit", 20, "total", 23L, "totalPages", 2L, "statusCounts", counts));
+    }
+
+    @Test
+    void warehouseStaffGetsWorkQueueCountsAndGlobalPrintableCount() {
+        SalesAdminRepository repository = mock(SalesAdminRepository.class);
+        Map<String,Long> counts = Map.of("CONFIRMED", 2L, "PACKING", 3L, "SHIPPING", 4L, "CANCELLED", 1L);
+        when(repository.warehouseOrders(20, 0, "DHQ", "WORK_QUEUE", null, null, null))
+                .thenReturn(new SalesAdminRepository.SalesOrderPage(List.of(), 5, counts));
+        when(repository.orderCount(null, "CONFIRMED", null, null, null, null, true)).thenReturn(8L);
+
+        var result = new AdminSalesApi(repository).orders(1, 20, "DHQ", "WORK_QUEUE", null, null, null, null, "WAREHOUSE_STAFF");
+
+        assertThat(result.meta()).isEqualTo(Map.of("page", 1, "limit", 20, "total", 5L, "totalPages", 1L,
+                "statusCounts", counts, "printableCount", 8L));
+    }
+
+    @Test
+    void warehouseBatchSkipsOrdersThatAreNoLongerPrintable() {
+        SalesAdminRepository repository = mock(SalesAdminRepository.class);
+        UUID confirmed = UUID.randomUUID();
+        UUID cancelled = UUID.randomUUID();
+        UUID unavailable = UUID.randomUUID();
+        Map<String,Object> active = Map.of("id", confirmed, "orderStatus", "CONFIRMED");
+        when(repository.order(confirmed, true)).thenReturn(active);
+        when(repository.order(cancelled, true)).thenReturn(Map.of("orderStatus", "CANCELLED"));
+        when(repository.order(unavailable, true)).thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        var result = new AdminSalesApi(repository).packingSlips(
+                new AdminSalesApi.OrderIds(List.of(confirmed, cancelled, unavailable, confirmed)), "WAREHOUSE_STAFF");
+
+        assertThat(result.data()).containsExactly(active);
     }
 
     @Test

@@ -1131,9 +1131,11 @@ a {
 .orders-table th:nth-child(3) { width: 9%; }
 .orders-table th:nth-child(4) { width: 10%; }
 .orders-table th:nth-child(5) { width: 42%; }
-.orders-table--warehouse th:nth-child(1) { width: 26%; }
-.orders-table--warehouse th:nth-child(2) { width: 24%; }
-.orders-table--warehouse th:nth-child(3) { width: 50%; }
+.orders-table--warehouse { table-layout: auto; min-width: 720px; }
+.orders-table--warehouse th:nth-child(1) { width: 23%; }
+.orders-table--warehouse th:nth-child(2) { width: 23%; }
+.orders-table--warehouse th:nth-child(3) { width: 18%; }
+.orders-table--warehouse th:nth-child(4) { width: 36%; }
 .orders-table > tbody > tr:not(.order-detail-row) > td { vertical-align: middle; padding-top: 16px; padding-bottom: 16px; }
 .orders-table > tbody > tr:not(.order-detail-row) > td:first-child strong { overflow-wrap: anywhere; }
 
@@ -1163,6 +1165,9 @@ a {
 .customer-lookup-search label { grid-column: 1 / -1; font-weight: 650; font-size: 14px; }
 .order-queue-count { font-variant-numeric: tabular-nums; }
 .sales-orders-empty .admin-btn { margin-left: 12px; }
+.warehouse-print-action { display: grid; justify-items: end; gap: 6px; }
+.warehouse-print-action .admin-btn:disabled,
+.admin-modal-footer .admin-btn:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
 .order-status-badge {
   display: inline-flex;
   align-items: center;

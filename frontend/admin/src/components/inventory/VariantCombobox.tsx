@@ -4,7 +4,7 @@ import { formatVariantSize, normalizeVariantSize } from "@/modules/ui/variant-si
 import Image from "next/image";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { listInventoryPage } from "@/modules/inventory/browser-api";
-import { formatStockQuantity } from "@/modules/inventory/quantity";
+import { formatStockQuantity, inventoryBaseUnitLabel } from "@/modules/inventory/quantity";
 import { catalogImageSrc } from "@/modules/ui/image-url";
 import type { InventoryItemResponse } from "@/modules/inventory/types";
 import { NO_IMAGE } from "@/modules/ui/placeholder";
@@ -20,11 +20,17 @@ function variantLabel(item: InventoryItemResponse) {
 export function VariantCombobox({
   options,
   value,
-  onChange
+  onChange,
+  inputId,
+  label = "Chọn mã hàng",
+  placeholder = "Tìm mã hàng, tên sản phẩm, kích cỡ, màu"
 }: {
   options: InventoryItemResponse[];
   value: string;
   onChange: (item: InventoryItemResponse) => void;
+  inputId?: string;
+  label?: string;
+  placeholder?: string;
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -79,8 +85,11 @@ export function VariantCombobox({
   return (
     <div className="combobox" ref={containerRef}>
       <input
+        id={inputId}
         className="admin-input combobox-input"
-        placeholder="Tìm mã hàng, tên sản phẩm, kích cỡ, màu"
+        aria-label={label}
+        placeholder={placeholder}
+        title={selected ? variantLabel(selected) : undefined}
         value={open ? query : (selected ? variantLabel(selected) : "")}
         onFocus={() => {
           setQuery("");
@@ -127,7 +136,7 @@ export function VariantCombobox({
                   </span>
                 </span>
                 <span className={`combobox-stock${item.availableQuantity <= 0 ? " empty" : ""}`}>
-                  <strong>{formatStockQuantity(item.availableQuantity, item.packaging?.baseUnit)}</strong>
+                  <strong>{formatStockQuantity(item.availableQuantity, inventoryBaseUnitLabel(item))}</strong>
                   <small>khả dụng</small>
                 </span>
               </button>
