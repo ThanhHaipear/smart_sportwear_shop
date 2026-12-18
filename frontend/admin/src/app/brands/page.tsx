@@ -9,7 +9,7 @@ export default async function BrandsPage() {
       <section className="page-title">
         <div>
           <h1>Thương hiệu</h1>
-          <p>Quản lý thương hiệu hiển thị trên storefront và dùng chung cho toàn bộ catalog sản phẩm.</p>
+          <p>Quản lý thương hiệu của sản phẩm trên cửa hàng trực tuyến.</p>
         </div>
       </section>
 

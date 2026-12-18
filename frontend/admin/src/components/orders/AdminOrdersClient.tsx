@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { formatVariantSize } from "@/modules/ui/variant-size";
 import { Fragment, memo, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link, { useOperationsHref } from "@/components/ui/OperationsNavigation";
@@ -182,12 +183,12 @@ const OrderRow = memo(function OrderRow({
                       {warehouse ? (
                         <>
                           <span>Mã hàng: {item.sku}</span>
-                          <span>Size: {item.size || "—"} · Màu: {item.color || "—"}</span>
+                          <span>Kích cỡ: {formatVariantSize(item.size) || "—"} · Màu: {item.color || "—"}</span>
                           <span>Số lượng: {item.quantity}</span>
                         </>
                       ) : (
                         <>
-                          <span>{item.sku}{item.size ? ` · Size ${item.size}` : ""}{item.color ? ` · ${item.color}` : ""}</span>
+                          <span>{item.sku}{item.size ? ` · Kích cỡ ${formatVariantSize(item.size)}` : ""}{item.color ? ` · ${item.color}` : ""}</span>
                           <span>{Math.round(item.unitPrice).toLocaleString("vi-VN")}₫ × {item.quantity}</span>
                         </>
                       )}

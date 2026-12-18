@@ -1,5 +1,6 @@
 "use client";
 
+import { formatVariantSize, normalizeVariantSize } from "@/modules/ui/variant-size";
 import Image from "next/image";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { listInventoryPage } from "@/modules/inventory/browser-api";
@@ -9,7 +10,7 @@ import type { InventoryItemResponse } from "@/modules/inventory/types";
 import { NO_IMAGE } from "@/modules/ui/placeholder";
 
 function variantLabel(item: InventoryItemResponse) {
-  const variant = item.size || item.color ? ` · ${item.size ?? "-"}/${item.color ?? "-"}` : "";
+  const variant = item.size || item.color ? ` · ${formatVariantSize(item.size) || "-"}/${item.color ?? "-"}` : "";
   return `${item.sku} · ${item.productName}${variant}`;
 }
 
@@ -43,7 +44,7 @@ export function VariantCombobox({
     const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
-        const page = await listInventoryPage(1, 20, deferredQuery.trim() || undefined);
+        const page = await listInventoryPage(1, 20, normalizeVariantSize(deferredQuery.trim()) || undefined);
         if (!cancelled) setResults(page.items);
       } catch {
         if (!cancelled) setResults([]);
@@ -79,7 +80,7 @@ export function VariantCombobox({
     <div className="combobox" ref={containerRef}>
       <input
         className="admin-input combobox-input"
-        placeholder="Tìm SKU, sản phẩm, size, màu..."
+        placeholder="Tìm mã hàng, tên sản phẩm, kích cỡ, màu"
         value={open ? query : (selected ? variantLabel(selected) : "")}
         onFocus={() => {
           setQuery("");
@@ -122,7 +123,7 @@ export function VariantCombobox({
                   <strong>{item.productName}</strong>
                   <span className="table-subtle">
                     {item.sku}
-                    {item.size || item.color ? ` · ${item.size ?? "-"}/${item.color ?? "-"}` : ""}
+                    {item.size || item.color ? ` · ${formatVariantSize(item.size) || "-"}/${item.color ?? "-"}` : ""}
                   </span>
                 </span>
                 <span className={`combobox-stock${item.availableQuantity <= 0 ? " empty" : ""}`}>

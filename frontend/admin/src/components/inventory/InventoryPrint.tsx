@@ -1,5 +1,6 @@
 "use client";
 
+import { formatVariantSize } from "@/modules/ui/variant-size";
 import Link from "@/components/ui/OperationsNavigation";
 import { formatDocumentQuantity, formatStockQuantity } from "@/modules/inventory/quantity";
 import type { EnteredInventoryQuantity } from "@/modules/inventory/types";
@@ -42,9 +43,9 @@ export function InventoryPrint({ title, code, backHref, lines, fields, note, inb
       </header>
       <dl>{fields.map((field) => <div key={field.label}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}</dl>
       <table>
-        <thead><tr><th>SKU</th><th>Sản phẩm</th><th>Size / màu</th><th>Số lượng</th>{inbound && <th>Thực nhận</th>}</tr></thead>
+        <thead><tr><th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th><th>Sản phẩm</th><th>Kích cỡ / màu</th><th>Số lượng</th>{inbound && <th>Thực nhận</th>}</tr></thead>
         <tbody>{lines.map((line) => <tr key={line.id}><td>{line.sku}</td><td>{line.productName}</td>
-          <td>{line.size ?? "–"} / {line.color ?? "–"}</td><td>{formatDocumentQuantity(line.quantity, line.entered)}</td>
+          <td>{formatVariantSize(line.size) || "–"} / {line.color ?? "–"}</td><td>{formatDocumentQuantity(line.quantity, line.entered)}</td>
           {inbound && <td>{line.receivedAt}</td>}
         </tr>)}</tbody>
       </table>

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatVariantSize, normalizeVariantSize } from "@/modules/ui/variant-size";
 import Link from "@/components/ui/OperationsNavigation";
 import { useCallback, useRef, useState } from "react";
 import { adjustStock, getInventoryDocument, listInventoryAdjustmentBatches, listInventoryDocuments, listInventoryPage } from "@/modules/inventory/browser-api";
@@ -90,7 +91,7 @@ function CurrentStock({ initial }: { initial: InventoryPage<InventoryItemRespons
   const [search, setSearch] = useState("");
   const [version, setVersion] = useState(0);
   const [adjusting, setAdjusting] = useState(false);
-  const fetchStock = useCallback(() => listInventoryPage(page, 25, keyword || undefined), [page, keyword]);
+  const fetchStock = useCallback(() => listInventoryPage(page, 25, normalizeVariantSize(keyword) || undefined), [page, keyword]);
   const { data, error } = useInventoryData(fetchStock, page === 1 && !keyword ? initial : null, version);
   return (
     <section className="card panel">
@@ -100,22 +101,22 @@ function CurrentStock({ initial }: { initial: InventoryPage<InventoryItemRespons
       </div>
       {adjusting && <AdjustStock options={data?.items ?? []} onSaved={() => setVersion((value) => value + 1)} />}
       <form className="admin-inline-form wrap" onSubmit={(event) => { event.preventDefault(); setPage(1); setKeyword(search.trim()); }}>
-        <input className="admin-input" aria-label="Tìm tồn kho" placeholder="SKU, sản phẩm, size hoặc màu" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input className="admin-input" aria-label="Tìm tồn kho" placeholder="Mã hàng, tên sản phẩm, kích cỡ hoặc màu" value={search} onChange={(event) => setSearch(event.target.value)} />
         <button className="admin-btn secondary">Tìm</button>
       </form>
       {error && <p role="alert">{error}</p>}
       <div className="table-scroll">
         <table className="data-table">
-          <thead><tr><th>SKU</th><th>Sản phẩm</th><th>Size / màu</th><th>Tồn thực</th><th>Đang giữ</th><th>Khả dụng</th></tr></thead>
+          <thead><tr><th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th><th>Sản phẩm</th><th>Kích cỡ / màu</th><th>Tồn thực</th><th>Đang giữ</th><th>Khả dụng</th></tr></thead>
           <tbody>{data?.items.map((item) => <tr key={item.variantId}>
-            <td>{item.sku}</td><td>{item.productName}</td><td>{item.size ?? "–"} / {item.color ?? "–"}</td>
+            <td>{item.sku}</td><td>{item.productName}</td><td>{formatVariantSize(item.size) || "–"} / {item.color ?? "–"}</td>
             <td>{formatStockQuantity(item.stockQuantity, item.packaging?.baseUnit)}</td>
             <td>{formatStockQuantity(item.reservedQuantity, item.packaging?.baseUnit)}</td>
             <td>{formatStockQuantity(item.availableQuantity, item.packaging?.baseUnit)}</td>
           </tr>)}</tbody>
         </table>
       </div>
-      {data?.items.length === 0 && <p>Không tìm thấy SKU.</p>}
+      {data?.items.length === 0 && <p>Không tìm thấy mã hàng phù hợp.</p>}
       {data && <InventoryPager meta={data.meta} onPage={setPage} />}
     </section>
   );

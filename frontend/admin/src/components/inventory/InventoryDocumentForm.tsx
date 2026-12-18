@@ -1,5 +1,6 @@
 "use client";
 
+import { formatVariantSize } from "@/modules/ui/variant-size";
 import Link from "@/components/ui/OperationsNavigation";
 import { useState } from "react";
 import { postInventoryDocument, saveInventoryDraft } from "@/modules/inventory/browser-api";
@@ -71,7 +72,7 @@ export function InventoryDocumentForm({ id, kind: initialKind, initial, options,
     if (busy) return;
     if (lines.some((line) => !line.variantId || !Number.isInteger(line.quantity) || line.quantity < 1)) {
       setFailed(true);
-      setMessage("Hãy chọn SKU và nhập số lượng dương cho từng dòng.");
+      setMessage("Hãy chọn mã hàng và nhập số lượng lớn hơn 0 cho từng dòng.");
       return;
     }
     if (lines.some((line) => line.quantity * (line.unitFactor ?? 1) > MAX_STOCK_QUANTITY)) {
@@ -139,9 +140,9 @@ export function InventoryDocumentForm({ id, kind: initialKind, initial, options,
       {document.header.relatedOrderCode && <p><strong>Mã đơn gốc</strong> · <Link href={`/orders?keyword=${encodeURIComponent(document.header.relatedOrderCode)}`}>{document.header.relatedOrderCode}</Link></p>}
       {document.header.note && <p>{document.header.note}</p>}
       <div className="table-scroll"><table className="data-table">
-        <thead><tr><th>SKU</th><th>Sản phẩm</th><th>Size / màu</th><th>Số lượng</th>{inbound && <th>Thực nhận</th>}</tr></thead>
+        <thead><tr><th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th><th>Sản phẩm</th><th>Kích cỡ / màu</th><th>Số lượng</th>{inbound && <th>Thực nhận</th>}</tr></thead>
         <tbody>{document.lines.map((line) => <tr key={line.id}><td>{line.sku}</td><td>{line.productName}</td>
-          <td>{line.size ?? "–"} / {line.color ?? "–"}</td><td>{formatDocumentQuantity(line.quantity, line.entered)}</td>
+          <td>{formatVariantSize(line.size) || "–"} / {line.color ?? "–"}</td><td>{formatDocumentQuantity(line.quantity, line.entered)}</td>
           {inbound && <td>{stockTime.format(new Date(line.occurredAt))}</td>}
         </tr>)}</tbody>
       </table></div>
@@ -196,7 +197,7 @@ export function InventoryDocumentForm({ id, kind: initialKind, initial, options,
         <div className="admin-inline-form wrap">
           <button type="button" className="admin-btn secondary" disabled={lines.length >= 100} onClick={() => {
             setLines((current) => [...current, { key: crypto.randomUUID(), variantId: "", quantity: 1, time: "" }]); setDirty(true);
-          }}>Thêm SKU</button>
+          }}>Thêm mặt hàng</button>
           <button className="admin-btn secondary" disabled={!dirty}>Lưu nháp</button>
           <button type="button" className="admin-btn" disabled={!document || dirty} onClick={() => {
             if (document && !busy) void run(() => postInventoryDocument(id, document.header.revision), "Đã chốt phiếu và cập nhật tồn kho.");

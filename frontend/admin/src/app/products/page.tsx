@@ -17,7 +17,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <section className="page-title">
         <div>
           <h1>Sản phẩm</h1>
-          <p>Quản lý catalog thật: tạo, sửa, thêm biến thể và quản lý ảnh trực tiếp qua API admin.</p>
+          <p>Tạo, chỉnh sửa sản phẩm, quản lý hình ảnh và các phiên bản màu sắc, kích cỡ.</p>
         </div>
       </section>
 

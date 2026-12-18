@@ -1,6 +1,7 @@
 ﻿
 "use client";
 
+import { formatVariantSize, normalizeVariantSize } from "@/modules/ui/variant-size";
 import Image from "next/image";
 import Link from "@/components/ui/OperationsNavigation";
 import { useRouter } from "next/navigation";
@@ -131,7 +132,7 @@ function groupVariantsByColor(variants: ProductVariantResponse[]): Array<[string
 
 const fieldLabelMap: Record<string, string> = {
   name: "Tên sản phẩm",
-  slug: "Slug",
+  slug: "Mã đường dẫn",
   categoryId: "Danh mục",
   brandId: "Thương hiệu",
   shortDescription: "Mô tả ngắn",
@@ -141,7 +142,7 @@ const fieldLabelMap: Record<string, string> = {
   productType: "Loại sản phẩm",
   dataSource: "Nguồn dữ liệu",
   status: "Trạng thái",
-  sku: "SKU",
+  sku: "Mã hàng",
   size: "Kích cỡ",
   color: "Màu sắc",
   price: "Giá bán",
@@ -330,7 +331,7 @@ const VariantEditorCard = memo(function VariantEditorCard({
   return (
     <tr title={variant.sku}>
       <td>
-        <input className="admin-input" value={draft.size} onChange={(event) => onDraftChange({ size: event.target.value })} />
+        <input className="admin-input" value={formatVariantSize(draft.size)} onChange={(event) => onDraftChange({ size: normalizeVariantSize(event.target.value) })} />
       </td>
       <td>
         <input className="admin-input" type="number" min={0} value={draft.price} onChange={(event) => onDraftChange({ price: event.target.value })} />
@@ -339,7 +340,7 @@ const VariantEditorCard = memo(function VariantEditorCard({
         <select className="select" value={draft.status} onChange={(event) => onDraftChange({ status: event.target.value })}>
           {variantStatusOptions.map((item) => (
             <option value={item} key={item}>
-              {item}
+              {item === "OUT_OF_STOCK" ? "Hết hàng" : productStatusLabels[item]}
             </option>
           ))}
         </select>
@@ -462,7 +463,7 @@ export function AdminProductsCatalogClient({
 
     return selectedProduct?.image ?? PRODUCT_THUMB_FALLBACK;
   }, [detail, selectedProduct, selectedProductId]);
-  const parsedGenSizes = parseCsvList(genSizes);
+  const parsedGenSizes = Array.from(new Set(parseCsvList(genSizes).map(normalizeVariantSize)));
   const missingCategorySetup = categories.length === 0;
   const missingBrandSetup = brands.length === 0;
   const editorReady = !selectedProductId || detail?.id === selectedProductId;
@@ -657,12 +658,12 @@ export function AdminProductsCatalogClient({
 
   function handleGenerateMatrix() {
     const colors = parseCsvList(genColors);
-    const sizes = parseCsvList(genSizes);
+    const sizes = parsedGenSizes;
     const colorList = colors.length ? colors : [""];
     const sizeList = sizes.length ? sizes : [""];
 
     if (colorList.length === 1 && colorList[0] === "" && sizeList.length === 1 && sizeList[0] === "") {
-      setMessage("Hãy nhập ít nhất một size hoặc một màu để tạo bảng biến thể.");
+      setMessage("Hãy nhập ít nhất một kích cỡ hoặc một màu để tạo bảng biến thể.");
       return;
     }
 
@@ -687,7 +688,7 @@ export function AdminProductsCatalogClient({
 
     if (rows.length === 0) {
       setGenRows([]);
-      setMessage("Tất cả tổ hợp màu/size này đã tồn tại — không có biến thể mới để tạo.");
+      setMessage("Tất cả tổ hợp màu/kích cỡ này đã tồn tại — không có biến thể mới để tạo.");
       return;
     }
 
@@ -862,7 +863,7 @@ export function AdminProductsCatalogClient({
 
   async function handleUploadImage() {
     if (!selectedProductId) {
-      setMessage("Hãy tạo sản phẩm trước khi upload ảnh.");
+      setMessage("Hãy tạo sản phẩm trước khi tải ảnh lên.");
       return;
     }
 
@@ -902,7 +903,7 @@ export function AdminProductsCatalogClient({
         }));
       } catch (error) {
         failedIds.add(item.id);
-        const errorMessage = extractError(error, "Không upload được ảnh");
+        const errorMessage = extractError(error, "Không tải được ảnh lên");
         setUploadForm((current) => ({
           ...current,
           files: current.files.map((candidate) =>
@@ -916,11 +917,11 @@ export function AdminProductsCatalogClient({
       if (uploadedCount > 0) await refreshDetail(selectedProductId);
       setMessage(
         failedIds.size
-          ? `Đã upload ${uploadedCount}/${queue.length} ảnh. ${failedIds.size} ảnh lỗi được giữ lại để thử lại.`
+          ? `Đã tải lên ${uploadedCount}/${queue.length} ảnh. ${failedIds.size} ảnh lỗi được giữ lại để thử lại.`
            : `Đã lưu ${uploadedCount} ảnh. Kết quả tìm bằng ảnh sẽ cập nhật sau khi lập chỉ mục.`
       );
     } catch (error) {
-      setMessage(`Đã upload ${uploadedCount} ảnh nhưng chưa tải lại được thư viện ảnh. ${extractError(error, "Hãy tải lại trang.")}`);
+      setMessage(`Đã tải lên ${uploadedCount} ảnh nhưng chưa tải lại được thư viện ảnh. ${extractError(error, "Hãy tải lại trang.")}`);
     } finally {
       setSaving(null);
     }
@@ -1047,7 +1048,7 @@ export function AdminProductsCatalogClient({
         <div className="admin-form-grid" style={{ marginBottom: 16 }}>
           <input
             className="admin-input"
-            placeholder="Tìm theo tên, SKU, danh mục hoặc thương hiệu"
+            placeholder="Tìm theo tên, mã hàng, danh mục hoặc thương hiệu"
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
           />
@@ -1072,7 +1073,7 @@ export function AdminProductsCatalogClient({
               <thead>
                 <tr>
                   <th>Sản phẩm</th>
-                  <th>SKU</th>
+                  <th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th>
                   <th>Tồn</th>
                   <th>Trạng thái</th>
                 </tr>
@@ -1264,7 +1265,7 @@ export function AdminProductsCatalogClient({
                 <summary>Thông tin bổ sung</summary>
                 <div className="admin-form-grid">
                   <label className="product-field">
-                    Đường dẫn (slug)
+                    Mã đường dẫn
                     <input className="admin-input" required value={productForm.slug} onChange={(event) => {
                       setSlugDirty(true);
                       setProductForm((current) => ({ ...current, slug: event.target.value }));
@@ -1275,7 +1276,7 @@ export function AdminProductsCatalogClient({
                     <select className="select" value={productForm.gender} onChange={(event) => setProductForm((current) => ({ ...current, gender: event.target.value }))}>
                       <option value="">Không phân loại</option>
                       {productForm.gender && !genderOptions.some((item) => item === productForm.gender) ? <option value={productForm.gender}>{productForm.gender}</option> : null}
-                      {genderOptions.map((item) => <option value={item} key={item}>{item === "MEN" ? "Nam" : item === "WOMEN" ? "Nữ" : "Unisex"}</option>)}
+                      {genderOptions.map((item) => <option value={item} key={item}>{item === "MEN" ? "Nam" : item === "WOMEN" ? "Nữ" : "Nam và nữ"}</option>)}
                     </select>
                   </label>
                   <label className="product-field">
@@ -1311,19 +1312,19 @@ export function AdminProductsCatalogClient({
 
           {editorReady && activeTab === "variants" ? (
             <div className="editor-panel">
-              <p className="table-subtle">SKU mới bắt đầu với tồn kho bằng 0. Để nhập hàng, vào <Link href="/inventory"><u>Tồn kho</u></Link> và chốt phiếu nhập.</p>
+              <p className="table-subtle">Mỗi mã hàng (SKU) là một phiên bản màu sắc, kích cỡ riêng. Mã hàng mới có số lượng tồn bằng 0. Để nhập hàng, vào <Link href="/inventory"><u>Tồn kho</u></Link> và chốt phiếu nhập.</p>
               <details className="product-editor-details">
-                <summary>Tạo nhiều biến thể theo màu và size</summary>
+                <summary>Tạo nhiều biến thể theo màu và kích cỡ</summary>
                 <p className="table-subtle" style={{ marginBottom: 10 }}>
-                  Nhập nhiều màu và size (cách nhau bằng dấu phẩy) → hệ thống tạo mọi tổ hợp. Bỏ trống màu nếu sản phẩm chỉ khác size.
+                  Nhập nhiều màu và kích cỡ (cách nhau bằng dấu phẩy) → hệ thống tạo mọi tổ hợp. Bỏ trống màu nếu sản phẩm chỉ khác kích cỡ.
                 </p>
                 <div className="admin-form-grid">
                   <input className="admin-input" placeholder="Màu (vd: All Black, Red, White)" value={genColors} onChange={(event) => setGenColors(event.target.value)} />
-                  <input className="admin-input" placeholder="Size (vd: S, M, L, XL)" value={genSizes} onChange={(event) => setGenSizes(event.target.value)} />
-                  <input className="admin-input" placeholder="Mã SKU cơ sở (tự sinh nếu trống)" value={genBaseSku} onChange={(event) => setGenBaseSku(event.target.value)} />
+                  <input className="admin-input" placeholder="Kích cỡ (vd: S, M, L, XL)" value={genSizes} onChange={(event) => setGenSizes(event.target.value)} />
+                  <input className="admin-input" placeholder="Mã hàng cơ sở (tự sinh nếu trống)" value={genBaseSku} onChange={(event) => setGenBaseSku(event.target.value)} />
                 </div>
                 <div className="variant-chip-toolbar">
-                  <span className="table-subtle">Size nhanh:</span>
+                  <span className="table-subtle">Chọn nhanh kích cỡ</span>
                   {quickSizeOptions.map((size) => (
                     <button
                       type="button"
@@ -1333,10 +1334,10 @@ export function AdminProductsCatalogClient({
                         const next = new Set(parsedGenSizes);
                         if (next.has(size)) next.delete(size);
                         else next.add(size);
-                        setGenSizes(Array.from(next).join(", "));
+                        setGenSizes(Array.from(next, formatVariantSize).join(", "));
                       }}
                     >
-                      {size}
+                      {formatVariantSize(size)}
                     </button>
                   ))}
                 </div>
@@ -1359,8 +1360,8 @@ export function AdminProductsCatalogClient({
                         <thead>
                           <tr>
                             <th>Màu</th>
-                            <th>Size</th>
-                            <th>SKU</th>
+                            <th>Kích cỡ</th>
+                            <th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th>
                             <th>Giá bán</th>
                             <th />
                           </tr>
@@ -1369,7 +1370,7 @@ export function AdminProductsCatalogClient({
                           {genRows.map((row) => (
                             <tr key={row.key}>
                               <td>{row.color || "—"}</td>
-                              <td>{row.size || "—"}</td>
+                              <td>{formatVariantSize(row.size) || "—"}</td>
                               <td>
                                 <input className="admin-input" value={row.sku} onChange={(event) => updateGenRow(row.key, { sku: event.target.value })} />
                               </td>
@@ -1397,12 +1398,12 @@ export function AdminProductsCatalogClient({
               <details className="product-editor-details" open={!detail?.variants.length}>
                 <summary>Thêm một biến thể</summary>
                 <div className="admin-form-grid">
-                  <input className="admin-input" aria-label="SKU" placeholder="SKU (tự sinh)" value={variantForm.sku} onChange={(event) => {
+                  <input className="admin-input" aria-label="Mã hàng" placeholder="Mã hàng (tự sinh)" value={variantForm.sku} onChange={(event) => {
                     setVariantSkuDirty(event.target.value.trim().length > 0);
                     setVariantForm((current) => ({ ...current, sku: event.target.value }));
                   }} />
-                  <input className="admin-input" aria-label="Kích cỡ" placeholder="Size (nếu có)" value={variantForm.size} onChange={(event) => {
-                    const size = event.target.value;
+                  <input className="admin-input" aria-label="Kích cỡ" placeholder="Kích cỡ (nếu có)" value={formatVariantSize(variantForm.size)} onChange={(event) => {
+                    const size = normalizeVariantSize(event.target.value);
                     setVariantForm((current) => ({
                       ...current,
                       size,
@@ -1434,13 +1435,13 @@ export function AdminProductsCatalogClient({
                     <div className="variant-color-group" key={color || "__no_color__"}>
                       <div className="variant-color-head">
                         <span className="editor-subcard-title">Màu: {color || "— (chưa đặt màu)"}</span>
-                        <span className="tab-count">{variantsInColor.length} size</span>
+                        <span className="tab-count">{variantsInColor.length} kích cỡ</span>
                       </div>
                       <div className="variant-size-table-wrap">
                         <table className="variant-size-table">
                           <thead>
                             <tr>
-                              <th>Size</th>
+                              <th>Kích cỡ</th>
                               <th>Giá bán</th>
                               <th>Giá so sánh</th>
                               <th>Trạng thái</th>
@@ -1491,7 +1492,7 @@ export function AdminProductsCatalogClient({
                       {uploadForm.files.map((item, index) => (
                         <div key={item.id} style={{ marginTop: 6 }}>
                           {index + 1}. {item.file.name} · {item.width}×{item.height} px · {(item.file.size / 1024 / 1024).toFixed(2)} MB
-                          {item.status === "uploading" ? " · Đang upload..." : item.status === "failed" ? " · Upload lỗi" : ""}
+                          {item.status === "uploading" ? " · Đang tải ảnh..." : item.status === "failed" ? " · Tải ảnh lỗi" : ""}
                           {item.warning ? <div style={{ color: "var(--admin-warning, #b45309)" }}>{item.warning}</div> : null}
                           {item.error ? <div style={{ color: "var(--admin-danger, #b91c1c)" }}>{item.error}</div> : null}
                         </div>
@@ -1501,8 +1502,8 @@ export function AdminProductsCatalogClient({
                   <details className="product-editor-details admin-form-full">
                     <summary>Tùy chọn ảnh</summary>
                     <div className="admin-form-grid">
-                      <input className="admin-input" placeholder="Mô tả chung cho các ảnh (alt text)" value={uploadForm.altText} onChange={(event) => setUploadForm((current) => ({ ...current, altText: event.target.value }))} />
-                      <select className="admin-input" aria-label="Màu áp dụng cho ảnh upload" value={uploadForm.color} onChange={(event) => setUploadForm((current) => ({ ...current, color: event.target.value }))}>
+                      <input className="admin-input" placeholder="Mô tả chung cho các ảnh" value={uploadForm.altText} onChange={(event) => setUploadForm((current) => ({ ...current, altText: event.target.value }))} />
+                      <select className="admin-input" aria-label="Màu áp dụng cho ảnh tải lên" value={uploadForm.color} onChange={(event) => setUploadForm((current) => ({ ...current, color: event.target.value }))}>
                         <option value="">Dùng chung cho mọi màu</option>
                         {Array.from(new Set((detail?.variants ?? []).map((v) => v.color).filter((c): c is string => Boolean(c)))).map((c) => (
                           <option value={c} key={c}>{c}</option>

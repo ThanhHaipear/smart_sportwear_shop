@@ -19,7 +19,7 @@ export default function AdminDashboard() {
       <section className="page-title">
         <div>
           <h1>Tổng quan vận hành</h1>
-          <p>Dashboard quản trị đơn hàng, tồn kho và sản phẩm cho Điểm Đến Thể Thao.</p>
+          <p>Theo dõi đơn hàng, tồn kho và sản phẩm của Điểm Đến Thể Thao.</p>
         </div>
       </section>
 
@@ -54,7 +54,7 @@ async function DashboardKpis() {
     },
     {
       label: "Cảnh báo kho",
-      value: overview ? `${overview.lowStockCount} SKU` : "—",
+      value: overview ? `${overview.lowStockCount} mã hàng` : "—",
       trend: overview && overview.lowStockCount > 0 ? "Cần nhập thêm" : "Tồn kho ổn định",
       icon: Package,
       warn: (overview?.lowStockCount ?? 0) > 0,
@@ -121,7 +121,7 @@ async function DashboardCharts() {
         <table className="data-table">
           <thead>
             <tr>
-              <th>SKU</th>
+              <th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th>
               <th>Sản phẩm</th>
               <th>Tồn khả dụng</th>
               <th>Trạng thái</th>

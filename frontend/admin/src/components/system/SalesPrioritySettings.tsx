@@ -151,7 +151,7 @@ export function SalesPrioritySettings({ initial, initialCandidates, initialSearc
           <form className={styles.filters} onSubmit={applyFilters}>
             <div className={styles.search}>
               <label className={styles.keyword}>Tìm sản phẩm
-                <input className="admin-input" placeholder="Tên sản phẩm hoặc SKU"
+                <input className="admin-input" placeholder="Tên sản phẩm hoặc mã hàng"
                   value={typedKeyword} onChange={(event) => setTypedKeyword(event.target.value)} />
               </label>
               <label>Ngày nhập

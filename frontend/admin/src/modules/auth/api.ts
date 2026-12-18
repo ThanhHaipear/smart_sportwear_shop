@@ -31,3 +31,7 @@ export async function adminLogout(refreshToken: string): Promise<void> {
     body: JSON.stringify({ refreshToken })
   });
 }
+
+export function getAdminProfile(signal?: AbortSignal): Promise<AdminUser> {
+  return browserApiRequest<AdminUser>("/api/v1/users/me", { signal, cache: "no-store" });
+}

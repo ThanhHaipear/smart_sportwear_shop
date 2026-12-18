@@ -344,12 +344,12 @@ export function AdminDiscounts({ categories, products }: { categories: Target[];
         </section>}
       {editing && preview && <section ref={previewRef} className="card panel" aria-live="polite" style={{ scrollMarginTop: "5rem" }}>
         <h2>Xem trước</h2>
-        <p>{preview.productCount} sản phẩm · {preview.variantCount} SKU giảm giá · {preview.invalidCount} SKU có giá dưới 1 ₫</p>
+        <p>{preview.productCount} sản phẩm · {preview.variantCount} mã hàng giảm giá · {preview.invalidCount} mã hàng có giá dưới 1 ₫</p>
         <p>Giá hiệu lực dự kiến lúc {timestamp.format(new Date(preview.previewAt))} (UTC+7).</p>
         {preview.conflicts.length > 0 && <p>Trùng lịch và phạm vi với {preview.conflicts.map((item) =>
           item.canStack ? `${item.name} (có thể cộng dồn)` : item.name).join(", ")}.</p>}
         <div style={{ overflowX: "auto" }}><table className="data-table">
-          <thead><tr><th>Sản phẩm</th><th>SKU</th><th>Giá trước</th><th>Giá nếu áp dụng riêng</th><th>Giá hiệu lực dự kiến</th></tr></thead>
+          <thead><tr><th>Sản phẩm</th><th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th><th>Giá trước</th><th>Giá nếu áp dụng riêng</th><th>Giá hiệu lực dự kiến</th></tr></thead>
           <tbody>{preview.rows.map((row) => <tr key={`${row.productId}-${row.sku}`}>
             <td>{row.productName}</td><td>{row.sku}</td><td>{money.format(row.basePrice)}</td>
             <td>{row.proposedPrice < 1 ? "Mức giảm không hợp lệ" : row.proposedPrice >= row.basePrice ? "Giữ giá hiện tại" : money.format(row.proposedPrice)}</td>

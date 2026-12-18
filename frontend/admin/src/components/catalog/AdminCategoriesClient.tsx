@@ -161,7 +161,7 @@ export function AdminCategoriesClient({ initialItems }: { initialItems: Category
         <div className="panel-header">
           <div>
             <h2>Danh sách danh mục</h2>
-            <p className="panel-copy">Quản lý danh mục dùng chung cho storefront và toàn bộ sản phẩm.</p>
+            <p className="panel-copy">Quản lý danh mục trên cửa hàng trực tuyến.</p>
           </div>
           <button className="admin-btn" type="button" onClick={startCreate}>
             Tạo danh mục
@@ -178,7 +178,7 @@ export function AdminCategoriesClient({ initialItems }: { initialItems: Category
                 <th>Tên</th>
                 <th>Loại</th>
                 <th>Cha</th>
-                <th>Slug</th>
+                <th>Mã đường dẫn</th>
                 <th>Trạng thái</th>
               </tr>
             </thead>
@@ -205,7 +205,7 @@ export function AdminCategoriesClient({ initialItems }: { initialItems: Category
         <div className="panel-header">
           <div>
             <h2>{selectedId ? "Cập nhật danh mục" : "Tạo danh mục mới"}</h2>
-            <p className="panel-copy">Slug có thể nhập tay hoặc tự sinh theo tên khi bạn chưa chỉnh thủ công.</p>
+            <p className="panel-copy">Mã đường dẫn dùng trong địa chỉ trang web, được tạo tự động theo tên hoặc có thể chỉnh sửa.</p>
           </div>
         </div>
         {message ? <p className="action-message">{message}</p> : null}
@@ -229,7 +229,7 @@ export function AdminCategoriesClient({ initialItems }: { initialItems: Category
           />
           <input
             className="admin-input"
-            placeholder="Slug"
+            placeholder="Mã đường dẫn"
             value={form.slug}
             onChange={(event) => {
               setSlugDirty(true);

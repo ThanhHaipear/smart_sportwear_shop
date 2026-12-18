@@ -16,15 +16,17 @@ import { Star } from "@phosphor-icons/react/Star";
 import { TreeStructure } from "@phosphor-icons/react/TreeStructure";
 import { TShirt } from "@phosphor-icons/react/TShirt";
 import { Users } from "@phosphor-icons/react/Users";
+import { UserCircle } from "@phosphor-icons/react/UserCircle";
+import { SidebarSimple } from "@phosphor-icons/react/SidebarSimple";
 import { X } from "@phosphor-icons/react/X";
 import Image from "next/image";
 import Link, { useOperationsHref, useOperationsPathname } from "@/components/ui/OperationsNavigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { adminLogout } from "@/modules/auth/api";
+import { adminLogout, getAdminProfile, type AdminUser } from "@/modules/auth/api";
 import { clearAuthSession, getBrowserSession } from "@/modules/auth/session";
 
-import { canOpenOperationsPage, type OperationsRole } from "@/modules/auth/operations";
+import { canOpenOperationsPage, operationsRoleLabels, type OperationsRole } from "@/modules/auth/operations";
 
 type NavItem = {
   label: string;
@@ -52,7 +54,7 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    title: "Catalog",
+    title: "Hàng hóa",
     items: [
       { label: "Sản phẩm", href: "/products", icon: TShirt },
       { label: "Đánh giá sản phẩm", href: "/reviews", icon: Star },
@@ -71,30 +73,6 @@ const navGroups: NavGroup[] = [
   },
 ];
 
-function getPageMeta(pathname: string) {
-  const metaByPrefix = [
-    { prefix: "/orders", title: "Đơn hàng", subtitle: "Theo dõi vòng đời đơn, thanh toán và tiến độ xử lý." },
-    { prefix: "/customer-lookup", title: "Tra cứu khách hàng", subtitle: "Xem lịch sử đơn hàng theo tài khoản." },
-    { prefix: "/inventory", title: "Tồn kho", subtitle: "Kiểm soát nhập xuất, điều chỉnh và cảnh báo SKU tồn thấp." },
-    { prefix: "/products", title: "Sản phẩm", subtitle: "Quản lý thông tin sản phẩm, SKU, ảnh và dữ liệu nguồn." },
-    { prefix: "/reviews", title: "Đánh giá sản phẩm", subtitle: "Duyệt đánh giá trước khi hiển thị trên trang sản phẩm." },
-    { prefix: "/discounts", title: "Giảm giá", subtitle: "Quản lý chương trình giảm giá theo lịch." },
-    { prefix: "/categories", title: "Danh mục", subtitle: "Sắp xếp hệ thống danh mục để storefront và tìm kiếm rõ ràng hơn." },
-    { prefix: "/brands", title: "Thương hiệu", subtitle: "Tập trung quản trị thương hiệu, nhận diện và trạng thái hiển thị." },
-    { prefix: "/customers", title: "Khách hàng", subtitle: "Theo dõi tình trạng tài khoản và phân loại người dùng." },
-    { prefix: "/reports", title: "Báo cáo", subtitle: "Xem snapshot kinh doanh theo thời gian thực từ backend." },
-    { prefix: "/audit-logs", title: "Nhật ký", subtitle: "Theo dõi mọi thao tác nhạy cảm để kiểm soát vận hành." },
-    { prefix: "/returns", title: "Đổi trả", subtitle: "Xử lý hoàn hàng, hoàn tiền và các case hậu mãi." },
-    { prefix: "/users-roles", title: "Phân quyền", subtitle: "Điều chỉnh vai trò nội bộ và quyền vận hành hệ thống." },
-    { prefix: "/system-config", title: "Cấu hình", subtitle: "Quản lý các tham số vận hành thuộc schema V2." },
-  ];
-
-  return metaByPrefix.find((item) => pathname.startsWith(item.prefix)) ?? {
-    title: "Tổng quan",
-    subtitle: "Bảng điều hành trung tâm cho toàn bộ vận hành của cửa hàng.",
-  };
-}
-
 export function Sidebar({ open, onClose, role }: { open: boolean; onClose: () => void; role: OperationsRole | null }) {
   const pathname = useOperationsPathname();
   const navRef = useRef<HTMLElement>(null);
@@ -105,7 +83,7 @@ export function Sidebar({ open, onClose, role }: { open: boolean; onClose: () =>
   }, [pathname, role]);
 
   return (
-    <aside className={`sidebar${open ? " is-open" : ""}`}>
+    <aside id="operations-sidebar" className={`sidebar${open ? " is-open" : ""}`}>
       <button className="sidebar-close" type="button" aria-label="Đóng menu" onClick={onClose}>
         <X size={22} />
       </button>
@@ -115,16 +93,11 @@ export function Sidebar({ open, onClose, role }: { open: boolean; onClose: () =>
         </div>
         <div className="admin-brand-text">
           <strong>Điểm Đến</strong>
-          <span>Sport Admin</span>
+          <span>Thể thao</span>
         </div>
       </div>
 
-      {role === "ADMIN" && <div className="sidebar-summary">
-        <span className="sidebar-summary-label">Hệ thống quản trị</span>
-        <p>Điều phối đơn hàng, kho, catalog và cấu hình vận hành trong một nơi.</p>
-      </div>}
-
-      <nav ref={navRef} className="side-nav" aria-label="Admin">
+      <nav ref={navRef} className="side-nav" aria-label="Menu điều hành">
         {navGroups.map((group) => ({
           ...group, items: group.items.filter((item) => (!item.staffOnly || role === "SALES_STAFF") && canOpenOperationsPage(role, item.href)),
         })).filter((group) => group.items.length > 0).map((group) => (
@@ -134,11 +107,12 @@ export function Sidebar({ open, onClose, role }: { open: boolean; onClose: () =>
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                const label = role === "WAREHOUSE_STAFF" && item.href === "/orders" ? "Soạn và bàn giao đơn" : item.label;
 
                 return (
-                  <Link className={active ? "active" : ""} href={item.href} key={item.label} prefetch={false}>
+                  <Link className={active ? "active" : ""} href={item.href} key={item.label} prefetch={false} aria-label={label} title={label} aria-current={active ? "page" : undefined}>
                     <Icon size={18} weight="duotone" />
-                    <span>{role === "WAREHOUSE_STAFF" && item.href === "/orders" ? "Soạn và bàn giao đơn" : item.label}</span>
+                    <span>{label}</span>
                   </Link>
                 );
               })}
@@ -150,12 +124,28 @@ export function Sidebar({ open, onClose, role }: { open: boolean; onClose: () =>
   );
 }
 
-export function AdminTopbar({ onOpenSidebar, role }: { onOpenSidebar: () => void; role: OperationsRole | null }) {
+export function AdminTopbar({ onOpenSidebar, onToggleSidebar, sidebarOpen, sidebarCollapsed, role }: {
+  onOpenSidebar: () => void;
+  onToggleSidebar: () => void;
+  sidebarOpen: boolean;
+  sidebarCollapsed: boolean;
+  role: OperationsRole | null;
+}) {
   const router = useRouter();
   const pathname = useOperationsPathname();
   const operationsHref = useOperationsHref();
-  const pageMeta = getPageMeta(pathname);
   const [searchTerm, setSearchTerm] = useState("");
+  const [profile, setProfile] = useState<AdminUser | null>(null);
+  const currentProfile = profile?.role === role ? profile : null;
+
+  useEffect(() => {
+    if (!role) return;
+    const controller = new AbortController();
+    getAdminProfile(controller.signal).then((user) => {
+      if (!controller.signal.aborted) setProfile(user);
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [role]);
 
   useEffect(() => {
     function syncSearchTerm() {
@@ -195,19 +185,19 @@ export function AdminTopbar({ onOpenSidebar, role }: { onOpenSidebar: () => void
   }
 
   return (
-    <header className="admin-topbar" aria-label={`${pageMeta.title} - Admin Console`}>
-      <button className="sidebar-open" type="button" aria-label="Mở menu" onClick={onOpenSidebar}>
+    <header className="admin-topbar" aria-label="Thanh điều hướng">
+      <button className="sidebar-toggle admin-icon-btn" type="button" aria-label={sidebarCollapsed ? "Mở rộng menu" : "Thu gọn menu"} title={sidebarCollapsed ? "Mở rộng menu" : "Thu gọn menu"} aria-controls="operations-sidebar" aria-expanded={!sidebarCollapsed} onClick={onToggleSidebar}>
+        <SidebarSimple size={21} />
+      </button>
+      <button className="sidebar-open" type="button" aria-label="Mở menu" aria-controls="operations-sidebar" aria-expanded={sidebarOpen} onClick={onOpenSidebar}>
         <List size={22} />
       </button>
       <div className="admin-topbar-main">
-        <div className="admin-page-intro">
-          <span className="admin-page-kicker">{role === "WAREHOUSE_STAFF" ? "Nhân viên kho" : role === "SALES_STAFF" ? "Nhân viên đơn hàng" : "Admin Console"}</span>
-        </div>
         {role === "ADMIN" && <form className="admin-search" role="search" onSubmit={handleSearch}>
           <MagnifyingGlass size={20} />
           <input
             aria-label="Tìm kiếm sản phẩm"
-            placeholder="Tìm sản phẩm toàn cục theo tên, SKU, danh mục hoặc thương hiệu..."
+            placeholder="Tên sản phẩm, mã hàng, danh mục, thương hiệu"
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
           />
@@ -216,6 +206,13 @@ export function AdminTopbar({ onOpenSidebar, role }: { onOpenSidebar: () => void
 
       <div className="admin-actions">
         {role === "ADMIN" && <span className="admin-badge">Đồng bộ thời gian thực</span>}
+        {role && <div className="admin-account" aria-label="Tài khoản đang đăng nhập">
+          <UserCircle size={30} weight="duotone" aria-hidden />
+          <div className="admin-account-details">
+            {currentProfile && <strong title={`${currentProfile.fullName || currentProfile.email} (${currentProfile.email})`}>{currentProfile.fullName || currentProfile.email}</strong>}
+            <span>{`Vai trò · ${operationsRoleLabels[role]}`}</span>
+          </div>
+        </div>}
         <a className="admin-btn secondary" href="/login" target="_blank" rel="noopener">
           Đăng nhập tài khoản khác
         </a>

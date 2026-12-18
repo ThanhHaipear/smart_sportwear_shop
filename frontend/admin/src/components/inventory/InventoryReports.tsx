@@ -46,12 +46,12 @@ function Ledger({ options, onOpen }: { options: InventoryItemResponse[]; onOpen:
       <label>Từ ngày <input className="admin-input" type="date" value={filters.from ?? ""} onChange={(event) => setFilters({ ...filters, from: event.target.value || undefined })} /></label>
       <label>Đến ngày <input className="admin-input" type="date" value={filters.through ?? ""} onChange={(event) => setFilters({ ...filters, through: event.target.value || undefined })} /></label>
       <VariantCombobox options={options} value={filters.variant ?? ""} onChange={(item) => setFilters({ ...filters, variant: item.variantId })} />
-      {filters.variant && <button type="button" className="admin-btn secondary" onClick={() => setFilters({ ...filters, variant: undefined })}>Bỏ lọc SKU</button>}
+      {filters.variant && <button type="button" className="admin-btn secondary" onClick={() => setFilters({ ...filters, variant: undefined })}>Bỏ lọc mã hàng</button>}
       <select className="select" aria-label="Loại biến động" value={filters.kind ?? ""} onChange={(event) => setFilters({ ...filters, kind: event.target.value || undefined })}>
         <option value="">Mọi biến động</option>
         {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
-      <input className="admin-input" aria-label="Tìm theo mã hoặc tên" placeholder="SKU, tên, mã phiếu hoặc mã đơn" value={filters.keyword ?? ""}
+      <input className="admin-input" aria-label="Tìm theo mã hoặc tên" placeholder="Mã hàng, tên, mã phiếu hoặc mã đơn" value={filters.keyword ?? ""}
         onChange={(event) => setFilters({ ...filters, keyword: event.target.value || undefined })} />
       <button className="admin-btn">Lọc</button>
     </form>
@@ -60,9 +60,9 @@ function Ledger({ options, onOpen }: { options: InventoryItemResponse[]; onOpen:
     {balance.loading && <p role="status">Đang tải số liệu…</p>}
     {summary && summary.until === summary.from && <p className="table-subtle">Kỳ đã chọn kết thúc trước mốc mở sổ ({formatTime(summary.openedAt)}).</p>}
     {summary && summary.until !== summary.from && <>
-      <p className="table-subtle">Đối chiếu từ {formatTime(summary.from)}{summary.until ? " đến hết ngày đã chọn" : " đến hiện tại"} theo ngày ghi sổ. Tổng hợp tính mọi biến động của phạm vi SKU đang chọn.</p>
+      <p className="table-subtle">Đối chiếu từ {formatTime(summary.from)}{summary.until ? " đến hết ngày đã chọn" : " đến hiện tại"} theo ngày ghi sổ. Tổng hợp tính mọi biến động của các mã hàng đang chọn.</p>
       {summary.baseUnit ? <p>Đơn vị ghi sổ · {summary.baseUnit}</p> : !applied.variant &&
-        <p className="table-subtle">Số liệu cộng theo đơn vị cơ sở của từng SKU. Chọn một SKU để xem theo đơn vị của sản phẩm.</p>}
+        <p className="table-subtle">Số liệu cộng theo đơn vị cơ sở của từng mã hàng. Chọn một mã hàng để xem theo đơn vị của sản phẩm.</p>}
       <div className="table-scroll"><table className="data-table">
         <thead><tr><th>Tồn đầu</th><th>Nhập</th><th>Bán trực tiếp</th><th>Bán online</th><th>Giao lại</th><th>Hoàn</th><th>Điều chỉnh</th><th>Tồn cuối</th></tr></thead>
         <tbody><tr><td>{summary.opening}</td><td>{summary.inbound}</td><td>{summary.storeSales}</td><td>{summary.onlineSales}</td>
@@ -71,7 +71,7 @@ function Ledger({ options, onOpen }: { options: InventoryItemResponse[]; onOpen:
     </>}
     {ledger.data?.items.length === 0 && <p>Không có biến động phù hợp.</p>}
     {!!ledger.data?.items.length && <div className="table-scroll"><table className="data-table">
-      <thead><tr><th>Ngày nghiệp vụ</th><th>Ghi sổ</th><th>SKU</th><th>Biến động</th><th>Số lượng</th><th>Tồn trước → sau</th><th>Chứng từ</th><th>Người thao tác</th><th>Ghi chú</th></tr></thead>
+      <thead><tr><th>Ngày nghiệp vụ</th><th>Ghi sổ</th><th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th><th>Biến động</th><th>Số lượng</th><th>Tồn trước → sau</th><th>Chứng từ</th><th>Người thao tác</th><th>Ghi chú</th></tr></thead>
       <tbody>{ledger.data.items.map((entry) => {
         const delta = entry.beforeStock === null || entry.afterStock === null ? null : entry.afterStock - entry.beforeStock;
         return <tr key={entry.id}>
@@ -101,7 +101,7 @@ function Batches({ onOpen }: { onOpen: (id: string) => void }) {
   return <section className="card panel">
     <div className="panel-header"><h2>Tuổi tồn theo đợt nhập</h2></div>
     <form className="admin-inline-form wrap" onSubmit={(event) => { event.preventDefault(); setPage(1); setKeyword(search.trim()); }}>
-      <input className="admin-input" aria-label="Tìm theo SKU hoặc sản phẩm" placeholder="SKU hoặc tên sản phẩm" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <input className="admin-input" aria-label="Tìm theo mã hàng hoặc sản phẩm" placeholder="Mã hàng hoặc tên sản phẩm" value={search} onChange={(event) => setSearch(event.target.value)} />
       <button className="admin-btn">Tìm</button>
     </form>
     <p className="table-subtle">Số lượng bán trong 30 ngày theo sổ mới, gộp hai kênh và đã trừ hoàn đơn online.</p>
@@ -109,8 +109,8 @@ function Batches({ onOpen }: { onOpen: (id: string) => void }) {
     {error && <p role="alert">{error}</p>}
     {data?.items.length === 0 && <p>Không có đợt nhập còn hàng.</p>}
     {!!data?.items.length && <div className="table-scroll"><table className="data-table">
-      <thead><tr><th>SKU</th><th>Sản phẩm</th><th>Thực nhận</th><th>Tuổi tồn</th><th>Nhập ban đầu</th>
-        <th>Còn trong đợt</th><th>Khả dụng theo SKU</th><th>Bán 30 ngày</th><th>Phiếu nhập</th></tr></thead>
+      <thead><tr><th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th><th>Sản phẩm</th><th>Thực nhận</th><th>Tuổi tồn</th><th>Nhập ban đầu</th>
+        <th>Còn trong đợt</th><th>Khả dụng theo mã hàng</th><th>Bán 30 ngày</th><th>Phiếu nhập</th></tr></thead>
       <tbody>{data.items.map((batch) => <tr key={batch.id}>
         <td>{batch.sku}</td><td>{batch.productName}</td><td>{batch.receivedAt ? formatTime(batch.receivedAt) : "Chưa rõ ngày nhập"}</td>
         <td>{batch.ageDays === null ? "–" : `${batch.ageDays} ngày`}</td>

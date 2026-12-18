@@ -9,7 +9,7 @@ export default async function InventoryPage() {
       <section className="page-title">
         <div>
           <h1>Tồn kho</h1>
-          <p>Lập phiếu kho và đối chiếu số lượng theo SKU.</p>
+          <p>Lập phiếu kho và theo dõi số lượng theo mã hàng (SKU) của từng màu sắc, kích cỡ.</p>
         </div>
       </section>
 

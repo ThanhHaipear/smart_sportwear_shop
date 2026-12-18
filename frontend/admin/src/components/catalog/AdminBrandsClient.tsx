@@ -145,7 +145,7 @@ export function AdminBrandsClient({ initialItems }: { initialItems: BrandRespons
             <thead>
               <tr>
                 <th>Tên</th>
-                <th>Slug</th>
+                <th>Mã đường dẫn</th>
                 <th>Trạng thái</th>
               </tr>
             </thead>
@@ -170,7 +170,7 @@ export function AdminBrandsClient({ initialItems }: { initialItems: BrandRespons
         <div className="panel-header">
           <div>
             <h2>{selectedId ? "Cập nhật thương hiệu" : "Tạo thương hiệu mới"}</h2>
-            <p className="panel-copy">Slug có thể nhập tay hoặc tự sinh theo tên khi bạn chưa chỉnh thủ công.</p>
+            <p className="panel-copy">Mã đường dẫn dùng trong địa chỉ trang web, được tạo tự động theo tên hoặc có thể chỉnh sửa.</p>
           </div>
         </div>
         {message ? <p className="action-message">{message}</p> : null}
@@ -186,7 +186,7 @@ export function AdminBrandsClient({ initialItems }: { initialItems: BrandRespons
           />
           <input
             className="admin-input"
-            placeholder="Slug"
+            placeholder="Mã đường dẫn"
             value={form.slug}
             onChange={(event) => {
               setSlugDirty(true);

@@ -13,7 +13,7 @@ type ApiEnvelopePayload = {
 
 const defaultFieldLabels: Record<string, string> = {
   name: "Tên",
-  slug: "Slug",
+  slug: "Mã đường dẫn",
   description: "Mô tả",
   shortDescription: "Mô tả ngắn",
   categoryId: "Danh mục",

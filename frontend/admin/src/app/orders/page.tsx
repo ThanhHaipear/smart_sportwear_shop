@@ -35,7 +35,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Order
 async function OrdersContent({ page, keyword, status, role }: { page: number; keyword: string; status: string; role: OperationsRole }) {
   const orderResult = await listAdminOrders({ page, limit: 20, keyword: keyword || undefined, status: status === "all" ? undefined : status })
     .then((data) => ({ data, error: null }))
-    .catch(() => ({ data: { items: [], meta: { page, limit: 20, total: 0, totalPages: 0 } }, error: "Không thể tải đơn hàng. Vui lòng kiểm tra backend hoặc đăng nhập lại." }));
+    .catch(() => ({ data: { items: [], meta: { page, limit: 20, total: 0, totalPages: 0 } }, error: "Không thể tải đơn hàng. Vui lòng tải lại trang hoặc đăng nhập lại." }));
   const orderPage = orderResult.data;
 
   return (

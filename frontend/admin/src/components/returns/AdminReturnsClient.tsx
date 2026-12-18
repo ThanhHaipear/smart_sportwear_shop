@@ -159,7 +159,7 @@ export function AdminReturnsClient({ initialReturns, initialMeta, initialRefunds
             </div>
           </div>
           {target === "RECEIVED" && item.status === "APPROVED" ? <p className="table-subtle">Kiểm định đầy đủ từng mặt hàng trước khi xác nhận đã nhận hàng.</p> : null}
-          <div className="table-scroll"><table className="data-table"><thead><tr><th>Sản phẩm</th><th>SKU / SL</th><th>Tình trạng</th><th>Hướng xử lý</th><th>Số tiền hoàn</th></tr></thead><tbody>
+          <div className="table-scroll"><table className="data-table"><thead><tr><th>Sản phẩm</th><th>Mã hàng / SL</th><th>Tình trạng</th><th>Hướng xử lý</th><th>Số tiền hoàn</th></tr></thead><tbody>
             {item.items.map((line) => { const draft = resolutionDrafts[line.id]; const editing = target === "RECEIVED" && item.status === "APPROVED"; return <tr key={line.id}>
               <td>{line.productName}</td><td>{line.sku} · x{line.quantity}</td>
               <td>{editing ? <select className="select" value={draft?.conditionStatus ?? "LIKE_NEW"} onChange={(event) => setResolutionDrafts((current) => ({ ...current, [line.id]: { ...(current[line.id] ?? { resolution: "REFUND", refundAmount: "" }), conditionStatus: event.target.value as ReturnItemResolutionDraft["conditionStatus"] } }))}>{conditionStatuses.map((value) => <option key={value}>{value}</option>)}</select> : line.conditionStatus ?? "-"}</td>

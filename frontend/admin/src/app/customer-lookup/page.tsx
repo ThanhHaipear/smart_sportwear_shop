@@ -1,3 +1,4 @@
+import { formatVariantSize } from "@/modules/ui/variant-size";
 import Link from "@/components/ui/OperationsNavigation";
 import { ApiRequestError } from "@/modules/api/client";
 import { listAdminOrders } from "@/modules/orders/api";
@@ -101,7 +102,7 @@ export default async function CustomerLookupPage({ searchParams }: { searchParam
                       <td>{order.items.length ? <details>
                         <summary>{order.items.length} mặt hàng</summary>
                         <ul>{order.items.map((item) => (
-                          <li key={item.id}>{[item.productName, item.sku, item.size, item.color].filter(Boolean).join(" · ")} × {item.quantity}</li>
+                          <li key={item.id}>{[item.productName, item.sku, formatVariantSize(item.size), item.color].filter(Boolean).join(" · ")} × {item.quantity}</li>
                         ))}</ul>
                       </details> : "—"}</td>
                     </tr>

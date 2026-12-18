@@ -14,12 +14,12 @@ export function InventoryUnitSettings() {
     <div className="panel-header">
       <div>
         <h2>Quy cách đóng gói</h2>
-        <p className="panel-copy">Chọn SKU cần nhập hoặc xuất theo ống, thùng.</p>
+        <p className="panel-copy">Chọn mã hàng cần nhập hoặc xuất theo ống, thùng.</p>
       </div>
     </div>
     <div className={styles.workspace}>
       <fieldset className={styles.sku}>
-        <legend>Sản phẩm / SKU</legend>
+        <legend>Sản phẩm / mã hàng</legend>
         <VariantCombobox options={[]} value={variantId} onChange={(item) => setVariantId(item.variantId)} />
       </fieldset>
       {variantId && <SelectedUnits key={variantId} variantId={variantId} />}
@@ -36,7 +36,7 @@ function SelectedUnits({ variantId }: { variantId: string }) {
   if (!state.data) return <>
     <p className={styles.status} role="alert">{state.error}</p>
     <div className={styles.actions}>
-      <button type="button" className="admin-btn secondary" onClick={() => setVersion(version + 1)}>Tải lại SKU</button>
+      <button type="button" className="admin-btn secondary" onClick={() => setVersion(version + 1)}>Tải lại mã hàng</button>
     </div>
   </>;
   if (!state.data.packaging && !addingPackaging) return <div className={styles.stock}>
@@ -77,7 +77,7 @@ function UnitEditor({ initial, variantId, reload, cancel }: {
       });
       setSettings(saved);
       setBaseUnit(saved.packaging?.baseUnit ?? baseUnit);
-      setMessage("Đã lưu quy cách cho SKU.");
+      setMessage("Đã lưu quy cách cho mã hàng.");
     } catch (failure) {
       setError(inventoryError(failure));
     } finally {
@@ -100,11 +100,11 @@ function UnitEditor({ initial, variantId, reload, cancel }: {
       {!settings.packaging && <div className={styles.confirmation}>
         <p className="table-subtle">Tồn đang ghi {settings.stockQuantity} · Đang giữ {settings.reservedQuantity}. Hãy đối chiếu trước khi bật quy đổi.</p>
         <label className="admin-check"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
-          Tôi xác nhận số lượng đã ghi của SKU được tính theo đơn vị cơ sở.</label>
+          Tôi xác nhận số lượng đã ghi của mã hàng được tính theo đơn vị cơ sở.</label>
       </div>}
       <div className={styles.actions}>
         <button className="admin-btn" disabled={!valid || (!settings.packaging && !confirmed)}>Lưu quy cách</button>
-        <button type="button" className="admin-btn secondary" onClick={reload}>Tải lại SKU</button>
+        <button type="button" className="admin-btn secondary" onClick={reload}>Tải lại mã hàng</button>
         {!settings.packaging && <button type="button" className="admin-btn secondary" onClick={cancel}>Hủy</button>}
       </div>
     </fieldset>

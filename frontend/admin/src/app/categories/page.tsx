@@ -9,7 +9,7 @@ export default async function CategoriesPage() {
       <section className="page-title">
         <div>
           <h1>Danh mục</h1>
-          <p>Quản lý danh mục sản phẩm bằng tiếng Việt có dấu, dùng trực tiếp API category admin.</p>
+          <p>Sắp xếp sản phẩm theo danh mục trên cửa hàng trực tuyến.</p>
         </div>
       </section>
 

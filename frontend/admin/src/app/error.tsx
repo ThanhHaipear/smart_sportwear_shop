@@ -47,13 +47,13 @@ export default function GlobalError({
     >
       <div style={{ fontSize: 48 }}>⚠️</div>
       <h2 style={{ fontSize: "1.25rem", fontWeight: 700, margin: 0 }}>
-        {isAuthError ? "Phiên đăng nhập không còn hợp lệ" : isNetworkError ? "Không kết nối được backend" : "Trang bị lỗi"}
+        {isAuthError ? "Phiên đăng nhập không còn hợp lệ" : isNetworkError ? "Không kết nối được hệ thống" : "Trang bị lỗi"}
       </h2>
       <p style={{ color: "var(--text-muted)", margin: 0, maxWidth: 420 }}>
         {isAuthError
           ? "Vui lòng đăng nhập lại để tiếp tục sử dụng trang quản trị."
           : isNetworkError
-            ? "Không thể kết nối tới API gateway tại localhost:8085. Vui lòng kiểm tra các dịch vụ backend rồi thử lại."
+            ? "Vui lòng kiểm tra kết nối mạng và thử tải lại trang. Nếu vẫn gặp lỗi, hãy liên hệ quản trị viên."
             : error.message ?? "Đã xảy ra lỗi không mong muốn."}
       </p>
       <button

@@ -1,3 +1,4 @@
+import { formatVariantSize } from "@/modules/ui/variant-size";
 import type { AdminOrderResponse } from "@/modules/orders/types";
 
 export const orderStatusLabels: Record<string, string> = {
@@ -104,7 +105,7 @@ export function PackingSlipContent({ order, pageBreakBefore }: { order: AdminOrd
             <tr>
               <th>#</th>
               <th>Sản phẩm</th>
-              <th>SKU</th>
+              <th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th>
               <th>Phân loại</th>
               <th className="num">SL</th>
               <th className="num">Đơn giá</th>
@@ -117,7 +118,7 @@ export function PackingSlipContent({ order, pageBreakBefore }: { order: AdminOrd
                 <td>{index + 1}</td>
                 <td>{item.productName}</td>
                 <td>{item.sku}</td>
-                <td>{[item.size, item.color].filter(Boolean).join(" / ") || "-"}</td>
+                <td>{[formatVariantSize(item.size), item.color].filter(Boolean).join(" / ") || "-"}</td>
                 <td className="num">{item.quantity}</td>
                 <td className="num">{formatCurrency(item.unitPrice)}</td>
                 <td className="num">{formatCurrency(item.lineTotal)}</td>
