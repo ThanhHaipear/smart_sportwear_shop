@@ -2,6 +2,7 @@
 
 import { apiFetch } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
+import { rememberClick, type ClickStorage } from "@/modules/recommendation/attribution";
 
 // Behaviour events consumed by recommendation-service (`recommendation.user_interactions`).
 // Tracking must never break the shop: every failure is swallowed.
@@ -46,6 +47,16 @@ function safeStorage(): Storage | null {
   } catch {
     return null;
   }
+}
+
+// Where clicked recommendations are remembered until the product is added to the cart.
+export function clickStorage(): ClickStorage | null {
+  return safeStorage();
+}
+
+export function rememberRecommendationClick(productId: string, requestId: string): void {
+  const storage = safeStorage();
+  if (storage) rememberClick(storage, productId, requestId);
 }
 
 // Stable per-browser pseudonymous ID so guest behaviour can be linked over time.

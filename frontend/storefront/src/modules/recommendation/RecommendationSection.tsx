@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { ProductCard } from "@/modules/product/components/ProductCard";
 import type { Product } from "@/modules/product/types";
 import { nextPinned, sourceKeyOf, type ServedList } from "@/modules/recommendation/pinning";
-import { trackInteraction, trackInteractions, type InteractionSource } from "@/modules/recommendation/tracking";
+import {
+  rememberRecommendationClick, trackInteraction, trackInteractions, type InteractionSource,
+} from "@/modules/recommendation/tracking";
 
 export interface RecommendedProduct {
   product: Product;
@@ -95,6 +97,7 @@ export function RecommendationSection({
             // Capture phase: runs before the card's link navigates away.
             onClickCapture={(event) => {
               if (!shownRequestId || !(event.target as HTMLElement).closest("a")) return;
+              rememberRecommendationClick(item.product.id, shownRequestId);
               trackInteraction({
                 eventType: "RECOMMENDATION_CLICK",
                 productId: item.product.id,
