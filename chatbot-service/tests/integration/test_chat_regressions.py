@@ -216,3 +216,71 @@ async def test_store_policy_questions_return_the_matching_section(http_client):
         assert result['sessionState']['intent'] == 'KNOWLEDGE_QA', question
         assert title in result['reply'] and answer in result['reply'], question
         assert len(result['toolCalls'][0]['result']['answers']) == 1, question
+
+
+async def test_read_only_policy_paraphrases_cover_all_parts(http_client):
+    session = uuid.uuid4().hex
+    shipping = await send(http_client, 'Ship về Đà Nẵng mất mấy ngày? Tổng phí giao hàng là bao nhiêu?', session)
+    assert 'bước thanh toán' in shipping['reply'] and 'phụ thuộc vào địa chỉ' in shipping['reply']
+    returns = await send(http_client, 'Mặc chật có đổi size được không, phí gửi lại ai chịu?', session)
+    assert 'Đổi size và các phương thức khác' in returns['reply'] and 'bên chịu phí gửi trả' in returns['reply']
+    assert 'Chọn size cho từng môn thể thao' not in returns['reply']
+    await send(http_client, 'Cho mình trả bằng MoMo hay thẻ được không?', session)
+    payment = await send(http_client, 'Vậy trả tiền khi nhận được chứ?', session)
+    assert payment['sessionState']['intent'] == 'KNOWLEDGE_QA' and 'COD' in payment['reply']
+
+
+async def test_recent_order_paraphrase_is_private_and_no_confirmation_is_pending(http_client):
+    session = uuid.uuid4().hex
+    order = await send(http_client, 'Mình muốn xem đơn gần đây đã tới đâu rồi.', session)
+    assert order['sessionState']['intent'] == 'ORDER_STATUS'
+    assert 'đăng nhập' in order['reply'] and 'Đơn hàng của tôi' in order['reply']
+    assert not order['toolCalls']
+    confirm = await send(http_client, 'Ừ bạn xác nhận giúp mình.', session)
+    assert 'chưa có thao tác nào đang chờ xác nhận' in confirm['reply']
+
+
+async def test_related_request_without_a_source_asks_which_product(http_client, monkeypatch):
+    from app.config.settings import settings
+
+    monkeypatch.setattr(settings, 'RETRIEVAL_INTELLIGENCE_ENABLED', True)
+    search = AsyncMock()
+    monkeypatch.setattr(search_api_client, 'search_products', search)
+    result = await send(http_client, 'Gợi ý mẫu tương tự nhé.', uuid.uuid4().hex, stream=True)
+    assert 'tương tự sản phẩm nào' in result['reply']
+    assert not result['products']
+    search.assert_not_awaited()
+
+
+async def test_combined_policy_and_product_request_keeps_visible_products(http_client, products, monkeypatch):
+    from app.config.settings import settings
+    from app.memory import session_store
+
+    monkeypatch.setattr(settings, 'RETRIEVAL_INTELLIGENCE_ENABLED', True)
+    session = uuid.uuid4().hex
+    result = await send(http_client, 'Tôi tìm áo Argentina size M dưới 120k, cho hỏi đổi trả nếu mặc không vừa?', session, stream=True)
+    assert result['sessionState']['intent'] == 'KNOWLEDGE_QA'
+    assert [product['slug'] for product in result['products']] == ['argentina']
+    assert 'Điều kiện đổi trả' in result['reply'] and 'Argentina Home Jersey' in result['reply']
+    assert 'Cần làm rõ điều kiện phủ định' not in result['reply']
+    ctx = await session_store.get_context('guest:'+session)
+    assert ctx['last_product_ids'] == ['product-jersey']
+    assert ctx['shopping_request']['parsed']['size'] == 'M'
+    assert ctx['shopping_request']['parsed']['price_max'] == 120000
+    followup = await send(http_client, 'Mẫu đầu tiên giá bao nhiêu?', session, stream=True)
+    assert followup['sessionState']['intent'] == 'PRODUCT_DETAIL' and '100,000' in followup['reply']
+
+
+async def test_choice_after_search_outage_offers_to_retry_without_a_new_search(http_client, monkeypatch):
+    from app.config.settings import settings
+
+    monkeypatch.setattr(settings, 'RETRIEVAL_INTELLIGENCE_ENABLED', True)
+    search = AsyncMock(side_effect=search_api_client.SearchApiError('unavailable'))
+    monkeypatch.setattr(search_api_client, 'search_products', search)
+    session = uuid.uuid4().hex
+    await send(http_client, 'Tìm áo chạy bộ size M', session, stream=True)
+    search.reset_mock()
+    result = await send(http_client, 'Giữa các mẫu vừa tìm, bạn chọn giúp mình một mẫu đi.', session, stream=True)
+    assert 'chưa lấy được dữ liệu sản phẩm' in result['reply'] and 'thử tìm lại' in result['reply']
+    assert not result['products']
+    search.assert_not_awaited()

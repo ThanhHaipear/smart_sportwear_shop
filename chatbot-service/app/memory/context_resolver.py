@@ -81,6 +81,23 @@ def resolve_product_reference(message: str, ctx: dict, *, allow_implicit_selecti
     return None
 
 
+def asks_for_related_products(message: str) -> bool:
+    from app.retrieval.product.parser.query_parser import normalize_text
+
+    text = normalize_text(message)
+    related = re.search(r'\b(?:tuong tu|lien quan|giong mau|giong cai nay|cung loai)\b', text)
+    return bool(related and not re.search(
+        r'\b(?:khong|dung)(?: (?:can|muon|goi y|tim|mau|san pham))*$', text[:related.start()].rstrip()
+    ))
+
+
+def resolve_related_product(message: str, context: dict) -> str | None:
+    """Anchor an explicit related-product request to a server-owned product."""
+    if not asks_for_related_products(message):
+        return None
+    return resolve_product_reference(message, context) or context.get('selected_product_id')
+
+
 def parse_variant_hints(message: str) -> dict[str, str]:
     """
     Extract size and/or color hints from natural language.

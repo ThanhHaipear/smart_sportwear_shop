@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import asdict
 import re
 from typing import Any
 from app.graph.state import AgentState
@@ -42,20 +43,27 @@ _PRODUCT_TOOLS = frozenset({
 
 def _detect_secondary_tools(primary_tool: str, state: AgentState) -> list[dict]:
     """Whitelist-only: pair a product tool with knowledge (or vice-versa) for compound queries."""
-    low = state["message"].lower()
-    has_knowledge = any(k in low for k in _KNOWLEDGE_KW)
+    from app.services.knowledge_search_service import policy_sections
 
-    if primary_tool in _PRODUCT_TOOLS and has_knowledge:
-        return [{"tool": "answer_knowledge", "args": {"query": state["message"]}}]
+    message = state['message']
+    if primary_tool in _PRODUCT_TOOLS and (policy_sections(normalize_text(message)) or any(k in message.lower() for k in _KNOWLEDGE_KW)):
+        return [{"tool": "answer_knowledge", "args": {"query": message}}]
 
     if primary_tool == "answer_knowledge":
-        pq = state.get("parsed_query") or {}
-        has_product = bool(pq.get("product_type")) or any(n in low for n in _PRODUCT_NOUNS)
-        if has_product:
-            args: dict[str, Any] = {"query": state["message"]}
-            if state.get("parsed_query"):
-                args["parsed_query"] = state["parsed_query"]
-            return [{"tool": "search_products", "args": args}]
+        from app.memory.shopping_request import merged_query
+
+        # Split clauses without treating the comma in a price such as 1,3 triệu as a separator.
+        clauses = [part.strip() for part in re.split(r'[;!?]\s*|,(?!\d)\s*|\s+(?:và|va)\s+', message, flags=re.I) if part.strip()]
+        product_clauses = [clause for clause in clauses if not policy_sections(normalize_text(clause))
+                           and not any(word in clause.lower() for word in _KNOWLEDGE_KW)]
+        if len(product_clauses) == len(clauses):
+            return []
+        query = ', '.join(product_clauses)
+        if not re.search(r'\b(?:tim|muon (?:mua|xem)|can mua|goi y|cho (?:minh|toi|em) xem)\b', normalize_text(query)):
+            return []
+        parsed = merged_query(query, state.get('session_context') or {})
+        if parsed.product_type or parsed.brand or any(re.search(rf'\b{noun}\b', query.lower()) for noun in _PRODUCT_NOUNS):
+            return [{'tool': 'search_products', 'args': {'query': parsed.raw, 'parsed_query': asdict(parsed)}}]
 
     return []
 
@@ -65,10 +73,12 @@ def _build_tool_args(intent: str, state: AgentState) -> dict[str, Any]:
     access_token = state.get("access_token")
     if intent=='PRODUCT_COMPARE':
         context = state.get('session_context') or {}
-        shortlist = context.get('last_products_summary', [])[:3]
         args = {'message':message, 'context':context}
         understanding=state.get('shopping_understanding') or {}
         delegated = understanding.get('intent') == 'PRODUCT_SHORTLIST_PICK'
+        shortlist = context.get('last_products_summary') or []
+        if not delegated:
+            shortlist = shortlist[:3]
         focus = state.get('comparison_focus')
         if delegated or focus or understanding.get('intent') == 'PRODUCT_COMPARE':
             if not delegated:
@@ -135,15 +145,17 @@ def _build_tool_args(intent: str, state: AgentState) -> dict[str, Any]:
 
     if intent == "RECOMMEND_PRODUCTS":
         ctx = state.get("session_context") or {}
-        selected_id = ctx.get("selected_product_id") or ""
-        mode = "related" if selected_id else "need_based"
         from app.config.settings import settings
-        if settings.RETRIEVAL_INTELLIGENCE_ENABLED and not re.search(r'\b(?:tuong tu|lien quan|giong mau)\b',normalize_text(message)):
-            mode='need_based'
+        if settings.RETRIEVAL_INTELLIGENCE_ENABLED:
+            selected_id = context_resolver.resolve_related_product(message, ctx)
+            mode = 'related' if context_resolver.asks_for_related_products(message) else 'need_based'
+        else:
+            selected_id = ctx.get('selected_product_id')
+            mode = 'related' if selected_id else 'need_based'
         logger.info(
             f"[{state['session_id']}] recommend_mode={mode} product_id={selected_id!r}"
         )
-        return {"mode": mode, "product_id": selected_id, "query": message}
+        return {"mode": mode, "product_id": selected_id or "", "query": message}
 
     if intent == "SIZE_ADVISOR":
         ctx = state.get("session_context") or {}

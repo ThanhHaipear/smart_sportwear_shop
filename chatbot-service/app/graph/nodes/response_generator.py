@@ -436,6 +436,8 @@ async def _response_generator_node(state: AgentState) -> dict:
             )
         else:
             reply = _BLOCKED_REPLIES.get(reason, "Yêu cầu bị từ chối.")
+            if reason == 'auth_required' and intent == 'ORDER_STATUS':
+                reply = 'Bạn đăng nhập và mở mục Đơn hàng của tôi để xem trạng thái. Bạn cũng có thể gửi mã đơn để mình tra cứu sau khi đăng nhập.'
             if reason=='unknown_tool':
                 reply={
                     'KNOWLEDGE_QA':'Phiên chat này chưa truy cập được chính sách của shop, nên mình chưa thể xác nhận phí giao hàng hay điều kiện đổi trả.',

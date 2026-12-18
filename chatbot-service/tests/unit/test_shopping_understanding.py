@@ -410,8 +410,102 @@ async def test_delegated_choice_checks_catalog_and_retains_context(http_client, 
 
 def test_model_cannot_choose_a_product_index_for_delegated_choice():
     value = decision(intent='PRODUCT_SHORTLIST_PICK', product_index=0)
+    original = state()
+    original['session_context']['product_list_presented'] = True
     with pytest.raises(ValueError, match='invalid_shortlist_pick'):
-        service.apply(state(), service.Interpretation.model_validate(value))
+        service.apply(original, service.Interpretation.model_validate(value))
+
+
+def test_delegated_choice_rejects_legacy_list_without_presentation_context():
+    value = service.Interpretation.model_validate(decision(intent='PRODUCT_SHORTLIST_PICK'))
+    with pytest.raises(ValueError, match='invalid_shortlist_pick'):
+        service.apply(state(), value)
+
+
+async def test_delegated_choice_uses_every_card_and_excludes_hidden_results(http_client, config, monkeypatch):
+    from app.clients import catalog_api_client, search_api_client
+    from app.graph.nodes import response_generator, save_result
+    from app.memory import session_store
+
+    prices = {'hidden': 100000, 'one': 500000, 'two': 400000, 'three': 300000, 'four': 200000}
+    docs = {
+        key: {'productId': key, 'slug': key, 'name': f'Áo chạy bộ {key.title()}', 'status': 'ACTIVE',
+              'category': 'Áo chạy bộ', 'productType': 'APPAREL', 'sportCodes': ['RUNNING'],
+              'variants': [{'id': key+'-m', 'status': 'ACTIVE', 'size': 'M', 'color': 'Đen',
+                            'price': price, 'availableQuantity': 2}]}
+        for key, price in prices.items()
+    }
+    monkeypatch.setattr(search_api_client, 'search_products', AsyncMock(return_value={
+        'items': [{'productId': key} for key in docs],
+    }))
+    catalog = AsyncMock(side_effect=lambda ids: [docs[key] for key in ids])
+    monkeypatch.setattr(catalog_api_client, 'get_index_documents', catalog)
+    monkeypatch.setattr(save_result, '_db_save', AsyncMock())
+    ordered = ['two', 'one', 'three', 'four']
+    monkeypatch.setitem(response_generator._FALLBACK_BUILDERS, 'PRODUCT_SEARCH',
+                        lambda _: '\n'.join(docs[key]['name'] for key in ordered))
+    sid = 'synthetic-delegated-choice-visible-cards'
+
+    async def send(message):
+        response = await http_client.post('/chat/stream', json={'sessionId': sid, 'message': message})
+        assert response.status_code == 200
+        return next(event for line in response.text.splitlines() if line.startswith('data: ')
+                    and (event := json.loads(line[6:])).get('done'))
+
+    first = await send('Tìm áo chạy bộ')
+    assert [item['slug'] for item in first['products']] == ordered
+    context = await session_store.get_context('guest:'+sid)
+    assert context['last_product_ids'] == ordered
+    catalog.reset_mock()
+    config.assert_not_awaited()
+    config.return_value = Completion(text=json.dumps(decision(intent='PRODUCT_SHORTLIST_PICK')))
+
+    picked = await send('Bạn chọn giúp mình một mẫu')
+    catalog.assert_awaited_once_with(ordered)
+    config.assert_awaited_once()
+    assert 'Mình chọn Áo chạy bộ Four' in picked['reply']
+    assert [(product['slug'], product['price']) for product in picked['products']] == [('four', 200000)]
+    await save_result.drain_pending_saves()
+
+
+@pytest.mark.parametrize(('message', 'use_synthesis'), [
+    ('Gợi ý mẫu tương tự', True),
+    ('Gợi ý mẫu tương tự mẫu này size M dưới 550k', False),
+])
+async def test_related_recommendation_uses_current_product_without_model_result(http_client, config, compared_shirts, monkeypatch, message, use_synthesis):
+    from app.graph.nodes import save_result
+    from app.services import llm_client, recommendation_service
+
+    sid = 'synthetic-related-current-product'
+    initial = await http_client.post('/chat', json={'sessionId': sid, 'message': 'So sánh Aero Navy với Uni Cloud'})
+    assert initial.json()['sessionState']['intent'] == 'PRODUCT_COMPARE'
+    recommendation_api = AsyncMock(return_value=None)
+    monkeypatch.setattr(recommendation_service, 'get_product_recommendations', recommendation_api)
+    detail = AsyncMock(return_value={'relatedProducts': [{'id': 'uni'}]})
+    monkeypatch.setattr(recommendation_service, 'get_public_detail', detail)
+    monkeypatch.setattr(settings, 'LLM_SHOPPING_SYNTHESIS_ENABLED', use_synthesis)
+    synthesis_calls = []
+
+    async def timed_out_stream(messages, *, tier):
+        synthesis_calls.append(tier)
+        yield ''
+        raise TimeoutError
+
+    monkeypatch.setattr(llm_client, 'stream_once', timed_out_stream)
+    compared_shirts.reset_mock()
+
+    response = await http_client.post('/chat/stream', json={'sessionId': sid, 'message': message})
+    assert response.status_code == 200
+    result = next(event for line in response.text.splitlines() if line.startswith('data: ')
+                  and (event := json.loads(line[6:])).get('done'))
+    assert result['sessionState']['intent'] == 'RECOMMEND_PRODUCTS'
+    assert [(item['slug'], item['price']) for item in result['products']] == [('uni', 499000)]
+    recommendation_api.assert_awaited_once_with('aero', 4)
+    detail.assert_awaited_once_with('aero')
+    compared_shirts.assert_not_awaited()
+    config.assert_not_awaited()
+    assert synthesis_calls == (['fast'] if use_synthesis else [])
+    await save_result.drain_pending_saves()
 
 
 async def test_price_followup_can_retry_while_preserving_shortlist(http_client, config, compared_shirts):

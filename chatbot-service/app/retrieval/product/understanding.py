@@ -33,14 +33,14 @@ _VIETNAMESE_FOOTBALL = re.compile(r"\b(?:đá (?:banh|bóng)|da (?:banh|bong)|bo
 def shopping_content(text):
     """Remove reviewed request wording without folding nhé into the feature nhẹ."""
     text=unicodedata.normalize('NFC',text)
+    # Keep punctuation inside names (e.g. version 2.0), while removing separators.
+    text = ' '.join(re.sub(r'[,;:!?]+', ' ', text).split()).strip(' .')
     # Conversational topic switches are not product-name tokens. Only strip
     # anchored request phrases; preserve names and negative constraints.
-    text=re.sub(r'^(?:thôi|thoi)\s+(?=(?:tìm|tim|cho|mình|minh|tôi|toi|xem|đổi|doi)\b)','',text,flags=re.I)
+    text=re.sub(r'^(?:thôi|thoi)(?:\s*[.—–-]\s*|\s+)(?=(?:tìm|tim|cho|mình|minh|tôi|toi|xem|đổi|doi)\b)','',text,flags=re.I)
     text=re.sub(r'(?<!\w)(?:nhé|ạ|nha|cần)(?!\w)',' ',text,flags=re.I)
     text=_without_terms(text,['minh la','toi la','em la','minh can','toi can','em can',
         'va giai thich dua tren mo ta','giai thich dua tren mo ta'])
-    # Keep punctuation inside names (e.g. version 2.0), while removing separators.
-    text=re.sub(r'[,;:!?]+',' ',text)
     text = ' '.join(text.split()).strip(' .')
     text, opening_removed = _REQUEST_OPENING.subn('', text, count=1)
     text = _QUANTITY_BEFORE_PRODUCT.sub('', text, count=1)

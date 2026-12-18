@@ -54,11 +54,13 @@ def candidate(state,rule):
     if context.get('pending_action') or is_greeting(message):return False
     intent = rule.get('intent')
     if intent not in {'UNKNOWN','PRODUCT_SEARCH','PRODUCT_DETAIL','RECOMMEND_PRODUCTS'}:return False
+    from app.memory.context_resolver import asks_for_related_products, resolve_product_reference
+    if intent == 'RECOMMEND_PRODUCTS' and asks_for_related_products(message):
+        return False
     target=configured_target(settings)
     if target.provider != 'openai' or not available(settings,target):return False
     if rule.get('intent_confidence',0)<.75:return True
 
-    from app.memory.context_resolver import resolve_product_reference
     from app.retrieval.product.query_rewrite.ambiguity_detector import needs_pre_retrieval_rewrite
     from app.retrieval.product.understanding import shopping_content
     from app.services.product_answers import question_subject
@@ -94,10 +96,11 @@ def apply(state,decision):
     current=state.get('parsed_query') or asdict(parse_query(state['message']))
     changes = decision.changes.model_dump(exclude_none=True)
     if decision.intent == 'PRODUCT_SHORTLIST_PICK':
-        if (decision.scope != 'current' or not summaries
+        presented = ctx.get('last_products_summary') or []
+        if (decision.scope != 'current' or not ctx.get('product_list_presented') or not presented
             or ctx.get('last_intent') not in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS', 'PRODUCT_COMPARE', 'SHOPPING_CLARIFY'}
-            or not all(isinstance(item.get('id'), str) and item['id'] for item in summaries)
-            or len({item['id'] for item in summaries}) != len(summaries)
+            or not all(isinstance(item.get('id'), str) and item['id'] for item in presented)
+            or len({item['id'] for item in presented}) != len(presented)
             or changes or decision.clear_fields or decision.preferences
             or decision.product_index is not None or decision.keyword is not None):
             raise ValueError('invalid_shortlist_pick')

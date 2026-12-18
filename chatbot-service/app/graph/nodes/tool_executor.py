@@ -63,6 +63,8 @@ async def tool_executor_node(state: AgentState) -> dict:
             tool_result = result or {}
         elif result is not None:         # secondary (read-only)
             secondary_results[name] = result
+        elif name == 'search_products':
+            secondary_results[name] = {'error': 'dependency_unavailable'}
 
     out: dict = {"tool_result": tool_result, "errors": errors}
     if secondary_results:

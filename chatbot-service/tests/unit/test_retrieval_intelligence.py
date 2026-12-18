@@ -240,6 +240,16 @@ async def test_recommendations_only_carry_fresh_matching_variants(monkeypatch):
     assert result.items[0].matchingVariants[0]['size']=='L'
 
 
+@pytest.mark.parametrize('separator', [', ', '. ', ' — '])
+def test_topic_switch_keeps_product_query_and_facets(monkeypatch, separator):
+    from app.retrieval.product.understanding import search_text
+
+    monkeypatch.setattr(settings, 'RETRIEVAL_INTELLIGENCE_ENABLED', True)
+    parsed = parse_query(f'Thôi{separator}mình muốn tìm áo chạy bộ nam size M dưới 500k.')
+    assert search_text(parsed) == 'áo chạy bộ'
+    assert parsed.size == 'M' and parsed.price_max == 500000
+
+
 async def test_related_recommendations_hydrate_fresh_and_keep_user_budget(monkeypatch):
     from app.services import recommendation_service
     monkeypatch.setattr(recommendation_service, "get_product_recommendations", AsyncMock(return_value=None))

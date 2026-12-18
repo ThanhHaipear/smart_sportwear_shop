@@ -24,12 +24,7 @@ def _sse(payload: dict) -> str:
 
 
 def _extract_products(state: dict) -> list[dict]:
-    """Pull a compact, clickable product list out of the tool result so the
-    widget can render image cards linking to each product detail page.
-
-    Works for search / recommend / sku-lookup items — all expose slug, name,
-    a price (priceMin or price) and primaryImage.
-    """
+    """Select exactly the tool items shown as product cards, in widget order."""
     results = [state.get("tool_result") or {}]
     secondary_results = state.get("secondary_results") or {}
     if isinstance(secondary_results, dict):
@@ -48,16 +43,7 @@ def _extract_products(state: dict) -> list[dict]:
             if not slug or not name or slug in seen_slugs:
                 continue
             seen_slugs.add(slug)
-            price = next(
-                (it.get(key) for key in ("priceMin", "price", "priceMax") if it.get(key) is not None),
-                None,
-            )
-            products.append({
-                "name": name,
-                "slug": slug,
-                "price": price,
-                "image": it.get("primaryImage"),
-            })
+            products.append(it)
 
     # The LLM may choose fewer products and a different presentation order than
     # retrieval ranking. Render only the cards it actually names, in reply order.
@@ -140,7 +126,9 @@ async def chat_stream(request: ChatRequest, idempotency_key: str | None = Header
                 yield _sse({"delta": reply})
 
             intent = state.get("intent") or "UNKNOWN"
-            await apply_turn_session_updates(storage_session_id, intent, state, session_context)
+            presented_items = _extract_products(state)
+            await apply_turn_session_updates(storage_session_id, intent, state, session_context,
+                                             presented_items=presented_items)
 
             from app.observability.llm_metrics import record_chat
             record_chat(time.perf_counter()-t0,first_token_at-t0 if first_token_at is not None else None)
@@ -148,7 +136,15 @@ async def chat_stream(request: ChatRequest, idempotency_key: str | None = Header
             yield _sse({
                 "done": True,
                 "reply": reply,
-                "products": _extract_products(state),
+                "products": [
+                    {
+                        "name": item["name"],
+                        "slug": item["slug"],
+                        "price": next((item[key] for key in ("priceMin", "price", "priceMax") if item.get(key) is not None), None),
+                        "image": item.get("primaryImage"),
+                    }
+                    for item in presented_items
+                ],
                 "sessionState": {
                     "sessionId": request.sessionId,
                     "intent": intent,
