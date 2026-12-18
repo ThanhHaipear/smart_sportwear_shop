@@ -14,6 +14,7 @@ import {
   type AddressResponse,
 } from "@/modules/account/api";
 import { createOrder, createVietQrPayment, previewCheckout } from "@/modules/checkout/api";
+import { CART_CHANGED_EVENT } from "@/modules/cart/api";
 import { clearCheckoutSelection, loadBuyNowSelection, loadCheckoutSelection } from "@/modules/checkout/selection";
 import type { CheckoutPreviewResponse } from "@/modules/checkout/types";
 
@@ -171,6 +172,8 @@ export function CheckoutPageClient() {
         invoiceCompanyAddress: invoiceForm.requested ? invoiceForm.companyAddress.trim() : undefined,
       });
       clearCheckoutSelection();
+      // The server removed the bought rows; tell the header so its cart badge reloads.
+      window.dispatchEvent(new CustomEvent(CART_CHANGED_EVENT));
       if (paymentMethod === "VIETQR") {
         try {
           const payment = await createVietQrPayment(order.id);

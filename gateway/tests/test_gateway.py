@@ -146,6 +146,22 @@ def test_visual_search_cohort_blocks_nonmembers_and_replaces_client_gateway_head
     assert 'route="visual_search",status="403"' in client.get("/metrics").text
 
 
+def test_gateway_never_replays_one_visitors_cookie_to_another():
+    seen = []
+
+    def upstream(request):
+        seen.append(request.headers.get("cookie"))
+        return httpx.Response(200, headers={"set-cookie": "session_id=first-visitor; Path=/; HttpOnly"}, json={"ok": True})
+
+    client = gateway(upstream, gateway_rate_limit_per_minute=10)
+    first = client.get("/api/v1/cart")
+    assert "session_id=first-visitor" in first.headers["set-cookie"]
+    client.cookies.clear()
+    client.get("/api/v1/cart")
+    client.get("/api/v1/cart", headers={"cookie": "session_id=own-session"})
+    assert seen == [None, None, "session_id=own-session"]
+
+
 def test_method_allowlist_and_rate_limit():
     hosts = []
     def upstream(request):

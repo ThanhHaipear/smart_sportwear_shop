@@ -11,6 +11,7 @@ import secrets
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 from dataclasses import dataclass
 from typing import Iterable
 from uuid import UUID
@@ -281,7 +282,10 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
     metrics = Metrics()
     logger = logging.getLogger("gateway.access")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    client = httpx.AsyncClient(transport=transport, timeout=config.gateway_request_timeout_seconds, follow_redirects=False)
+    # One client serves every visitor, so it must never remember cookies: a stored
+    # upstream session_id would be replayed for other people and they would share a cart.
+    client = httpx.AsyncClient(transport=transport, timeout=config.gateway_request_timeout_seconds, follow_redirects=False,
+                               cookies=CookieJar(DefaultCookiePolicy(allowed_domains=[])))
     telemetry_client = httpx.AsyncClient(timeout=2.0) if config.otel_exporter_otlp_endpoint else None
     @asynccontextmanager
     async def lifespan(_: FastAPI):

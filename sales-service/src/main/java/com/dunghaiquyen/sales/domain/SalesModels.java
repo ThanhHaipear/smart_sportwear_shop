@@ -31,6 +31,8 @@ public final class SalesModels {
         }
     }
     public record Reservation(UUID id, Instant expiresAt) {}
+    /** A cart row being bought; it is removed in the same transaction that stores the order. */
+    public record CartLine(UUID id, UUID variantId, int quantity) {}
     public record OrderLine(UUID id, UUID productId, UUID variantId, String sku, String productName, String size,
                             String color, BigDecimal unitPrice, int quantity, BigDecimal salePrice,
                             UUID promotionId, String promotionName, List<UUID> promotionIds, String thumbnail) {

@@ -15,7 +15,8 @@ import { addWishlistItem } from "@/modules/account/api";
 import { addCartItem } from "@/modules/cart/api";
 import { saveBuyNowSelection } from "@/modules/checkout/selection";
 import type { ProductVariant } from "@/modules/product/types";
-import { trackInteraction } from "@/modules/recommendation/tracking";
+import { addToCartAndTrack } from "@/modules/recommendation/attribution";
+import { clickStorage, trackInteraction } from "@/modules/recommendation/tracking";
 
 export interface ProductColor {
   id: string;
@@ -194,14 +195,10 @@ export function ProductPurchasePanel({
         setMessage("Đang chuyển sang thanh toán.");
         router.push("/thanh-toan");
       } else {
-        await addCartItem(selectedVariant.id, quantity);
-        trackInteraction({
-          eventType: "ADD_TO_CART",
-          productId,
-          variantId: selectedVariant.id,
-          source: "PRODUCT_DETAIL",
-          metadata: { quantity },
-        });
+        await addToCartAndTrack(
+          { productId, variantId: selectedVariant.id, quantity },
+          { add: addCartItem, track: trackInteraction, storage: clickStorage() },
+        );
         emitSessionChange();
         setMessage("Đã thêm sản phẩm vào giỏ hàng.");
         toast.success("Đã thêm sản phẩm vào giỏ hàng.");

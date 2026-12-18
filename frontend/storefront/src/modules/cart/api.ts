@@ -2,6 +2,8 @@ import { apiFetch } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import type { CartResponse } from "@/modules/cart/types";
 
+export const CART_CHANGED_EVENT = "storefront:cart-changed";
+
 export async function getCart() {
   const result = await apiFetch<CartResponse>(endpoints.cart);
   return result.data;

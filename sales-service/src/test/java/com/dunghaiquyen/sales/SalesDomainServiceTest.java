@@ -54,4 +54,18 @@ class SalesDomainServiceTest {
  private CreateOrderRequest request(){return new CreateOrderRequest(UUID.randomUUID(),List.of(new OrderLineRequest(variant,1)),PaymentMethod.VIETQR,Map.of(),BigDecimal.ZERO,null);}
  private SePayRequest webhook(long id,String direction,BigDecimal amount,String ref){return new SePayRequest(id,"VCB","2026-11-10 10:00:00","123456","",ref,"",direction,amount,null,"BANKREF");}
  private SalesProperties props(){return new SalesProperties("internal","http://catalog","catalog",false,1000,new SalesProperties.VietQr("123456",900),new SalesProperties.SePay(true,"test-secret",300));}
+
+ @Test void cartCheckoutRemovesTheBoughtRowsTogetherWithTheOrder() {
+  var line=new CartLine(UUID.randomUUID(),variant,1);
+  service.createOrder(new CreateOrderRequest(UUID.randomUUID(),List.of(new OrderLineRequest(variant,1)),PaymentMethod.COD,Map.of(),BigDecimal.ZERO,null),null,List.of(line));
+  verify(repo).createOrderFromCart(any(),eq(List.of(line)));
+  verify(repo,never()).createOrder(any());
+ }
+
+ @Test void aCartThatChangedMeanwhileReleasesTheReservation() {
+  when(repo.createOrderFromCart(any(),any())).thenThrow(new CartChanged());
+  assertThatThrownBy(()->service.createOrder(new CreateOrderRequest(UUID.randomUUID(),List.of(new OrderLineRequest(variant,1)),PaymentMethod.COD,Map.of(),BigDecimal.ZERO,null),null,List.of(new CartLine(UUID.randomUUID(),variant,1))))
+   .isInstanceOf(CartChanged.class);
+  verify(catalog).release(any());
+ }
 }

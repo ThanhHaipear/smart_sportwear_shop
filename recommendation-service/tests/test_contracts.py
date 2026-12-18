@@ -10,7 +10,7 @@ from app.interactions import InteractionRateLimiter, SlidingWindowLimiter
 from tests.fakes import FakeCatalog
 from app.main import create_app
 from app.repository import MemoryRepository
-from app.schemas import ProductSnapshot
+from app.schemas import ProductSnapshot, RecommendationItem, RecommendationResponse
 
 
 def settings(**overrides):
@@ -30,6 +30,16 @@ def client(repo=None, limiter=None, priority_ids=(), **setting_overrides):
     shared_limiter = limiter or InteractionRateLimiter(per_identity=1000, per_ip=1000)
     app.dependency_overrides[interaction_limiter] = lambda: shared_limiter
     return TestClient(app)
+
+
+def serve(repo, count=4, *, user_ref=None, kind="FREQUENTLY_BOUGHT_TOGETHER", algorithm="POPULARITY"):
+    """Serve a list the way the recommendation endpoints record it; returns (requestId, product ids)."""
+    ids = [uuid4() for _ in range(count)]
+    response = RecommendationResponse(type=kind, modelVersion="popularity-v1", items=[
+        RecommendationItem(product=ProductSnapshot(id=i, name="P", slug=str(i)), score=1, algorithm=algorithm, reason="r")
+        for i in ids])
+    repo.record_response(response, user_ref=user_ref)
+    return str(response.requestId), [str(i) for i in ids]
 
 
 def envelope(event_type):
@@ -104,10 +114,11 @@ def test_browser_cannot_send_purchase_or_synthetic_or_oversized_metadata():
 
 
 def test_recommendation_feedback_requires_request_id():
-    http = client(); url = "/api/v1/recommendations/interactions"
+    repo = MemoryRepository(); http = client(repo); url = "/api/v1/recommendations/interactions"
+    request_id, products = serve(repo)
     assert http.post(url, json=browser_event("RECOMMENDATION_CLICK")).status_code == 422
-    assert http.post(url, json=browser_event("RECOMMENDATION_CLICK", requestId=str(uuid4()),
-                                             metadata={"position": 0})).status_code == 202
+    assert http.post(url, json=browser_event("RECOMMENDATION_CLICK", requestId=request_id, productId=products[0],
+                                             source="PRODUCT_DETAIL_FBT", metadata={"position": 0})).status_code == 202
 
 
 def test_evaluation_api_reports_precision_and_recall():
@@ -162,15 +173,18 @@ def test_sliding_window_frees_capacity_after_one_minute():
 BATCH_URL = "/api/v1/recommendations/interactions/batch"
 
 
-def impressions(count, request_id=None, anonymous_id="anon-123456"):
-    request_id = request_id or str(uuid4())
-    return [browser_event("RECOMMENDATION_IMPRESSION", requestId=request_id, anonymousId=anonymous_id,
-                          metadata={"position": position}) for position in range(count)]
+def impressions(count, repo=None, anonymous_id="anon-123456"):
+    """Impressions of a freshly served list. Without `repo` the list is unknown to the server, which is
+    enough for requests that are rejected before attribution."""
+    request_id, products = serve(repo, count) if repo else (str(uuid4()), [str(uuid4()) for _ in range(count)])
+    return [browser_event("RECOMMENDATION_IMPRESSION", requestId=request_id, productId=product,
+                          anonymousId=anonymous_id, source="PRODUCT_DETAIL_FBT",
+                          metadata={"position": position}) for position, product in enumerate(products)]
 
 
 def test_batch_stores_every_event_in_one_request():
     repo = MemoryRepository(); http = client(repo); user = str(uuid4())
-    response = http.post(BATCH_URL, json={"events": impressions(4)}, headers={"X-User-Id": user})
+    response = http.post(BATCH_URL, json={"events": impressions(4, repo)}, headers={"X-User-Id": user})
     assert response.status_code == 202
     assert response.json()["accepted"] == 4 and response.json()["duplicates"] == 0
     assert len(repo.interactions) == 4
@@ -179,7 +193,7 @@ def test_batch_stores_every_event_in_one_request():
 
 
 def test_batch_replay_is_idempotent():
-    repo = MemoryRepository(); http = client(repo); events = impressions(3)
+    repo = MemoryRepository(); http = client(repo); events = impressions(3, repo)
     http.post(BATCH_URL, json={"events": events})
     replay = http.post(BATCH_URL, json={"events": events}).json()
     assert (replay["accepted"], replay["duplicates"]) == (0, 3)
@@ -204,8 +218,9 @@ def test_batch_rejects_mixed_browsers_duplicate_ids_and_oversize():
 
 
 def test_batch_rate_limit_counts_events_not_requests():
-    http = client(limiter=InteractionRateLimiter(per_identity=5, per_ip=100))
-    assert http.post(BATCH_URL, json={"events": impressions(4)}).status_code == 202
+    repo = MemoryRepository()
+    http = client(repo, limiter=InteractionRateLimiter(per_identity=5, per_ip=100))
+    assert http.post(BATCH_URL, json={"events": impressions(4, repo)}).status_code == 202
     # Only 1 slot left: a batch of 2 is refused entirely, a single event still fits.
     assert http.post(BATCH_URL, json={"events": impressions(2)}).status_code == 429
     assert http.post("/api/v1/recommendations/interactions", json=browser_event()).status_code == 202
@@ -213,13 +228,14 @@ def test_batch_rate_limit_counts_events_not_requests():
 
 def test_rejection_by_one_limit_does_not_charge_the_other():
     limiter = InteractionRateLimiter(per_identity=1, per_ip=3)
-    http = client(limiter=limiter); headers = {"X-Forwarded-For": "203.0.113.50"}
-    assert http.post(BATCH_URL, json={"events": impressions(1)}, headers=headers).status_code == 202
+    repo = MemoryRepository()
+    http = client(repo, limiter=limiter); headers = {"X-Forwarded-For": "203.0.113.50"}
+    assert http.post(BATCH_URL, json={"events": impressions(1, repo)}, headers=headers).status_code == 202
     # Identity is exhausted; the IP must not be charged for the refused batch.
     assert http.post(BATCH_URL, json={"events": impressions(2)}, headers=headers).status_code == 429
     other = impressions(2, anonymous_id="second-browser")
     assert http.post(BATCH_URL, json={"events": other}, headers=headers).status_code == 429  # identity 1 < 2
-    assert http.post(BATCH_URL, json={"events": impressions(1, anonymous_id="third-browser")},
+    assert http.post(BATCH_URL, json={"events": impressions(1, repo, anonymous_id="third-browser")},
                      headers=headers).status_code == 202  # IP used 2 of 3
 
 

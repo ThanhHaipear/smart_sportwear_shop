@@ -7,7 +7,9 @@ from uuid import UUID
 import psycopg
 from psycopg.types.json import Jsonb
 
+from app.attribution import ATTRIBUTED_TYPES, Recorded, ServedList, attribute
 from app.domain import BasketRow, ModelMetadata, Rule
+from app.funnel import funnel
 from app.schemas import EvaluationResult, IntegrationEvent, InteractionEvent, ProductSnapshot, RecommendationResponse
 
 # `order_baskets.product_ids` must contain product IDs. Sales publishes variant IDs in
@@ -22,8 +24,9 @@ class Repository(Protocol):
     def products(self, product_ids: list[UUID]) -> list[ProductSnapshot]: ...
     def candidates(self) -> list[ProductSnapshot]: ...
     def snapshots(self, product_ids: list[UUID]) -> list[ProductSnapshot]: ...
-    def save_interaction(self, event: InteractionEvent) -> bool: ...
-    def save_interactions(self, events: list[InteractionEvent]) -> int: ...
+    def save_interaction(self, event: InteractionEvent, verified_user_id: str | None = None) -> bool: ...
+    def save_interactions(self, events: list[InteractionEvent], verified_user_id: str | None = None) -> int: ...
+    def recommendation_funnel(self, data_source: str) -> list[dict]: ...
     def apply_event(self, event: IntegrationEvent) -> bool: ...
     def baskets(self) -> list[set[UUID]]: ...
     def baskets_before(self, cutoff: datetime) -> list[BasketRow]: ...
@@ -62,10 +65,38 @@ class MemoryRepository:
     def popular(self, excluded, limit):
         values = [p for p in self.product_by_id.values() if p.id not in excluded and p.status == "ACTIVE" and p.availableQuantity > 0]
         return sorted(values, key=lambda p: (-self.popularity.get(p.id, 0), str(p.id)))[:limit]
-    def save_interaction(self, event):
-        if event.event_id in self.processed: return False
-        self.processed.add(event.event_id); self.interactions.append(event); return True
-    def save_interactions(self, events): return sum(1 for event in events if self.save_interaction(event))
+    def save_interaction(self, event, verified_user_id=None):
+        return self.save_interactions([event], verified_user_id) == 1
+    def save_interactions(self, events, verified_user_id=None):
+        # All-or-nothing like the Postgres transaction: nothing is kept when one event is invalid.
+        processed, stored = set(self.processed), list(self.interactions)
+        for event in events:
+            if event.event_id in processed: continue
+            processed.add(event.event_id)
+            if event.request_id is not None:
+                served = self._served(event.request_id)
+                history = [Recorded(e.anonymous_id, e.user_ref, e.product_id, e.event_type) for e in stored
+                           if e.request_id == event.request_id and e.event_type in ATTRIBUTED_TYPES]
+                event = attribute(event, served, history, verified_user_id)
+                if event is None: continue
+            stored.append(event)
+        accepted = len(stored) - len(self.interactions)
+        self.processed, self.interactions = processed, stored
+        return accepted
+    def _served(self, request_id):
+        for response, entry in zip(self.responses, self.request_log):
+            if response.requestId == request_id:
+                return ServedList(entry["userRef"], response.type,
+                                  {item.product.id: (rank, item.algorithm) for rank, item in enumerate(response.items, 1)})
+        return None
+    def recommendation_funnel(self, data_source):
+        rows = []
+        for event in self.interactions:
+            served = self._served(event.request_id) if event.request_id else None
+            if served and event.data_source == data_source and event.product_id in served.items:
+                rows.append((served.context_type, served.items[event.product_id][1], event.request_id,
+                             event.product_id, event.event_type))
+        return funnel(rows)
     def apply_event(self, event):
         if event.event_id in self.processed: return False
         self.processed.add(event.event_id)
@@ -146,18 +177,43 @@ class PostgresRepository:
         with self.connection() as connection:
             rows = connection.execute("select antecedent_product_id,consequent_product_id,support,confidence,lift,pair_count,model_version from association_rules where status='ACTIVE' and antecedent_product_id=any(%s) order by confidence desc,lift desc", (list(sources),)).fetchall()
         return [Rule(*row) for row in rows]
-    def save_interaction(self, event):
-        return self.save_interactions([event]) == 1
-    def save_interactions(self, events):
+    def save_interaction(self, event, verified_user_id=None):
+        return self.save_interactions([event], verified_user_id) == 1
+    def save_interactions(self, events, verified_user_id=None):
         """Store a batch in ONE connection/transaction; returns how many were new (not duplicates)."""
         accepted = 0
         with self.connection() as connection:
+            # Serialise writers of one served list so two requests cannot both count the same feedback.
+            # Sorted, so two batches can never wait for each other.
+            for request_id in sorted({str(e.request_id) for e in events if e.request_id}):
+                connection.execute("select pg_advisory_xact_lock(hashtextextended(%s,0))", ("recommendation-feedback:" + request_id,))
             for event in events:
                 inserted = connection.execute("insert into processed_events(consumer_name,event_id) values('interaction-api',%s) on conflict do nothing returning event_id", (event.event_id,)).fetchone()
                 if not inserted: continue
-                connection.execute("insert into user_interactions(event_id,occurred_at,user_ref,anonymous_id,event_type,product_id,variant_id,request_id,source,data_source,metadata) values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (event.event_id,event.occurred_at,event.user_ref,event.anonymous_id,event.event_type,event.product_id,event.variant_id,event.request_id,event.source,event.data_source,json.dumps(event.metadata)))
+                if event.request_id is not None:
+                    event = attribute(event, self._served(connection, event.request_id),
+                                      self._recorded(connection, event.request_id), verified_user_id)
+                    if event is None: continue
+                    connection.execute("insert into user_interactions(event_id,occurred_at,user_ref,anonymous_id,event_type,product_id,variant_id,request_id,source,data_source,metadata) values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (event.event_id,event.occurred_at,event.user_ref,event.anonymous_id,event.event_type,event.product_id,event.variant_id,event.request_id,event.source,event.data_source,json.dumps(event.metadata)))
                 accepted += 1
         return accepted
+    def _served(self, connection, request_id):
+        head = connection.execute("select user_ref,context_type from recommendation_requests where id=%s", (request_id,)).fetchone()
+        if head is None: return None
+        rows = connection.execute("select product_id,rank,reason_code from recommendation_items where request_id=%s", (request_id,)).fetchall()
+        return ServedList(head[0], head[1], {product_id: (rank, algorithm) for product_id, rank, algorithm in rows})
+    def _recorded(self, connection, request_id):
+        rows = connection.execute("select anonymous_id,user_ref,product_id,event_type from user_interactions where request_id=%s and event_type=any(%s)",
+                                  (request_id, sorted(ATTRIBUTED_TYPES))).fetchall()
+        return [Recorded(*row) for row in rows]
+    def recommendation_funnel(self, data_source):
+        with self.connection() as connection:
+            rows = connection.execute("""select r.context_type,i.reason_code,u.request_id,u.product_id,u.event_type
+                from user_interactions u
+                join recommendation_requests r on r.id=u.request_id
+                join recommendation_items i on i.request_id=u.request_id and i.product_id=u.product_id
+                where u.data_source=%s and u.event_type=any(%s)""", (data_source, sorted(ATTRIBUTED_TYPES))).fetchall()
+        return funnel(rows)
     def apply_event(self, event):
         with self.connection() as connection:
             inserted = connection.execute("insert into processed_events(consumer_name,event_id,source_version) values('recommendation-events',%s,%s) on conflict do nothing returning event_id", (event.event_id,event.source_version)).fetchone()

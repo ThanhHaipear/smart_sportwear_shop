@@ -31,6 +31,15 @@ public class JdbcSalesRepository implements SalesRepository {
         return new OrderResponse(o.id(),o.orderCode(),"PENDING_CONFIRMATION",status,o.paymentMethod(),o.total(),o.transactionRef(),o.paymentExpiresAt());
     }
 
+    @Override @Transactional public OrderResponse createOrderFromCart(OrderAggregate o,List<CartLine> cartLines){
+        // Deleting first locks the rows, so a concurrent submit of the same cart finds them gone and rolls back.
+        for(CartLine line:cartLines){
+            int removed=jdbc.update("delete from cart_items where id=? and quantity=? and cart_id=(select id from carts where user_ref=?)",line.id(),line.quantity(),o.userId());
+            if(removed!=1)throw new com.dunghaiquyen.sales.domain.CartChanged();
+        }
+        return createOrder(o);
+    }
+
     private void insertOrderItems(OrderAggregate order) {
         boolean hasThumbnailSnapshot = Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists (
