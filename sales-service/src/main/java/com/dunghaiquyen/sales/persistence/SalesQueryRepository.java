@@ -40,6 +40,19 @@ public class SalesQueryRepository {
         return order;
     }
 
+    /** Public tracking returns status only after matching the original recipient's phone. */
+    public Optional<Map<String, Object>> lookupOrder(String orderCode, String phone, String alternatePhone) {
+        return jdbc.sql("""
+                select order_code, order_status, payment_status, placed_at
+                  from orders
+                 where order_code=:code
+                   and regexp_replace(coalesce(address_snapshot_json->>'phone',''), '[^0-9]', '', 'g') in (:phone,:alternate)
+                """).param("code",orderCode).param("phone",phone).param("alternate",alternatePhone)
+                .query((rs,row)->map("orderCode",rs.getString("order_code"),
+                        "orderStatus",rs.getString("order_status"),"paymentStatus",rs.getString("payment_status"),
+                        "placedAt",instant(rs,"placed_at"))).optional();
+    }
+
     public List<Map<String, Object>> orderItems(UUID orderId) {
         return jdbc.sql("""
                 select id,product_ref,variant_ref,product_name_snapshot,sku_snapshot,size_snapshot,color_snapshot,

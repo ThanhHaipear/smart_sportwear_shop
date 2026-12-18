@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Plus, Minus } from "lucide-react";
+import { Plus, Minus, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SPORT_OPTIONS } from "@/modules/category/catalogTaxonomy";
 import type { BrandOption } from "@/modules/category/types";
@@ -138,6 +138,7 @@ export function CategorySidebarFilter({
   const [openGender, setOpenGender] = useState(Boolean(initialGender));
   const [openSport, setOpenSport] = useState(Boolean(initialSportType));
   const [openBrand, setOpenBrand] = useState(Boolean(initialBrandSlug));
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [selectedSurface, setSelectedSurface] = useState<string | null>(initialSurface ?? null);
 
   const pathname = usePathname();
@@ -155,6 +156,7 @@ export function CategorySidebarFilter({
   const [maxPrice, setMaxPrice] = useState(initialMaxPrice ?? "");
 
   function navigate(params: URLSearchParams) {
+    setMobileOpen(false);
     const query = params.toString();
     if (query === searchParams.toString()) return;
     startTransition(() => {
@@ -214,9 +216,18 @@ export function CategorySidebarFilter({
 
   const showCloth = sizeType === "cloth" || sizeType === "both";
   const showShoe = sizeType === "shoe" || sizeType === "both";
+  const activeFilterCount = [initialSize, initialColor, initialMinPrice || initialMaxPrice, initialSurface,
+    initialDiscount, initialGender, initialSportType, initialBrandSlug].filter(Boolean).length;
 
   return (
-    <form aria-label="Lọc sản phẩm" onSubmit={applyFilters} className="w-full lg:w-64 lg:shrink-0">
+    <aside className="w-full lg:w-64 lg:shrink-0">
+      <button type="button" onClick={() => setMobileOpen((open) => !open)} aria-expanded={mobileOpen}
+        aria-controls="category-filter-fields" className="flex min-h-11 w-full items-center justify-between rounded-lg border border-ivy-hairline px-4 font-semibold text-ivy-dark lg:hidden">
+        <span className="flex items-center gap-2"><SlidersHorizontal className="size-4" /> Bộ lọc{activeFilterCount ? ` (${activeFilterCount})` : ""}</span>
+        {mobileOpen ? <Minus className="size-4" /> : <Plus className="size-4" />}
+      </button>
+      <form id="category-filter-fields" aria-label="Lọc sản phẩm" onSubmit={applyFilters}
+        className={cn("w-full lg:block", mobileOpen ? "block rounded-lg border border-ivy-hairline px-4 pb-4 lg:border-0 lg:p-0" : "hidden")}>
       <FilterSection label="Giới tính" open={openGender} onToggle={() => setOpenGender((p) => !p)}>
         <ul className="space-y-3">
           {GENDER_OPTIONS.map((opt) => (
@@ -411,6 +422,7 @@ export function CategorySidebarFilter({
           Lọc
         </button>
       </div>
-    </form>
+      </form>
+    </aside>
   );
 }

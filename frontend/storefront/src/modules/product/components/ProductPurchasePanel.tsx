@@ -15,6 +15,7 @@ import { addWishlistItem } from "@/modules/account/api";
 import { addCartItem } from "@/modules/cart/api";
 import { saveBuyNowSelection } from "@/modules/checkout/selection";
 import type { ProductVariant } from "@/modules/product/types";
+import type { SizeGuideData } from "@/modules/product/presentation";
 import { addToCartAndTrack } from "@/modules/recommendation/attribution";
 import { clickStorage, trackInteraction } from "@/modules/recommendation/tracking";
 
@@ -34,13 +35,13 @@ export interface ProductSize {
 interface ProductPurchasePanelProps {
   productId: string;
   name: string;
-  sku: string;
   ratingPercentage: number;
   reviewCount: number;
   price: number;
   colors: ProductColor[];
   sizes: ProductSize[];
   variants: ProductVariant[];
+  sizeGuide: SizeGuideData;
   // Color is controlled by the parent so the gallery can react to it too.
   selectedColorLabel: string;
   onSelectColor: (label: string) => void;
@@ -59,20 +60,18 @@ function sizeRank(label: string) {
 export function ProductPurchasePanel({
   productId,
   name,
-  sku,
   ratingPercentage,
   reviewCount,
   price,
   colors,
   sizes,
   variants,
+  sizeGuide,
   selectedColorLabel,
   onSelectColor,
 }: ProductPurchasePanelProps) {
   const router = useRouter();
-  const [selectedSizeLabel, setSelectedSizeLabel] = useState(
-    sizes.find((size) => size.quantity > 0)?.label ?? sizes[0]?.label ?? "",
-  );
+  const [selectedSizeLabel, setSelectedSizeLabel] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [pending, setPending] = useState<"cart" | "buy" | "wishlist" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -120,7 +119,7 @@ export function ProductPurchasePanel({
   }, [variants]);
 
   const selectedVariant = useMemo(() => {
-    if (variants.length === 0) return null;
+    if (variants.length === 0 || (allSizes.length > 0 && !selectedSizeLabel)) return null;
     return (
       variants.find(
         (variant) =>
@@ -128,15 +127,17 @@ export function ProductPurchasePanel({
           (!selectedSizeLabel || variant.size === selectedSizeLabel),
       ) ?? null
     );
-  }, [variants, selectedColorLabel, selectedSizeLabel]);
+  }, [variants, selectedColorLabel, selectedSizeLabel, allSizes.length]);
 
   // A product is sold out only when no offered size in any color has stock.
   // Individual zero-stock sizes remain visible below, but are disabled and
   // crossed out so customers can distinguish them from a fully sold-out item.
   const productOutOfStock =
     variants.length === 0 || !variants.some((variant) => variant.availableQuantity > 0);
+  const needsSizeSelection = allSizes.length > 0 && !selectedSizeLabel;
+  const colorHasStock = variants.some((variant) => (!selectedColorLabel || variant.color === selectedColorLabel) && variant.availableQuantity > 0);
   const selectionUnavailable =
-    productOutOfStock || !selectedVariant || selectedVariant.availableQuantity <= 0;
+    productOutOfStock || !colorHasStock || (!needsSizeSelection && (!selectedVariant || selectedVariant.availableQuantity <= 0));
 
   const displayPrice = selectedVariant?.price ?? price;
   const compareAtPrice = selectedVariant?.compareAtPrice ?? null;
@@ -154,24 +155,14 @@ export function ProductPurchasePanel({
     return () => window.clearTimeout(timer);
   }, [router, selectedVariant?.promotionEndsAt]);
 
-  useEffect(() => {
-    if (allSizes.length === 0) {
-      setSelectedSizeLabel("");
-      return;
-    }
-
-    const currentOk =
-      allSizes.includes(selectedSizeLabel) && (availabilityBySize.get(selectedSizeLabel) ?? 0) > 0;
-    if (currentOk) return;
-
-    const firstInStock = allSizes.find((label) => (availabilityBySize.get(label) ?? 0) > 0);
-    setSelectedSizeLabel(firstInStock ?? allSizes[0] ?? "");
-  }, [allSizes, availabilityBySize, selectedSizeLabel]);
-
   const decrementQuantity = () => setQuantity((current) => Math.max(1, current - 1));
   const incrementQuantity = () => setQuantity((current) => current + 1);
 
   const handleCart = async (mode: "cart" | "buy") => {
+    if (needsSizeSelection) {
+      setError("Vui lòng chọn kích thước trước khi mua hàng.");
+      return;
+    }
     if (!selectedVariant) {
       const msg = "Sản phẩm này hiện chưa có biến thể khả dụng.";
       setError(msg);
@@ -241,7 +232,7 @@ export function ProductPurchasePanel({
       <h1 className="mb-3 text-[30px] font-semibold uppercase tracking-[0.04em] text-ivy-dark">{name}</h1>
 
       <div className="mb-4 flex flex-wrap items-center gap-3 text-[14px] text-ivy-text-muted">
-        <span>SKU: {sku}</span>
+        {selectedVariant?.sku ? <span>Mã sản phẩm: {selectedVariant.sku}</span> : null}
         <span className="flex items-center gap-0.5" aria-label={`${(ratingPercentage / 20).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} trên 5 sao`}>
           {Array.from({ length: 5 }).map((_, index) => (
             <Star
@@ -284,7 +275,13 @@ export function ProductPurchasePanel({
                     aria-label={isSoldOut ? `${color.label} (hết hàng)` : color.label}
                     aria-pressed={selectedColorLabel === color.label}
                     title={isSoldOut ? `${color.label} - Hết hàng` : color.label}
-                    onClick={() => onSelectColor(color.label)}
+                    onClick={() => {
+                      onSelectColor(color.label);
+                      if (!variants.some((variant) => variant.color === color.label && variant.size === selectedSizeLabel && variant.availableQuantity > 0)) {
+                        setSelectedSizeLabel("");
+                      }
+                      setError(null);
+                    }}
                     className={cn(
                       "relative h-12 w-12 overflow-hidden rounded-full border border-[#d8d8db] transition",
                       selectedColorLabel === color.label && "ring-2 ring-ivy-dark ring-offset-2",
@@ -312,8 +309,8 @@ export function ProductPurchasePanel({
         </div>
       ) : null}
 
-      <div className="mb-6 border-t border-ivy-hairline pt-6">
-        <div className="mb-3 text-[14px] font-semibold uppercase tracking-[0.03em] text-ivy-dark">Kích thước</div>
+      {allSizes.length > 0 ? <div className="mb-6 border-t border-ivy-hairline pt-6">
+        <div className="mb-3 flex flex-wrap gap-2 text-[14px] font-semibold uppercase tracking-[0.03em] text-ivy-dark">Kích thước <span className="font-normal normal-case text-ivy-text-muted">{selectedSizeLabel ? `Đã chọn ${selectedSizeLabel === "ONE_SIZE" ? "một kích cỡ" : selectedSizeLabel}` : "Vui lòng chọn size"}</span></div>
         <div className="flex flex-wrap gap-3">
           {allSizes.map((label) => {
             const isOutOfStock = (availabilityBySize.get(label) ?? 0) <= 0;
@@ -327,16 +324,17 @@ export function ProductPurchasePanel({
                 aria-label={isOutOfStock ? `Size ${label}, hết hàng` : `Size ${label}`}
                 data-stock-status={isOutOfStock ? "out-of-stock" : "in-stock"}
                 data-selected={isSelected}
-                onClick={() => setSelectedSizeLabel(label)}
+                aria-pressed={isSelected}
+                onClick={() => { setSelectedSizeLabel(label); setError(null); }}
                 title={isOutOfStock ? `Size ${label} - Hết hàng` : `Size ${label}`}
                 className={cn(
                   "relative h-10 min-w-[50px] overflow-hidden rounded-tl-[14px] rounded-br-[14px] border border-ivy-hairline px-3 text-[13px] uppercase text-ivy-text transition",
-                  isSelected && !isOutOfStock && "border-ivy-dark font-semibold text-ivy-dark",
+                  isSelected && !isOutOfStock && "border-ivy-dark bg-ivy-dark font-semibold text-white",
                   isOutOfStock &&
                     "cursor-not-allowed border-[#d7d7da] bg-[#f2f2f3] text-[#aaaeb4] opacity-75",
                 )}
               >
-                <span className={cn("relative z-10", isOutOfStock && "font-normal")}>{label}</span>
+                <span className={cn("relative z-10", isOutOfStock && "font-normal")}>{label === "ONE_SIZE" ? "Một kích cỡ" : label}</span>
                 {isOutOfStock ? (
                   <span
                     aria-hidden
@@ -361,11 +359,18 @@ export function ProductPurchasePanel({
         </button>
         {sizeGuideOpen ? (
           <div className="mt-3 rounded-lg bg-[#f7f8f9] p-4 text-[13px] leading-6 text-ivy-text">
-            <p className="font-semibold text-ivy-dark">Cách chọn kích thước phù hợp</p>
-            <p>Đối chiếu số đo cơ thể với thông số trong phần mô tả sản phẩm. Nếu ở giữa hai size, hãy chọn size lớn hơn để vận động thoải mái.</p>
+            <p className="font-semibold text-ivy-dark">{sizeGuide.caption}</p>
+            {sizeGuide.rows.length > 0 ? <div className="my-3 overflow-x-auto">
+              <table className="w-full min-w-max border-collapse text-left text-xs tabular-nums">
+                <thead><tr>{sizeGuide.headings.map((heading) => <th key={heading} scope="col" className="border border-ivy-hairline bg-white px-2 py-2 font-semibold">{heading}</th>)}</tr></thead>
+                <tbody>{sizeGuide.rows.map((row) => <tr key={row[0]}>{row.map((cell, index) => <td key={index} className="border border-ivy-hairline px-2 py-2">{cell}</td>)}</tr>)}</tbody>
+              </table>
+            </div> : null}
+            <p className="mt-2">{sizeGuide.instructions}</p>
+            <Link href="/lien-he" className="mt-2 inline-block font-semibold underline">Liên hệ tư vấn size</Link>
           </div>
         ) : null}
-      </div>
+      </div> : null}
 
       <div className="mb-7 border-t border-ivy-hairline pt-6">
         <div className="mb-3 text-[14px] font-semibold uppercase tracking-[0.03em] text-ivy-dark">Số lượng</div>
@@ -412,7 +417,7 @@ export function ProductPurchasePanel({
         <button
           type="button"
           onClick={() => void handleCart("cart")}
-          disabled={pending !== null || selectionUnavailable}
+          disabled={pending !== null || selectionUnavailable || needsSizeSelection}
           className="h-12 rounded-tl-[18px] rounded-br-[18px] bg-ivy-dark px-8 text-[14px] font-semibold uppercase tracking-[0.03em] text-white disabled:opacity-60"
         >
           {selectionUnavailable ? "Hết hàng" : pending === "cart" ? "Đang thêm..." : "Thêm vào giỏ"}
@@ -420,7 +425,7 @@ export function ProductPurchasePanel({
         <button
           type="button"
           onClick={() => void handleCart("buy")}
-          disabled={pending !== null || selectionUnavailable}
+          disabled={pending !== null || selectionUnavailable || needsSizeSelection}
           className="h-12 rounded-tl-[18px] rounded-br-[18px] border border-ivy-dark px-8 text-[14px] font-semibold uppercase tracking-[0.03em] text-ivy-dark disabled:opacity-60"
         >
           {selectionUnavailable ? "Hết hàng" : pending === "buy" ? "Đang xử lý..." : "Mua hàng"}

@@ -64,7 +64,7 @@ export interface ProductDetail {
   variants: ProductVariant[];
   status: string;
   isFeatured: boolean;
-  attributes?: Record<string, string>;
+  attributes?: Record<string, unknown>;
   reviewSummary?: ReviewSummary;
   relatedProducts: ProductListItem[];
 }

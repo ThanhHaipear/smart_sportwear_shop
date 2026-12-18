@@ -14,30 +14,14 @@ const CARE_INSTRUCTIONS = [
   "Ủi ở nhiệt độ thấp nếu cần; tránh ủi trực tiếp lên logo hoặc họa tiết in nhiệt.",
 ];
 
-const FALLBACK_INTRO = (
-  <>
-    <p className="mb-3 text-[15px] leading-7 text-ivy-text">
-      Được chế tác từ chất liệu kỹ thuật cao cấp, sản phẩm mang lại sự thoải mái và hiệu suất tối ưu trong mọi hoạt động thể thao.
-      Thiết kế công thái học bám sát đường nét cơ thể, hỗ trợ chuyển động tự nhiên và linh hoạt.
-    </p>
-    <p className="mb-3 text-[15px] leading-7 text-ivy-text">
-      Công nghệ thoáng khí tiên tiến giúp điều hòa thân nhiệt, thấm hút mồ hôi nhanh chóng, giữ cơ thể luôn khô thoáng và mát mẻ suốt buổi tập.
-    </p>
-    <p className="mb-3 text-[15px] leading-7 text-ivy-text">
-      Lưu ý: Màu sắc thực tế có thể chênh lệch nhỏ so với ảnh do điều kiện ánh sáng chụp và màn hình hiển thị.
-    </p>
-  </>
-);
-
 interface Props {
   description?: string;
-  attributes?: Record<string, string>;
+  details: Array<[string, string]>;
 }
 
-export function ProductDescriptionTabs({ description, attributes }: Props) {
+export function ProductDescriptionTabs({ description, details }: Props) {
   const [activeTab, setActiveTab] = useState<TabIndex>(0);
 
-  const attributeRows = attributes ? Object.entries(attributes) : [];
 
   return (
     <div className="border-t border-ivy-hairline pt-6">
@@ -66,7 +50,7 @@ export function ProductDescriptionTabs({ description, attributes }: Props) {
                 dangerouslySetInnerHTML={{ __html: description }}
               />
             ) : (
-              FALLBACK_INTRO
+              <p className="text-[15px] leading-7 text-ivy-text">Xem thông tin chi tiết của sản phẩm hoặc liên hệ shop để được tư vấn thêm.</p>
             )}
           </div>
         )}
@@ -74,8 +58,8 @@ export function ProductDescriptionTabs({ description, attributes }: Props) {
         {activeTab === 1 && (
           <table className="w-full max-w-190">
             <tbody>
-              {attributeRows.length > 0 ? (
-                attributeRows.map(([field, value]) => (
+              {details.length > 0 ? (
+                details.map(([field, value]) => (
                   <tr key={field} className="border-b border-[#f1f2f4] last:border-b-0">
                     <td className="w-1/3 py-3 text-[15px] leading-7 text-ivy-text">{field}</td>
                     <td className="py-3 text-[15px] leading-7 text-ivy-text">{value}</td>

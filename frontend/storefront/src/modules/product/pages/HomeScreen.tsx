@@ -72,10 +72,12 @@ export function HomeScreen() {
       <Suspense fallback={null}><HeroContent /></Suspense>
       <HomeUspStrip />
       <div className="mx-auto max-w-342 px-4 md:px-0">
-        <HomeCategoryGrid />
+        <div className="pt-8">
+          <Suspense fallback={null}><PopularProductsContent /></Suspense>
+        </div>
         <Suspense fallback={null}><FlashSaleContent /></Suspense>
+        <HomeCategoryGrid />
         <HomeTeamSelector />
-        <Suspense fallback={null}><PopularProductsContent /></Suspense>
         <Suspense fallback={null}><CollectionsContent /></Suspense>
         <Suspense fallback={null}><NewProductsContent /></Suspense>
       </div>

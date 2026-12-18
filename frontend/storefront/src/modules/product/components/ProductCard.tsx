@@ -72,14 +72,17 @@ export function ProductCard({ product }: { product: Product }) {
           ) : null}
 
           <div className="add-to-cart absolute bottom-0 right-0">
-            <button
-              type="button"
-              disabled={product.isOutOfStock}
-              className="flex h-8 w-8 items-center justify-center rounded-tl-[16px] rounded-br-[16px] border border-transparent bg-[#221F20] text-white transition-colors hover:border-[#221F20] hover:bg-white hover:text-[#221F20] disabled:cursor-not-allowed disabled:bg-[#A8A9AD] disabled:text-white"
-              aria-label={product.isOutOfStock ? "Sản phẩm đã hết hàng" : "Thêm vào giỏ hàng"}
-            >
-              <ShoppingBagIcon className="h-4 w-4" />
-            </button>
+            {product.isOutOfStock ? (
+              <button type="button" disabled aria-label="Sản phẩm đã hết hàng"
+                className="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-tl-[16px] rounded-br-[16px] bg-[#A8A9AD] text-white">
+                <ShoppingBagIcon className="h-4 w-4" />
+              </button>
+            ) : (
+              <Link href={product.href} aria-label={`Chọn kích thước để thêm ${product.name} vào giỏ hàng`} title="Chọn kích thước"
+                className="flex h-8 w-8 items-center justify-center rounded-tl-[16px] rounded-br-[16px] border border-transparent bg-[#221F20] text-white transition-colors hover:border-[#221F20] hover:bg-white hover:text-[#221F20]">
+                <ShoppingBagIcon className="h-4 w-4" />
+              </Link>
+            )}
           </div>
 
           {product.sizes.length > 0 ? (

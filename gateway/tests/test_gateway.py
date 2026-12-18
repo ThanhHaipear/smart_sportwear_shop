@@ -185,6 +185,24 @@ def test_claiming_guest_cart_requires_authenticated_customer():
     assert observed[0].headers["x-user-id"] == "00000000-0000-0000-0000-000000000123"
 
 
+def test_guest_order_lookup_is_private_rate_limited_and_does_not_open_other_orders():
+    seen = []
+    client = gateway(lambda request: seen.append(request) or httpx.Response(200, json={"data": {"orderStatus": "SHIPPING"}}),
+                     sales_internal_token="test-sales-token", gateway_rate_limit_per_minute=20)
+    path = "/api/v1/order-lookup"
+    payload = {"orderCode": "ORD-TEST", "phone": "0912345678"}
+    assert client.get(path).status_code == 404
+    assert client.get("/api/v1/orders/00000000-0000-0000-0000-000000000123").status_code == 401
+    for _ in range(5):
+        response = client.post(path, json=payload, headers={"X-Internal-Service-Token": "spoof"})
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "private, no-store"
+    assert client.post(path, json=payload).status_code == 429
+    assert len(seen) == 5
+    assert all(request.headers["x-internal-service-token"] == "test-sales-token" for request in seen)
+    assert all("x-user-id" not in request.headers for request in seen)
+
+
 def test_method_allowlist_and_rate_limit():
     hosts = []
     def upstream(request):

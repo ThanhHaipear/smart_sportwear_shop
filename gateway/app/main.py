@@ -67,6 +67,7 @@ class Settings(BaseSettings):
 
 VISUAL_SEARCH_PATH = "/api/v1/products/search-by-image"
 VISUAL_SEARCH_STATUS_PATH = "/api/v1/visual-search/status"
+ORDER_LOOKUP_PATH = "/api/v1/order-lookup"
 NOTIFICATION_STREAM_PATH = "/api/v1/notifications/me/stream"
 VISUAL_SEARCH_GATEWAY_HEADER = "x-visual-search-gateway-token"
 VISUAL_SEARCH_MAX_BODY = 5_242_880 + 65_536
@@ -80,15 +81,21 @@ class StatelessCookieJar(CookieJar):
 
 
 async def _request_body(request: Request) -> bytes:
-    if request.url.path != VISUAL_SEARCH_PATH:
+    if request.url.path == ORDER_LOOKUP_PATH:
+        max_body = 4096
+        error_message = "Order lookup request is too large"
+    elif request.url.path == VISUAL_SEARCH_PATH:
+        max_body = VISUAL_SEARCH_MAX_BODY
+        error_message = "Image upload exceeds the request limit"
+    else:
         return await request.body()
     content_length = request.headers.get("content-length", "")
-    if content_length.isdecimal() and int(content_length) > VISUAL_SEARCH_MAX_BODY:
-        raise HTTPException(413, "Image upload exceeds the request limit")
+    if content_length.isdecimal() and int(content_length) > max_body:
+        raise HTTPException(413, error_message)
     content = bytearray()
     async for chunk in request.stream():
-        if len(content) + len(chunk) > VISUAL_SEARCH_MAX_BODY:
-            raise HTTPException(413, "Image upload exceeds the request limit")
+        if len(content) + len(chunk) > max_body:
+            raise HTTPException(413, error_message)
         content.extend(chunk)
     return bytes(content)
 
@@ -114,6 +121,7 @@ ROUTES = (
     Route(frozenset({"GET", "POST"}), re.compile(r"^/api/v1/returns(?:/.*)?$"), "sales_upstream"),
     Route(frozenset({"POST"}), re.compile(r"^/api/v1/orders$"), "sales_upstream"),
     Route(frozenset({"GET", "POST", "PUT"}), re.compile(r"^/api/v1/orders(?:/.*)?$"), "sales_upstream"),
+    Route(frozenset({"POST"}), re.compile(r"^/api/v1/order-lookup$"), "sales_upstream"),
     Route(frozenset({"GET", "POST"}), re.compile(r"^/api/v1/payments(?:/.*)?$"), "sales_upstream"),
     Route(frozenset({"GET", "POST"}), re.compile(r"^/api/v1/notifications(?:/.*)?$"), "sales_upstream"),
     Route(frozenset({"GET", "POST", "PATCH", "DELETE"}), re.compile(r"^/api/v1/cart(?:/.*)?$"), "sales_upstream"),
@@ -286,6 +294,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
     config = settings or Settings()
     cohort_users = config.visual_search_cohort_users() if config.gateway_visual_search_cohort_enabled else frozenset()
     limiter = WindowLimiter(config.gateway_rate_limit_per_minute, config.gateway_rate_limit_burst)
+    order_lookup_limiter = WindowLimiter(5, 0)
     metrics = Metrics()
     logger = logging.getLogger("gateway.access")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -336,6 +345,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
         route = _route(request.method, request.url.path)
         upstream_setting = route.upstream_setting if route else "blocked"
         visual_route = request.url.path in {VISUAL_SEARCH_PATH, VISUAL_SEARCH_STATUS_PATH}
+        order_lookup = request.url.path == ORDER_LOOKUP_PATH
         cohort_route = visual_route and config.gateway_visual_search_cohort_enabled
         admin_route = bool(ADMIN_PATHS.match(request.url.path))
         authenticated_review_route = bool(
@@ -361,7 +371,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
         elif admin_route and not _allows_admin_action(claims["role"], request.method, request.url.path):
             status_code = 403
             response = JSONResponse({"status": 403, "message": "Insufficient permissions", "correlationId": correlation_id}, status_code=403)
-        elif not limiter.allow(peer, time.monotonic()):
+        elif not limiter.allow(peer, time.monotonic()) or (order_lookup and not order_lookup_limiter.allow(peer, time.monotonic())):
             status_code = 429
             response = JSONResponse({"status": 429, "message": "Rate limit exceeded", "correlationId": correlation_id}, status_code=429, headers={"Retry-After": "60"})
         else:
@@ -374,6 +384,8 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                 headers = _request_headers(request, correlation_id, traceparent, config)
                 if authenticated_review_route:
                     headers["x-internal-service-token"] = config.catalog_internal_token
+                if order_lookup:
+                    headers["x-internal-service-token"] = config.sales_internal_token
                 if admin_route and upstream_setting != "identity_upstream":
                     account = await client.get(
                         config.identity_upstream.rstrip("/") + "/api/v1/users/me",
@@ -426,7 +438,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                 response = JSONResponse({"status": 503, "message": "Upstream unavailable", "correlationId": correlation_id}, status_code=503)
         response.headers["X-Correlation-ID"] = correlation_id
         response.headers["traceparent"] = traceparent
-        if visual_route or request.url.path.startswith("/api/v1/cart"):
+        if visual_route or order_lookup or request.url.path.startswith("/api/v1/cart"):
             response.headers["Cache-Control"] = "private, no-store"
         duration = time.monotonic() - started
         metrics.requests[(request.method, label, status_code)] += 1

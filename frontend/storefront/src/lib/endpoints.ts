@@ -34,6 +34,7 @@ export const endpoints = {
   checkout: {
     preview: "/api/v1/checkout/preview",
   },
+  orderLookup: "/api/v1/order-lookup",
   orders: {
     root: "/api/v1/orders",
     mine: "/api/v1/orders/me",

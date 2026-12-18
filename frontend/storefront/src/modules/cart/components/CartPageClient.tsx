@@ -16,12 +16,12 @@ import { finishGuestCartClaim, hasPendingGuestCartClaim } from "@/modules/auth/c
 function CartThumbnail({ productId, productName, thumbnail }: Pick<CartItem, "productId" | "productName" | "thumbnail">) {
   const src = catalogImageUrl(thumbnail || NO_IMAGE);
   return (
-    <Link href={`/sanpham/${productId}`} className="relative aspect-[0.78] w-[120px] overflow-hidden bg-[#f5f5f5]">
+    <Link href={`/sanpham/${productId}`} className="relative col-start-2 row-span-2 row-start-1 aspect-[0.78] w-[76px] self-start overflow-hidden rounded-md bg-[#f5f5f5] xl:col-auto xl:row-auto xl:w-[120px]">
       <Image
         src={src}
         alt={productName}
         fill
-        sizes="120px"
+        sizes="(max-width: 1279px) 76px, 120px"
         unoptimized={shouldBypassImageOptimization(src)}
         className="object-cover"
       />
@@ -102,10 +102,10 @@ export function CartPageClient() {
 
   return (
     <main className="page-below-header flex-1 border-b border-ivy-hairline">
-      <div className="mx-auto max-w-[1368px] px-4 py-12 md:px-0">
-        <div className="mb-10">
+      <div className="mx-auto max-w-[1368px] px-4 py-6 xl:px-0 xl:py-12">
+        <div className="mb-6 xl:mb-10">
           <p className="mb-3 text-[13px] uppercase tracking-[0.24em] text-ivy-text-muted">Điểm Đến Thể Thao</p>
-          <h1 className="text-[40px] font-semibold uppercase tracking-[0.06em] text-ivy-dark">Giỏ hàng</h1>
+          <h1 className="text-[28px] font-semibold uppercase tracking-[0.06em] text-ivy-dark xl:text-[40px]">Giỏ hàng</h1>
         </div>
 
         {error ? <div className="mb-6 flex items-center gap-3 text-[14px] text-[#C62127]" role="alert">
@@ -113,9 +113,9 @@ export function CartPageClient() {
           <button type="button" onClick={() => void loadCart()} className="font-semibold underline">Thử lại</button>
         </div> : null}
 
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
           <section className="overflow-hidden border border-ivy-hairline">
-            <div className="hidden grid-cols-[24px_120px_minmax(0,1fr)_140px_140px_120px] border-b border-ivy-hairline px-6 py-4 text-[13px] font-semibold uppercase tracking-[0.04em] text-ivy-text-muted md:grid">
+            <div className="hidden grid-cols-[24px_120px_minmax(0,1fr)_110px_120px_110px] gap-4 border-b border-ivy-hairline px-5 py-4 text-[13px] font-semibold uppercase tracking-[0.04em] text-ivy-text-muted xl:grid">
               <span />
               <span>Sản phẩm</span>
               <span>Thông tin</span>
@@ -131,7 +131,7 @@ export function CartPageClient() {
                 {cart.items.map((item) => (
                   <div
                     key={item.id}
-                    className="grid gap-5 border-b border-ivy-hairline px-6 py-6 md:grid-cols-[24px_120px_minmax(0,1fr)_140px_140px_120px] md:items-center"
+                    className="grid grid-cols-[18px_76px_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-b border-ivy-hairline px-3 py-4 xl:grid-cols-[24px_120px_minmax(0,1fr)_110px_120px_110px] xl:items-center xl:gap-4 xl:px-5 xl:py-6"
                   >
                     <input
                       type="checkbox"
@@ -140,36 +140,41 @@ export function CartPageClient() {
                       onChange={(event) => setSelectedIds((current) => event.target.checked
                         ? [...current, item.id]
                         : current.filter((id) => id !== item.id))}
-                      className="size-4 accent-ivy-dark"
+                      className="col-start-1 row-start-1 mt-1 size-4 accent-ivy-dark xl:col-auto xl:row-auto xl:mt-0"
                     />
                     <CartThumbnail productId={item.productId} productName={item.productName} thumbnail={item.thumbnail} />
-                    <div>
-                      <p className="mb-3 block text-[18px] font-medium text-ivy-dark">{item.productName}</p>
-                      <p className="text-[14px] leading-7 text-ivy-text">Màu sắc: {item.color || "Đang cập nhật"}</p>
-                      <p className="text-[14px] leading-7 text-ivy-text">Kích thước: {item.size || "Đang cập nhật"}</p>
+                    <div className="col-start-3 row-start-1 min-w-0 xl:col-auto xl:row-auto">
+                      <Link href={`/sanpham/${item.productId}`} className="mb-1 block break-words text-[15px] font-semibold text-ivy-dark xl:mb-3 xl:text-[18px]">{item.productName}</Link>
+                      <p className="text-[13px] leading-5 text-ivy-text xl:text-[14px] xl:leading-7">Màu sắc: {item.color || "Đang cập nhật"}</p>
+                      <p className="text-[13px] leading-5 text-ivy-text xl:text-[14px] xl:leading-7">Kích thước: {item.size || "Đang cập nhật"}</p>
+                      <p className="mt-1 text-sm font-medium text-ivy-dark xl:hidden">{item.price.toLocaleString("vi-VN")}đ / sản phẩm</p>
                     </div>
-                    <div className="text-[20px] font-semibold text-ivy-dark">{item.price.toLocaleString("vi-VN")}đ</div>
+                    <div className="hidden text-[16px] font-semibold text-ivy-dark xl:block">{item.price.toLocaleString("vi-VN")}đ</div>
+                    <div className="col-start-3 row-start-2 flex flex-wrap items-center justify-between gap-2 xl:contents">
                     <div className="flex items-center">
                       <button
-                        className="flex h-10 w-10 items-center justify-center border border-ivy-hairline text-ivy-dark disabled:opacity-50"
+                        aria-label={`Giảm số lượng ${item.productName}`}
+                        className="flex h-9 w-8 items-center justify-center border border-ivy-hairline text-ivy-dark disabled:opacity-50 xl:h-10 xl:w-10"
                         onClick={() => void handleQuantityChange(item.id, item.quantity - 1)}
                         disabled={item.quantity <= 1 || pendingItemId === item.id}
                       >
                         -
                       </button>
-                      <div className="flex h-10 w-12 items-center justify-center border-y border-ivy-hairline text-ivy-dark">
+                      <div className="flex h-9 w-8 items-center justify-center border-y border-ivy-hairline text-ivy-dark xl:h-10 xl:w-9">
                         {item.quantity}
                       </div>
                       <button
-                        className="flex h-10 w-10 items-center justify-center border border-ivy-hairline text-ivy-dark disabled:opacity-50"
+                        aria-label={`Tăng số lượng ${item.productName}`}
+                        className="flex h-9 w-8 items-center justify-center border border-ivy-hairline text-ivy-dark disabled:opacity-50 xl:h-10 xl:w-10"
                         onClick={() => void handleQuantityChange(item.id, item.quantity + 1)}
                         disabled={pendingItemId === item.id}
                       >
                         +
                       </button>
                     </div>
-                    <div className="text-[20px] font-semibold text-ivy-dark">{item.lineTotal.toLocaleString("vi-VN")}đ</div>
-                    <div className="md:col-span-5">
+                    <div className="text-[15px] font-semibold text-ivy-dark xl:text-[16px]">{item.lineTotal.toLocaleString("vi-VN")}đ</div>
+                    </div>
+                    <div className="col-start-3 row-start-3 xl:col-span-6 xl:row-auto">
                       <button
                         className="text-[13px] uppercase tracking-[0.04em] text-ivy-text underline"
                         onClick={() => void handleRemove(item.id)}
@@ -181,7 +186,7 @@ export function CartPageClient() {
                   </div>
                 ))}
 
-                <div className="flex items-center justify-between px-6 py-5">
+                <div className="flex items-center justify-between px-4 py-4 xl:px-6 xl:py-5">
                   <Link href="/" className="text-[14px] underline text-ivy-dark">
                     Tiếp tục mua sắm
                   </Link>
@@ -200,8 +205,8 @@ export function CartPageClient() {
             )}
           </section>
 
-          <aside className="h-fit border border-ivy-hairline px-6 py-8">
-            <h2 className="mb-6 text-[28px] font-semibold uppercase tracking-[0.04em] text-ivy-dark">Tóm tắt đơn hàng</h2>
+          <aside className="h-fit border border-ivy-hairline px-4 py-5 xl:px-6 xl:py-8">
+            <h2 className="mb-4 text-[22px] font-semibold uppercase tracking-[0.04em] text-ivy-dark xl:mb-6 xl:text-[28px]">Tóm tắt đơn hàng</h2>
             <div className="space-y-4 border-b border-ivy-hairline pb-6">
               <div className="flex items-center justify-between text-[15px] text-ivy-text">
                 <span>Tạm tính</span>

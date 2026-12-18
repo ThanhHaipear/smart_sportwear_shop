@@ -74,6 +74,13 @@ export interface OrderResponse {
   createdAt: string;
 }
 
+export interface OrderTrackingResult {
+  orderCode: string;
+  orderStatus: string;
+  paymentStatus: string;
+  placedAt: string;
+}
+
 export type RefundStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED";
 
 export interface RefundResponse {

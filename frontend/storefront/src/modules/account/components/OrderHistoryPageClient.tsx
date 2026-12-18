@@ -10,6 +10,7 @@ import type { OrderResponse } from "@/modules/account/types";
 import { getOrderStatusLabel, isInvoiceEligible } from "@/modules/account/order-labels";
 import { CUSTOMER_ORDER_CHANGED_EVENT } from "@/modules/notifications/types";
 import { InvoicePrintLink } from "@/modules/account/components/InvoicePrintLink";
+import { OrderLookupForm } from "@/modules/account/components/OrderLookupForm";
 
 const ORDERS_PER_PAGE = 5;
 
@@ -84,17 +85,10 @@ export function OrderHistoryPageClient() {
     return (
       <main className="site-main page-below-header-spacious flex-1 border-b border-ivy-hairline">
         <div className="mx-auto max-w-[1380px] px-4 pb-24">
-          <div className="border border-ivy-hairline px-6 py-10">
-            <h1 className="text-[32px] font-semibold uppercase tracking-[0.06em] text-ivy-dark">Tra cứu đơn hàng</h1>
-            <p className="mt-4 text-[15px] leading-7 text-ivy-text">Vui lòng đăng nhập tài khoản khách hàng để xem lịch sử đơn hàng thật từ hệ thống.</p>
-            <Link
-              href="/dang-nhap"
-              className="mt-8 inline-flex h-12 items-center justify-center rounded-tl-[20px] rounded-br-[20px] bg-ivy-dark px-8 text-[14px] font-semibold uppercase tracking-[0.05em] text-white"
-            >
-              Đăng nhập
-            </Link>
-          </div>
+          <h1 className="mb-6 text-[32px] font-semibold uppercase tracking-[0.06em] text-ivy-dark">Tra cứu đơn hàng</h1>
+          <OrderLookupForm isGuest />
         </div>
+
       </main>
     );
   }
@@ -106,6 +100,8 @@ export function OrderHistoryPageClient() {
           <p className="mb-3 text-[13px] uppercase tracking-[0.24em] text-ivy-text-muted">Khách hàng</p>
           <h1 className="text-[40px] font-semibold uppercase tracking-[0.06em] text-ivy-dark">Tra cứu đơn hàng</h1>
         </div>
+
+        <OrderLookupForm isGuest={false} />
 
         {error ? <p className="mb-4 text-[14px] text-[#C62127]">{error}</p> : null}
         {success ? <p className="mb-4 text-[14px] text-[#257A4D]">{success}</p> : null}

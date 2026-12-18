@@ -34,7 +34,7 @@ public class CorrelationIdFilter extends OncePerRequestFilterBase {
             MDC.put("traceparent", trace);
         }
         try {
-            if (request.getRequestURI().startsWith("/api/v1/admin/")) {
+            if (request.getRequestURI().startsWith("/api/v1/admin/") || request.getRequestURI().equals("/api/v1/order-lookup")) {
                 String token = request.getHeader("X-Internal-Service-Token");
                 if (token == null || !MessageDigest.isEqual(internalToken, token.getBytes(StandardCharsets.UTF_8))) {
                     response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid service token");

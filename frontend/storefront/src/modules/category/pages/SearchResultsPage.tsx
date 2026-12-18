@@ -5,6 +5,7 @@ import { fetchBrands, fetchSearchResults } from "@/modules/category/queries";
 import { ProductCard } from "@/modules/product/components/ProductCard";
 import { mapProductListItem } from "@/modules/product/mappers";
 import { SearchFilterChips } from "@/modules/category/components/SearchFilterChips";
+import { SearchEmptyState } from "@/modules/category/components/SearchEmptyState";
 
 const PAGE_SIZE = 20;
 
@@ -78,11 +79,8 @@ export async function SearchResultsPage({
               </div>
             </>
           ) : (
-            <p className="text-ivy-text-muted">
-              {isSaleListing
-                ? "Hiện chưa có sản phẩm ưu đãi."
-                : "Không tìm thấy sản phẩm phù hợp. Hãy thử bỏ bớt một bộ lọc hoặc dùng từ khóa khác."}
-            </p>
+            <SearchEmptyState query={query} isSaleListing={isSaleListing}
+              hasFilters={Boolean(size || color || minPrice || maxPrice || gender || brandSlug || categorySlug || sportType || discount || promotionId)} />
           )}
         </div>
       </div>

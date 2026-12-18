@@ -9,6 +9,7 @@ import { fetchFrequentlyBoughtTogether, fetchProductDetail } from "@/modules/pro
 import type { ProductDetail } from "@/modules/product/types";
 import { ProductViewTracker } from "@/modules/recommendation/ProductViewTracker";
 import { RecommendationSection } from "@/modules/recommendation/RecommendationSection";
+import { customerDescription, productDetailRows, productSizeGuide } from "@/modules/product/presentation";
 
 export async function ProductDetailScreen({
   params,
@@ -33,7 +34,6 @@ export async function ProductDetailScreen({
         <ProductDetailInteractive
           productId={product.id}
           name={product.name}
-          sku={product.sku ?? product.slug}
           ratingPercentage={(product.reviewSummary?.averageRating ?? 0) * 20}
           reviewCount={product.reviewSummary?.reviewCount ?? 0}
           price={product.price}
@@ -41,12 +41,11 @@ export async function ProductDetailScreen({
           sizes={product.sizes}
           variants={rawProduct.variants}
           images={product.images}
+          sizeGuide={productSizeGuide(rawProduct)}
         />
-        {(product.description || rawProduct.attributes) && (
-          <div className="mt-12">
-            <ProductDescriptionTabs description={product.description} attributes={rawProduct.attributes} />
-          </div>
-        )}
+        <div className="mt-12">
+          <ProductDescriptionTabs description={customerDescription(product.description)} details={productDetailRows(rawProduct)} />
+        </div>
         <ProductReviews key={product.id} productId={product.id} summary={product.reviewSummary} />
         <RecommendationSection
           title="Thường mua cùng nhau"

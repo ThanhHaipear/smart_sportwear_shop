@@ -36,7 +36,7 @@ export function HomeBanner({ slides }: HomeBannerProps) {
   }, [isPaused, goToNext]);
 
   return (
-    <section className="mb-12 w-full px-8">
+    <section className="mx-auto mb-5 w-full px-4 md:max-w-[min(1080px,100%,calc(48svh*2.25))] md:px-0">
       <div
         className="relative aspect-1440/640 overflow-hidden rounded-xl"
         onMouseEnter={() => setIsPaused(true)}
@@ -58,7 +58,7 @@ export function HomeBanner({ slides }: HomeBannerProps) {
               alt={slide.alt}
               fill
               priority={index === 0}
-              sizes="(max-width: 768px) 100vw, 1368px"
+              sizes="(max-width: 768px) 100vw, 1080px"
               className="object-cover object-top"
             />
           </a>

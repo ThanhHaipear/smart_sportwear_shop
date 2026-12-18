@@ -9,11 +9,11 @@ import {
 } from "@/modules/product/components/ProductPurchasePanel";
 import { NO_IMAGE } from "@/modules/ui/placeholder";
 import type { ProductVariant } from "@/modules/product/types";
+import type { SizeGuideData } from "@/modules/product/presentation";
 
 interface ProductDetailInteractiveProps {
   productId: string;
   name: string;
-  sku: string;
   ratingPercentage: number;
   reviewCount: number;
   price: number;
@@ -21,6 +21,7 @@ interface ProductDetailInteractiveProps {
   sizes: ProductSize[];
   variants: ProductVariant[];
   images: Array<{ url: string; color: string | null }>;
+  sizeGuide: SizeGuideData;
 }
 
 // Holds the selected color so both the gallery (which images to show) and the
@@ -28,7 +29,6 @@ interface ProductDetailInteractiveProps {
 export function ProductDetailInteractive({
   productId,
   name,
-  sku,
   ratingPercentage,
   reviewCount,
   price,
@@ -36,6 +36,7 @@ export function ProductDetailInteractive({
   sizes,
   variants,
   images,
+  sizeGuide,
 }: ProductDetailInteractiveProps) {
   const [selectedColor, setSelectedColor] = useState(
     colors.find((color) => color.active)?.label ?? colors[0]?.label ?? "",
@@ -59,13 +60,13 @@ export function ProductDetailInteractive({
       <ProductPurchasePanel
         productId={productId}
         name={name}
-        sku={sku}
         ratingPercentage={ratingPercentage}
         reviewCount={reviewCount}
         price={price}
         colors={colors}
         sizes={sizes}
         variants={variants}
+        sizeGuide={sizeGuide}
         selectedColorLabel={selectedColor}
         onSelectColor={setSelectedColor}
       />

@@ -49,7 +49,7 @@ export const FOOTER_CUSTOMER_SERVICE_LINKS: FooterLinkItem[] = [
   { label: "Chính sách điều khoản", href: "/about/gioi-thieu" },
   { label: "Hướng dẫn mua hàng", href: "/about/gioi-thieu" },
   { label: "Chính sách thanh toán", href: "/about/gioi-thieu" },
-  { label: "Chính sách đổi trả", href: "/about/gioi-thieu" },
+  { label: "Chính sách đổi trả", href: "/chinh-sach/doi-tra" },
   { label: "Chính sách bảo hành", href: "/about/gioi-thieu" },
   { label: "Chính sách thẻ thành viên", href: "/about/gioi-thieu" },
   { label: "Q&A", href: "/lien-he" },

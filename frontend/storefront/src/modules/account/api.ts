@@ -3,11 +3,19 @@ import { endpoints } from "@/lib/endpoints";
 import type {
   AddressResponse,
   OrderResponse,
+  OrderTrackingResult,
   PagedResult,
   RefundResponse,
   WishlistResponse,
 } from "@/modules/account/types";
 import type { ProductListItem } from "@/modules/product/types";
+
+export async function lookupOrder(orderCode: string, phone: string) {
+  const result = await apiFetch<OrderTrackingResult>(endpoints.orderLookup, {
+    method: "POST", body: JSON.stringify({ orderCode, phone }), cache: "no-store",
+  });
+  return result.data;
+}
 
 export async function getWishlist() {
   const result = await apiFetch<WishlistResponse>(endpoints.wishlist.root);

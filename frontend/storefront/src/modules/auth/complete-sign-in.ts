@@ -6,7 +6,7 @@ import { toast } from "@/lib/toast";
 const PENDING_CART_CLAIM = "guest-cart-claim-pending";
 
 export function checkoutReturnPath(next: string | string[] | undefined, fallback: string) {
-  return next === "/thanh-toan" || next === "/gio-hang" ? next : fallback;
+  return next === "/thanh-toan" || next === "/gio-hang" || next === "/tra-cuu-don-hang" ? next : fallback;
 }
 
 export function hasPendingGuestCartClaim() {

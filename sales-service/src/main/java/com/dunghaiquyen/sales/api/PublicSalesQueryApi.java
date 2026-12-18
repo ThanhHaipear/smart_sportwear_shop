@@ -4,10 +4,13 @@ import com.dunghaiquyen.sales.persistence.SalesQueryRepository;
 import com.dunghaiquyen.sales.config.SalesProperties;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
@@ -17,7 +20,26 @@ public class PublicSalesQueryApi {
     public PublicSalesQueryApi(SalesQueryRepository repository,SalesProperties properties,
             @Value("${sales.vietqr.bank-bin:}")String bankBin,@Value("${sales.vietqr.account-name:}")String accountName,NotificationStreamService streams){this.repository=repository;this.properties=properties;this.bankBin=bankBin;this.accountName=accountName;this.streams=streams;}
     public record VietQrRequest(UUID orderId){}
+    public record OrderLookupRequest(String orderCode, String phone){}
     private record VietQrConfiguration(String accountNumber,String bankBin,String accountName){}
+
+    @PostMapping("/order-lookup")
+    ApiResponse<Map<String,Object>> lookup(@RequestBody OrderLookupRequest request) {
+        String code = request.orderCode() == null ? "" : request.orderCode().trim().toUpperCase(Locale.ROOT);
+        String suppliedPhone = request.phone() == null ? "" : request.phone().trim();
+        if (!code.matches("[A-Z0-9][A-Z0-9-]{2,63}") || !suppliedPhone.matches("\\+?[0-9][0-9 .()\\-]{7,24}")) {
+            throw new IllegalArgumentException("Vui lòng nhập mã đơn hàng và số điện thoại hợp lệ.");
+        }
+        String phone = suppliedPhone.replaceAll("[^0-9]", "");
+        if (!phone.matches("[0-9]{9,15}")) {
+            throw new IllegalArgumentException("Vui lòng nhập mã đơn hàng và số điện thoại hợp lệ.");
+        }
+        String alternatePhone = phone;
+        if (phone.matches("0[0-9]{9,10}")) alternatePhone = "84" + phone.substring(1);
+        else if (phone.matches("84[0-9]{9,10}")) alternatePhone = "0" + phone.substring(2);
+        return ApiResponse.ok(repository.lookupOrder(code,phone,alternatePhone).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND,"Không tìm thấy đơn hàng phù hợp.")));
+    }
 
     @GetMapping("/orders/me")
     ApiResponse<List<Map<String,Object>>> orders(@RequestHeader("X-User-Id") UUID user,
