@@ -135,8 +135,8 @@ def _money(value: str, borrowed_unit: str | None = None) -> float:
     return amount
 
 
-def _without_terms(query: str, terms: list[str]) -> str:
-    """Remove parsed facets while preserving Vietnamese spelling for keyword search."""
+def folded_text_with_positions(query: str) -> tuple[str, list[int]]:
+    """Accent-fold text while retaining offsets into the original wording."""
     folded, positions = [], []
     for index, char in enumerate(query):
         fragment = " " if char.isspace() else normalize_text(char)
@@ -145,7 +145,12 @@ def _without_terms(query: str, terms: list[str]) -> str:
                 continue
             folded.append(letter)
             positions.append(index)
-    text = "".join(folded)
+    return "".join(folded), positions
+
+
+def _without_terms(query: str, terms: list[str]) -> str:
+    """Remove parsed facets while preserving Vietnamese spelling for keyword search."""
+    text, positions = folded_text_with_positions(query)
     removed = set()
     for term in terms:
         for match in re.finditer(rf"(?<!\w){re.escape(term)}(?!\w)", text):

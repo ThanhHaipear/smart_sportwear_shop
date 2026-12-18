@@ -5,7 +5,7 @@ import re
 from typing import Any
 from app.graph.state import AgentState
 from app.services.order_codes import extract_order_code as _extract_order_code
-from app.retrieval.product.parser.query_parser import normalize_text
+from app.retrieval.product.parser.query_parser import folded_text_with_positions, normalize_text
 from app.memory import context_resolver
 from app.observability.trace_logger import get_logger
 from app.retrieval.product.parser.sku_parser import extract_sku
@@ -30,9 +30,17 @@ _INTENT_TO_TOOL: dict[str, str] = {
 # message clearly asks for both a product result and a policy/FAQ answer.
 _KNOWLEDGE_KW = frozenset({
     "chính sách", "đổi trả", "đổi hàng", "trả hàng", "hoàn tiền", "giao hàng",
-    "vận chuyển", "ship", "phí ship", "bảo hành", "bảo quản", "thanh toán",
+    "vận chuyển", "ship", "phí ship", "phí giao hàng", "phí vận chuyển",
+    "tiền ship", "tiền giao hàng", "tiền vận chuyển", "bảo hành", "bảo quản", "thanh toán",
     "bao lâu", "khuyến mãi", "quy định", "điều khoản",
 })
+_POLICY_TERMS = '|'.join(re.escape(normalize_text(phrase))
+                         for phrase in sorted(_KNOWLEDGE_KW, key=lambda phrase: (-len(phrase), phrase)))
+_POLICY_CUE = re.compile(
+    r'\b(?:(?:cho(?: (?:minh|toi|em))? hoi|(?:(?:shop|ben minh) )?(?:tinh|thu)) )?'
+    rf'(?:{_POLICY_TERMS})\b'
+)
+_PRODUCT_REQUEST = re.compile(r'\b(?:tim|muon (?:mua|xem)|can mua|goi y|cho (?:minh|toi|em) xem)\b')
 _PRODUCT_NOUNS = frozenset({
     "áo", "quần", "giày", "dép", "phụ kiện", "balo", "túi", "tất", "vớ", "bóng", "vợt",
 })
@@ -46,7 +54,8 @@ def _detect_secondary_tools(primary_tool: str, state: AgentState) -> list[dict]:
     from app.services.knowledge_search_service import policy_sections
 
     message = state['message']
-    if primary_tool in _PRODUCT_TOOLS and (policy_sections(normalize_text(message)) or any(k in message.lower() for k in _KNOWLEDGE_KW)):
+    text = normalize_text(message)
+    if primary_tool in _PRODUCT_TOOLS and (policy_sections(text) or _POLICY_CUE.search(text)):
         return [{"tool": "answer_knowledge", "args": {"query": message}}]
 
     if primary_tool == "answer_knowledge":
@@ -54,12 +63,22 @@ def _detect_secondary_tools(primary_tool: str, state: AgentState) -> list[dict]:
 
         # Split clauses without treating the comma in a price such as 1,3 triệu as a separator.
         clauses = [part.strip() for part in re.split(r'[;!?]\s*|,(?!\d)\s*|\s+(?:và|va)\s+', message, flags=re.I) if part.strip()]
-        product_clauses = [clause for clause in clauses if not policy_sections(normalize_text(clause))
-                           and not any(word in clause.lower() for word in _KNOWLEDGE_KW)]
-        if len(product_clauses) == len(clauses):
+        product_clauses = []
+        has_policy = False
+        for clause in clauses:
+            folded, positions = folded_text_with_positions(clause)
+            cue = _POLICY_CUE.search(folded)
+            if cue or policy_sections(folded):
+                has_policy = True
+                if cue and _PRODUCT_REQUEST.search(folded[:cue.start()]):
+                    prefix = clause[:positions[cue.start()]].rstrip(' ,.;:')
+                    product_clauses.append(prefix)
+            else:
+                product_clauses.append(clause)
+        if not has_policy:
             return []
         query = ', '.join(product_clauses)
-        if not re.search(r'\b(?:tim|muon (?:mua|xem)|can mua|goi y|cho (?:minh|toi|em) xem)\b', normalize_text(query)):
+        if not _PRODUCT_REQUEST.search(normalize_text(query)):
             return []
         parsed = merged_query(query, state.get('session_context') or {})
         if parsed.product_type or parsed.brand or any(re.search(rf'\b{noun}\b', query.lower()) for noun in _PRODUCT_NOUNS):

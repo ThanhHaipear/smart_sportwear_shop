@@ -7,7 +7,7 @@ import time
 from fastapi import APIRouter, Header
 from fastapi.responses import StreamingResponse
 
-from app.api.chat import apply_turn_session_updates
+from app.api.chat import _extract_products, apply_turn_session_updates
 from app.graph.chat_graph import run_chat_graph
 from app.graph.stream_context import stream_sink
 from app.memory import session_store
@@ -21,46 +21,6 @@ logger = get_logger(__name__)
 
 def _sse(payload: dict) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
-
-
-def _extract_products(state: dict) -> list[dict]:
-    """Select exactly the tool items shown as product cards, in widget order."""
-    results = [state.get("tool_result") or {}]
-    secondary_results = state.get("secondary_results") or {}
-    if isinstance(secondary_results, dict):
-        results.extend(secondary_results.values())
-
-    products: list[dict] = []
-    seen_slugs: set[str] = set()
-    for result in results:
-        if not isinstance(result, dict):
-            continue
-        for it in result.get("items") or []:
-            if not isinstance(it, dict):
-                continue
-            slug = it.get("slug")
-            name = it.get("name")
-            if not slug or not name or slug in seen_slugs:
-                continue
-            seen_slugs.add(slug)
-            products.append(it)
-
-    # The LLM may choose fewer products and a different presentation order than
-    # retrieval ranking. Render only the cards it actually names, in reply order.
-    reply = str(state.get("reply") or "").casefold()
-    original_positions = {product["slug"]: index for index, product in enumerate(products)}
-    mentioned = [
-        (reply.find(str(product["name"]).casefold()), original_positions[product["slug"]], product)
-        for product in products
-        if reply.find(str(product["name"]).casefold()) >= 0
-    ]
-    if mentioned:
-        mentioned.sort(key=lambda item: (item[0], item[1]))
-        return [item[2] for item in mentioned[:6]]
-
-    # Deterministic fallback replies can occasionally describe results without
-    # repeating their full names. Keep retrieval order in that exceptional case.
-    return products[:6]
 
 
 @router.post("/chat/stream")

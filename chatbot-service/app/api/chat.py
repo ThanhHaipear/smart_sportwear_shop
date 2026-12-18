@@ -14,6 +14,41 @@ router = APIRouter()
 logger = get_logger(__name__)
 
 
+def _extract_products(state: dict) -> list[dict]:
+    """Select the result items presented to the customer, in reply order."""
+    results = [state.get("tool_result") or {}]
+    secondary_results = state.get("secondary_results") or {}
+    if isinstance(secondary_results, dict):
+        results.extend(secondary_results.values())
+
+    products: list[dict] = []
+    seen_slugs: set[str] = set()
+    for result in results:
+        if not isinstance(result, dict):
+            continue
+        for item in result.get("items") or []:
+            if not isinstance(item, dict):
+                continue
+            slug = item.get("slug")
+            if not slug or not item.get("name") or slug in seen_slugs:
+                continue
+            seen_slugs.add(slug)
+            products.append(item)
+
+    reply = str(state.get("reply") or "").casefold()
+    mentioned = []
+    for index, product in enumerate(products):
+        position = reply.find(str(product["name"]).casefold())
+        if position >= 0:
+            mentioned.append((position, index, product))
+
+    if mentioned:
+        mentioned.sort(key=lambda item: (item[0], item[1]))
+        return [item[2] for item in mentioned[:6]]
+
+    return products[:6]
+
+
 async def _update_normal_session(session_id: str, intent: str, result: dict, previous_context: dict | None = None) -> None:
     """Persist product context to session after a normal (non-blocked) turn."""
     ctx_update: dict = {"last_intent": intent}
@@ -153,11 +188,14 @@ async def apply_turn_session_updates(
             session_result = result
             request_state = state
             secondary_search = (state.get('secondary_results') or {}).get('search_products')
-            if presented_items is not None and intent == 'KNOWLEDGE_QA' and secondary_search:
+            if intent == 'KNOWLEDGE_QA' and secondary_search:
                 session_intent = 'PRODUCT_SEARCH'
                 session_result = secondary_search
-                search_args = next(tool['args'] for tool in state['secondary_tools'] if tool['tool'] == 'search_products')
+                search_args = next((tool['args'] for tool in state.get('secondary_tools') or []
+                                    if tool['tool'] == 'search_products'), {})
                 request_state = {**state, 'tool_result': secondary_search, 'parsed_query': search_args.get('parsed_query')}
+                if presented_items is None:
+                    presented_items = _extract_products(state)
             if presented_items is not None and session_intent in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS', 'PRODUCT_COMPARE'}:
                 session_result = {**session_result, 'items': [item for item in presented_items if item.get('productId')]}
             await _update_normal_session(storage_session_id, session_intent, session_result, previous_context=session_context)

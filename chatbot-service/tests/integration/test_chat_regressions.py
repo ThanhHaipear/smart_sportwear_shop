@@ -252,23 +252,72 @@ async def test_related_request_without_a_source_asks_which_product(http_client, 
     search.assert_not_awaited()
 
 
-async def test_combined_policy_and_product_request_keeps_visible_products(http_client, products, monkeypatch):
+@pytest.mark.parametrize('stream', [False, True])
+@pytest.mark.parametrize(('question', 'size', 'policy_answer'), [
+    ('Tôi tìm áo Argentina size M dưới 120k, cho hỏi đổi trả nếu mặc không vừa?', 'M', 'Điều kiện đổi trả'),
+    ('Tìm áo Argentina dưới 120k phí ship bao nhiêu?', None, 'Phí giao hàng'),
+    ('Cho mình xem áo Argentina size M dưới 120k phí vận chuyển thế nào?', 'M', 'Phí giao hàng'),
+    ('Tìm áo Argentina size M dưới 120k cho mình hỏi phí ship bao nhiêu?', 'M', 'Phí giao hàng'),
+])
+async def test_combined_policy_and_product_request_keeps_visible_products(http_client, products, monkeypatch, stream, question, size, policy_answer):
     from app.config.settings import settings
     from app.memory import session_store
 
     monkeypatch.setattr(settings, 'RETRIEVAL_INTELLIGENCE_ENABLED', True)
     session = uuid.uuid4().hex
-    result = await send(http_client, 'Tôi tìm áo Argentina size M dưới 120k, cho hỏi đổi trả nếu mặc không vừa?', session, stream=True)
+    result = await send(http_client, question, session, stream=stream)
     assert result['sessionState']['intent'] == 'KNOWLEDGE_QA'
-    assert [product['slug'] for product in result['products']] == ['argentina']
-    assert 'Điều kiện đổi trả' in result['reply'] and 'Argentina Home Jersey' in result['reply']
+    if stream:
+        assert [product['slug'] for product in result['products']] == ['argentina']
+    assert policy_answer in result['reply'] and 'Argentina Home Jersey' in result['reply']
+    assert '100,000' in result['reply']
     assert 'Cần làm rõ điều kiện phủ định' not in result['reply']
     ctx = await session_store.get_context('guest:'+session)
     assert ctx['last_product_ids'] == ['product-jersey']
-    assert ctx['shopping_request']['parsed']['size'] == 'M'
+    assert ctx['shopping_request']['parsed']['size'] == size
     assert ctx['shopping_request']['parsed']['price_max'] == 120000
-    followup = await send(http_client, 'Mẫu đầu tiên giá bao nhiêu?', session, stream=True)
+    followup = await send(http_client, 'Mẫu đầu tiên giá bao nhiêu?', session, stream=stream)
     assert followup['sessionState']['intent'] == 'PRODUCT_DETAIL' and '100,000' in followup['reply']
+
+
+async def test_shipping_question_about_a_named_item_does_not_start_a_search(http_client, products):
+    answer = await send(http_client, 'Áo Argentina dưới 120k thì phí ship bao nhiêu?', uuid.uuid4().hex)
+    assert 'Phí giao hàng' in answer['reply']
+    search_api_client.search_products.assert_not_awaited()
+
+
+@pytest.mark.parametrize('stream', [False, True])
+@pytest.mark.parametrize('question', [
+    'Chỉ có 2 mẫu tương tự này thôi à?',
+    'Đây là toàn bộ danh sách gợi ý tương tự rồi sao?',
+])
+async def test_suggestion_list_question_keeps_current_list(http_client, monkeypatch, stream, question):
+    from app.config.settings import settings
+    from app.memory import session_store
+    from app.schemas.product import RecommendationResult
+    from app.tools import recommend_products_tool
+
+    monkeypatch.setattr(settings, 'RETRIEVAL_INTELLIGENCE_ENABLED', True)
+    recommend = AsyncMock(return_value=RecommendationResult(items=[], mode='related'))
+    monkeypatch.setattr(recommend_products_tool, 'recommend_related', recommend)
+    session = uuid.uuid4().hex
+    ids = ['suggestion-a', 'suggestion-b']
+    context = {
+        'last_intent': 'RECOMMEND_PRODUCTS', 'last_product_ids': ids, 'product_list_presented': True,
+        'last_products_summary': [{'id': i, 'name': i, 'slug': i} for i in ids],
+        'selected_product_id': ids[0], 'selected_product_name': ids[0],
+    }
+    await session_store.update_context('guest:'+session, **context)
+    answer = await send(http_client, question, session, stream=stream)
+    assert answer['sessionState']['intent'] == 'PRODUCT_RESULTS_SCOPE'
+    assert 'lượt vừa rồi mình tìm được 2 mẫu phù hợp' in answer['reply']
+    assert answer['products' if stream else 'toolCalls'] == []
+    recommend.assert_not_awaited()
+    assert (await session_store.get_context('guest:'+session))['last_product_ids'] == ids
+
+    next_turn = await send(http_client, 'Gợi ý thêm mẫu tương tự nhé.', session, stream=stream)
+    assert next_turn['sessionState']['intent'] == 'RECOMMEND_PRODUCTS'
+    recommend.assert_awaited_once()
 
 
 async def test_choice_after_search_outage_offers_to_retry_without_a_new_search(http_client, monkeypatch):

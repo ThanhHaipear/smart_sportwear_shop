@@ -158,11 +158,13 @@ async def _rule_intent_router_node(state: AgentState) -> dict:
         return {'intent':'SIZE_ADVISOR','intent_confidence':.95}
     from app.config.settings import settings
     from app.services.product_answers import requested_features,question_subject,withdraws_preference
-    from app.services.shopping_clarification import INTENT as CLARIFY_INTENT, comparison_focus, needs_comparison_preference, vague_need, shortlist_preference
+    from app.services.shopping_clarification import INTENT as CLARIFY_INTENT, asks_about_result_extent, comparison_focus, needs_comparison_preference, vague_need, shortlist_preference
     # Comparison follow-ups refer to the last compared set, not its first item.
     comparative=bool(re.search(r'\b(?:mau nao|cai nao|mau nhe hon|cai nhe hon)\b',normalize_text(state['message']))
                      and re.search(r'\b(?:hon|nen chon|tot|phu hop)\b',normalize_text(state['message'])))
     private={'CANCEL_ORDER','ADD_TO_CART','ORDER_STATUS','REJECT_ACTION','SKU_LOOKUP','KNOWLEDGE_QA'}
+    if not pending and intent == 'RECOMMEND_PRODUCTS' and asks_about_result_extent(state['message']):
+        return {'intent': 'PRODUCT_RESULTS_SCOPE', 'intent_confidence': .96}
     if settings.RETRIEVAL_INTELLIGENCE_ENABLED and intent not in private|{'CAPABILITIES','SIZE_ADVISOR'}:
         previous = ctx.get('shopping_request') or {}
         if (not pending and previous.get('unavailable') and not ctx.get('last_product_ids')
