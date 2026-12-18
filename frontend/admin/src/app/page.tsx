@@ -2,6 +2,9 @@ import { Suspense } from "react";
 import { CurrencyCircleDollar, Package, Receipt, Users } from "@phosphor-icons/react/dist/ssr";
 import { RevenuePanel } from "@/components/dashboard/RevenuePanel";
 import { TopProductChart } from "@/components/ui/AdminCharts";
+import Link from "@/components/ui/OperationsNavigation";
+import { getCustomerCount } from "@/modules/users/api";
+import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import { getDashboardData, getOverviewReport, getRevenueReport } from "@/modules/analytics/api";
 import type { RevenueReport } from "@/modules/analytics/api";
 
@@ -35,7 +38,7 @@ export default function AdminDashboard() {
 }
 
 async function DashboardKpis() {
-  const overview = await getOverviewReport();
+  const [overview, customerCount] = await Promise.all([getOverviewReport(), getCustomerCount()]);
 
   const kpis = [
     {
@@ -48,9 +51,11 @@ async function DashboardKpis() {
     {
       label: "Tổng đơn hàng",
       value: overview ? overview.totalOrders.toLocaleString("vi-VN") : "—",
-      trend: overview ? `${overview.pendingOrders} đang chờ xử lý` : "Đang tải...",
+      trend: overview ? `${overview.pendingOrders} đang xử lý` : "Không tải được số liệu",
       icon: Receipt,
       warn: false,
+      href: "/orders",
+      action: "Xem đơn hàng",
     },
     {
       label: "Cảnh báo kho",
@@ -61,10 +66,12 @@ async function DashboardKpis() {
     },
     {
       label: "Khách hàng",
-      value: "—",
-      trend: "Xem mục Khách hàng",
+      value: customerCount === null ? "Chưa tải được" : customerCount.toLocaleString("vi-VN"),
+      trend: customerCount === null ? "Thử xem danh sách" : "Tài khoản khách hàng",
       icon: Users,
       warn: false,
+      href: "/customers",
+      action: "Xem khách hàng",
     },
   ];
 
@@ -72,16 +79,19 @@ async function DashboardKpis() {
     <section className="kpi-grid" aria-label="KPI tổng quan">
       {kpis.map((kpi) => {
         const Icon = kpi.icon;
-        return (
-          <article className="card kpi-card" key={kpi.label}>
+        const content = (
+          <>
             <div className="kpi-label">
               <span>{kpi.label}</span>
               <Icon size={22} weight="duotone" />
             </div>
-            <div className="kpi-value">{kpi.value}</div>
+            <div className={`kpi-value${kpi.label === "Khách hàng" && customerCount === null ? " kpi-unavailable" : ""}`}>{kpi.value}</div>
             <span className={kpi.warn ? "trend warn" : "trend"}>{kpi.trend}</span>
-          </article>
+            {kpi.action && <span className="kpi-link-action">{kpi.action}<ArrowRight size={16} aria-hidden /></span>}
+          </>
         );
+        return kpi.href ? <Link href={kpi.href} className="card kpi-card kpi-link" key={kpi.label}>{content}</Link>
+          : <article className="card kpi-card" key={kpi.label}>{content}</article>;
       })}
     </section>
   );

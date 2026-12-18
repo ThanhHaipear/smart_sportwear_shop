@@ -1,7 +1,7 @@
 ﻿import { Suspense } from "react";
 import { AdminProductsCatalogClient } from "@/components/products/AdminProductsCatalogClient";
 import { listAdminBrands, listAdminCategories } from "@/modules/catalog-admin/api";
-import { buildAdminProductStats, listAdminProducts } from "@/modules/product-management/api";
+import { listAdminProducts } from "@/modules/product-management/api";
 
 type ProductsSearchParams = Promise<{ q?: string | string[] }>;
 
@@ -21,11 +21,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         </div>
       </section>
 
-      <Suspense fallback={<ProductStatsSkeleton />}>
-        <ProductCatalogStats productsPromise={productsPromise} />
-      </Suspense>
-
-      <Suspense fallback={<ProductTableSkeleton />}>
+      <Suspense fallback={<><ProductStatsSkeleton /><ProductTableSkeleton /></>}>
         <ProductCatalog
           initialSearchTerm={initialSearchTerm}
           productsPromise={productsPromise}
@@ -34,24 +30,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         />
       </Suspense>
     </main>
-  );
-}
-
-async function ProductCatalogStats({ productsPromise }: { productsPromise: ReturnType<typeof listAdminProducts> }) {
-  const adminProducts = await productsPromise;
-  const productStats = buildAdminProductStats(adminProducts);
-
-  return (
-    <section className="kpi-grid" aria-label="Thống kê sản phẩm">
-      {productStats.map((item) => (
-        <article className="card kpi-card product-stat" data-tone={item.tone} key={item.label}>
-          <div className="kpi-label">
-            <span>{item.label}</span>
-          </div>
-          <div className="kpi-value">{item.value}</div>
-        </article>
-      ))}
-    </section>
   );
 }
 

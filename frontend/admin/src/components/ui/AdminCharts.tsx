@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { RevenuePoint, TopProductPoint } from "@/modules/analytics/api";
 
 function formatVndShort(amount: number): string {
@@ -32,29 +32,22 @@ export function RevenueChart({ data }: { data: RevenuePoint[] }) {
   );
 }
 
-function truncateLabel(value: string, max = 18): string {
-  return value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
-}
-
 export function TopProductChart({ data }: { data: TopProductPoint[] }) {
+  if (data.length === 0) return <p className="empty-state">Chưa có dữ liệu sản phẩm bán chạy.</p>;
+  const highest = Math.max(1, ...data.map((product) => product.sales));
   return (
-    <ResponsiveContainer width="100%" height={238}>
-      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 12, left: 8, bottom: 0 }}>
-        <CartesianGrid stroke="#e6e9f2" horizontal={false} />
-        <XAxis type="number" hide />
-        <YAxis
-          dataKey="name"
-          type="category"
-          tickLine={false}
-          axisLine={false}
-          width={132}
-          interval={0}
-          tick={{ fontSize: 12, fill: "#475569" }}
-          tickFormatter={(value: string) => truncateLabel(value)}
-        />
-        <Tooltip formatter={(value) => [`${value}`, "Đã bán"]} />
-        <Bar dataKey="sales" fill="#2563eb" radius={[0, 8, 8, 0]} barSize={22} />
-      </BarChart>
-    </ResponsiveContainer>
+    <ul className="top-product-chart" aria-label="Số lượng đã bán theo sản phẩm">
+      {data.map((product, index) => (
+        <li key={`${product.name}-${index}`}>
+          <div className="top-product-chart-label">
+            <span>{product.name}</span>
+            <strong>{product.sales.toLocaleString("vi-VN")} đã bán</strong>
+          </div>
+          <div className="top-product-chart-track" aria-hidden="true">
+            <div className="top-product-chart-bar" style={{ width: `${Math.max(0, product.sales) / highest * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

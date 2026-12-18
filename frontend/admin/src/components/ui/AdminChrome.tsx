@@ -76,11 +76,37 @@ const navGroups: NavGroup[] = [
 export function Sidebar({ open, onClose, role }: { open: boolean; onClose: () => void; role: OperationsRole | null }) {
   const pathname = useOperationsPathname();
   const navRef = useRef<HTMLElement>(null);
+  const visibleGroups = navGroups.map((group) => ({
+    ...group, items: group.items.filter((item) => (!item.staffOnly || role === "SALES_STAFF") && canOpenOperationsPage(role, item.href)),
+  })).filter((group) => group.items.length > 0);
+  const systemGroup = visibleGroups.find((group) => group.title === "Hệ thống");
 
   useEffect(() => {
     const activeLink = navRef.current?.querySelector<HTMLAnchorElement>("a.active");
     activeLink?.scrollIntoView({ block: "nearest" });
   }, [pathname, role]);
+
+  function renderGroup(group: NavGroup) {
+    return (
+      <div key={group.title} className="side-nav-group">
+        <p className="side-nav-title">{group.title}</p>
+        <div className="side-nav-list">
+          {group.items.map((item) => {
+            const Icon = item.icon;
+            const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            const label = role === "WAREHOUSE_STAFF" && item.href === "/orders" ? "Soạn và bàn giao đơn" : item.label;
+
+            return (
+              <Link className={active ? "active" : ""} href={item.href} key={item.label} prefetch={false} aria-label={label} title={label} aria-current={active ? "page" : undefined}>
+                <Icon size={18} weight="duotone" />
+                <span>{label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <aside id="operations-sidebar" className={`sidebar${open ? " is-open" : ""}`}>
@@ -98,27 +124,8 @@ export function Sidebar({ open, onClose, role }: { open: boolean; onClose: () =>
       </div>
 
       <nav ref={navRef} className="side-nav" aria-label="Menu điều hành">
-        {navGroups.map((group) => ({
-          ...group, items: group.items.filter((item) => (!item.staffOnly || role === "SALES_STAFF") && canOpenOperationsPage(role, item.href)),
-        })).filter((group) => group.items.length > 0).map((group) => (
-          <div key={group.title} className="side-nav-group">
-            <p className="side-nav-title">{group.title}</p>
-            <div className="side-nav-list">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-                const label = role === "WAREHOUSE_STAFF" && item.href === "/orders" ? "Soạn và bàn giao đơn" : item.label;
-
-                return (
-                  <Link className={active ? "active" : ""} href={item.href} key={item.label} prefetch={false} aria-label={label} title={label} aria-current={active ? "page" : undefined}>
-                    <Icon size={18} weight="duotone" />
-                    <span>{label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+        <div className="side-nav-scroll">{visibleGroups.filter((group) => group !== systemGroup).map(renderGroup)}</div>
+        {systemGroup && <div className="side-nav-system">{renderGroup(systemGroup)}</div>}
       </nav>
     </aside>
   );

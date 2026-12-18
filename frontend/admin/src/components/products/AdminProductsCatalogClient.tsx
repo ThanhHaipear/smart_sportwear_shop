@@ -2,6 +2,9 @@
 "use client";
 
 import { formatVariantSize, normalizeVariantSize } from "@/modules/ui/variant-size";
+import { ArrowLeft } from "@phosphor-icons/react/ArrowLeft";
+import { ArrowRight } from "@phosphor-icons/react/ArrowRight";
+import { CheckCircle } from "@phosphor-icons/react/CheckCircle";
 import Image from "next/image";
 import Link from "@/components/ui/OperationsNavigation";
 import { useRouter } from "next/navigation";
@@ -28,7 +31,7 @@ import type {
   ProductImageResponse,
   ProductVariantResponse
 } from "@/modules/catalog-admin/types";
-import type { AdminProduct } from "@/modules/product-management/products";
+import { buildAdminProductStats, type AdminProduct } from "@/modules/product-management/products";
 
 const PRODUCTS_PER_PAGE = 15;
 const PRODUCT_THUMB_FALLBACK = NO_IMAGE;
@@ -70,6 +73,7 @@ type ApiEnvelopePayload = {
 };
 
 type VariantDraft = ReturnType<typeof createEmptyVariantForm>;
+type ProductEditorTab = "info" | "variants" | "images" | "review";
 
 // One auto-generated row in the "create many variants" matrix (color × size).
 type GenVariantRow = {
@@ -422,7 +426,10 @@ export function AdminProductsCatalogClient({
 }) {
   const router = useRouter();
   const [products, setProducts] = useState(initialProducts);
-  const [selectedProductId, setSelectedProductId] = useState(initialProducts.find((item) => item.id)?.id ?? "");
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [selectedProductId, setSelectedProductId] = useState("");
+  const editorRef = useRef<HTMLElement>(null);
+  const listScrollRef = useRef<number | null>(null);
   const [detail, setDetail] = useState<ProductDetailResponse | null>(null);
   const detailCacheRef = useRef<Record<string, ProductDetailResponse>>({});
   const [detailLoading, setDetailLoading] = useState(false);
@@ -444,7 +451,7 @@ export function AdminProductsCatalogClient({
   const [saving, setSaving] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState(initialSearchTerm);
   const [statusFilter, setStatusFilter] = useState<"all" | AdminProduct["status"] | "featured">("all");
-  const [activeTab, setActiveTab] = useState<"info" | "variants" | "images">("info");
+  const [activeTab, setActiveTab] = useState<ProductEditorTab>("info");
   const [page, setPage] = useState(1);
   const deferredSearchTerm = useDeferredValue(searchTerm);
 
@@ -468,9 +475,10 @@ export function AdminProductsCatalogClient({
   const missingBrandSetup = brands.length === 0;
   const editorReady = !selectedProductId || detail?.id === selectedProductId;
   const productStatus = detail?.status ?? "DRAFT";
+  const isDraft = productStatus !== "ACTIVE";
   const hasBasicInfo = Boolean(productForm.name.trim() && productForm.slug.trim() && productForm.categoryId && productForm.brandId);
   const activeVariants = detail?.variants.filter((variant) => variant.status === "ACTIVE") ?? [];
-  const publishSteps: { tab: typeof activeTab; label: string; missing: boolean }[] = [
+  const publishSteps: { tab: Exclude<ProductEditorTab, "review">; label: string; missing: boolean }[] = [
     { tab: "info", label: "Bổ sung thông tin cơ bản", missing: !hasBasicInfo },
     {
       tab: "variants",
@@ -480,6 +488,16 @@ export function AdminProductsCatalogClient({
     { tab: "images", label: "Thêm ảnh sản phẩm", missing: !detail?.images.length }
   ];
   const missingPublishSteps = publishSteps.filter((step) => step.missing);
+  const variantsReady = !publishSteps[1].missing;
+  const imagesReady = !publishSteps[2].missing;
+  const workflowSteps: { tab: ProductEditorTab; label: string; done: boolean; hint: string }[] = [
+    { tab: "info", label: "Thông tin", done: Boolean(selectedProductId) && hasBasicInfo, hint: selectedProductId ? "Tên, danh mục, thương hiệu" : "Lưu bản nháp trước" },
+    { tab: "variants", label: "Biến thể và giá", done: variantsReady, hint: `${detail?.variants.length ?? 0} biến thể` },
+    { tab: "images", label: "Hình ảnh", done: imagesReady, hint: `${detail?.images.length ?? 0} ảnh` },
+  ];
+  if (isDraft) {
+    workflowSteps.push({ tab: "review", label: "Mở bán", done: false, hint: missingPublishSteps.length ? "Cần hoàn thiện" : "Sẵn sàng mở bán" });
+  }
   const canSave = editorReady && hasBasicInfo && saving === null;
   const filteredProducts = useMemo(() => {
     const keyword = deferredSearchTerm.trim().toLowerCase();
@@ -515,6 +533,11 @@ export function AdminProductsCatalogClient({
   useEffect(() => {
     setPage(1);
   }, [deferredSearchTerm, statusFilter]);
+
+  useEffect(() => {
+    if (editorOpen) editorRef.current?.scrollIntoView({ block: "start" });
+    else if (listScrollRef.current !== null) window.scrollTo({ top: listScrollRef.current });
+  }, [editorOpen]);
 
   useEffect(() => {
     if (!message) return;
@@ -620,6 +643,7 @@ export function AdminProductsCatalogClient({
         setDetail(updated);
         setProductForm(buildProductForm(updated));
         upsertProductCard(updated);
+        if (publish) goToEditorTab("info");
         setMessage(publish ? `Đã đưa ${updated.name} lên bán.` : `Đã lưu ${updated.name}.`);
         router.refresh();
         return;
@@ -629,8 +653,10 @@ export function AdminProductsCatalogClient({
       detailCacheRef.current[created.id] = created;
       setSelectedProductId(created.id);
       setDetail(created);
+      setProductForm(buildProductForm(created));
       upsertProductCard(created);
-      setMessage(`Đã lưu bản nháp ${created.name}.`);
+      goToEditorTab("variants");
+      setMessage(`Đã lưu bản nháp ${created.name}. Hãy thêm biến thể và giá bán.`);
       router.refresh();
     } catch (error) {
       setMessage(extractError(error, "Không lưu được sản phẩm"));
@@ -1007,17 +1033,19 @@ export function AdminProductsCatalogClient({
     }
   }
 
-  function selectProduct(productId: string) {
-    if (saving || productId === selectedProductId) return;
+  function hasUnsavedInput() {
     const savedForm = detail ? buildProductForm(detail) : createEmptyProductForm();
-    const hasUnsavedInput = JSON.stringify(productForm) !== JSON.stringify(savedForm)
+    return JSON.stringify(productForm) !== JSON.stringify(savedForm)
       || JSON.stringify(variantForm) !== JSON.stringify(createEmptyVariantForm())
       || JSON.stringify(variantDrafts) !== JSON.stringify(buildVariantDrafts(detail?.variants ?? []))
       || Boolean(genColors || genSizes || genBaseSku || bulkPrice || genRows.length)
-      || Boolean(imageForm.imageUrl || uploadForm.files.length);
-    if (hasUnsavedInput && !window.confirm("Bạn có thông tin chưa lưu. Chuyển sang sản phẩm khác?")) return;
+      || JSON.stringify(imageForm) !== JSON.stringify(createEmptyImageForm())
+      || Boolean(uploadForm.files.length);
+  }
 
+  function resetEditor(productId: string) {
     setSelectedProductId(productId);
+    setDetailLoading(Boolean(productId));
     setDetail(null);
     setSlugDirty(false);
     setProductForm(createEmptyProductForm());
@@ -1034,9 +1062,37 @@ export function AdminProductsCatalogClient({
     setActiveTab("info");
     setMessage(null);
   }
-  return (
-    <div className="admin-grid admin-grid-2">
-      <section className="card panel">
+
+  function selectProduct(productId: string) {
+    if (saving) return;
+    listScrollRef.current = window.scrollY;
+    resetEditor(productId);
+    setEditorOpen(true);
+  }
+
+  function closeEditor() {
+    if (saving) return;
+    if (hasUnsavedInput() && !window.confirm("Bạn có thông tin chưa lưu. Quay lại danh sách sản phẩm?")) return;
+    resetEditor("");
+    setEditorOpen(false);
+  }
+
+  function goToEditorTab(tab: ProductEditorTab) {
+    setActiveTab(tab);
+    editorRef.current?.scrollIntoView({ block: "start" });
+  }
+
+  if (!editorOpen) return (
+    <>
+      <section className="kpi-grid" aria-label="Thống kê sản phẩm">
+        {buildAdminProductStats(initialProducts).map((item) => (
+          <article className="card kpi-card product-stat" data-tone={item.tone} key={item.label}>
+            <div className="kpi-label"><span>{item.label}</span></div>
+            <div className="kpi-value">{item.value}</div>
+          </article>
+        ))}
+      </section>
+      <section className="card panel product-list-panel">
         <div className="panel-header">
           <div>
             <h2>Danh sách sản phẩm</h2>
@@ -1063,19 +1119,20 @@ export function AdminProductsCatalogClient({
         </div>
 
         {products.length === 0 ? (
-          <div className="empty-state">Hiện chưa có sản phẩm nào trong database.</div>
+          <div className="empty-state">Hiện chưa có sản phẩm nào.</div>
         ) : filteredProducts.length === 0 ? (
           <div className="empty-state">Không có sản phẩm nào khớp bộ lọc hiện tại.</div>
         ) : (
           <>
             <div className="table-scroll">
-            <table className="data-table">
+            <table className="data-table product-list-table">
               <thead>
                 <tr>
                   <th>Sản phẩm</th>
                   <th title="Mã riêng của từng phiên bản màu sắc và kích cỡ">Mã hàng (SKU)</th>
                   <th>Tồn</th>
                   <th>Trạng thái</th>
+                  <th>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -1109,11 +1166,13 @@ export function AdminProductsCatalogClient({
                         </div>
                       </div>
                     </td>
-                    <td>{product.sku}</td>
+                    <td className="product-list-sku">{product.sku}</td>
                     <td>{product.stock}</td>
                     <td>
                       <span className={`status ${product.status}`}>{listStatusLabels[product.status]}</span>
                     </td>
+                    <td><button className="admin-btn secondary" type="button" disabled={!product.id || saving !== null}
+                      aria-label={`Chỉnh sửa ${product.name}`} onClick={(event) => { event.stopPropagation(); if (product.id) selectProduct(product.id); }}>Chỉnh sửa</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -1150,8 +1209,23 @@ export function AdminProductsCatalogClient({
           </>
         )}
       </section>
+    </>
+  );
 
-      <section className="card product-editor">
+  return (
+      <section ref={editorRef} className="card product-editor" aria-label="Chỉnh sửa sản phẩm">
+        <div className="product-editor-toolbar">
+          <button className="admin-btn secondary" type="button" onClick={closeEditor} disabled={saving !== null}><ArrowLeft size={18} />Danh sách sản phẩm</button>
+          {editorReady && <div className="product-editor-buttons">
+            {activeTab === "info" && <button className="admin-btn" type="button" disabled={!canSave} onClick={() => void handleCreateOrUpdateProduct()}>
+              {saving === "product" ? "Đang lưu…" : !selectedProductId ? "Lưu bản nháp và tiếp tục" : productStatus === "DRAFT" ? "Lưu bản nháp" : "Lưu thay đổi"}
+            </button>}
+            {isDraft && selectedProductId && activeTab === "info" && <button className="admin-btn secondary" type="button" disabled={!hasBasicInfo || saving !== null} onClick={() => goToEditorTab("variants")}>Tiếp tục: Biến thể <ArrowRight size={18} /></button>}
+            {isDraft && activeTab === "variants" && <button className="admin-btn" type="button" disabled={!variantsReady || saving !== null} onClick={() => goToEditorTab("images")}>Tiếp tục: Hình ảnh <ArrowRight size={18} /></button>}
+            {isDraft && activeTab === "images" && <button className="admin-btn" type="button" disabled={!imagesReady || saving !== null} onClick={() => goToEditorTab("review")}>Kiểm tra và mở bán <ArrowRight size={18} /></button>}
+            {isDraft && activeTab === "review" && <button className="admin-btn" type="button" disabled={!canSave || missingPublishSteps.length > 0} onClick={() => void handleCreateOrUpdateProduct(true)}>{saving === "product" ? "Đang mở bán…" : "Đưa lên bán"}</button>}
+          </div>}
+        </div>
         <div className="editor-head">
           {selectedProduct ? (
             <Image
@@ -1186,21 +1260,14 @@ export function AdminProductsCatalogClient({
           ) : null}
         </div>
 
-        {selectedProductId && editorReady ? (
-          <nav className="editor-tabs" aria-label="Chỉnh sửa sản phẩm">
-            <button type="button" className={`editor-tab${activeTab === "info" ? " active" : ""}`} aria-current={activeTab === "info" ? "true" : undefined} onClick={() => setActiveTab("info")}>
-              Thông tin
+        {editorReady && <nav className="product-workflow" aria-label={isDraft ? "Các bước đưa sản phẩm lên bán" : "Chỉnh sửa sản phẩm"}>
+          {workflowSteps.map((step, index) => (
+            <button type="button" key={step.tab} className={`product-workflow-step${activeTab === step.tab ? " active" : ""}`} aria-current={activeTab === step.tab ? "step" : undefined} disabled={saving !== null || (!selectedProductId && step.tab !== "info")} onClick={() => goToEditorTab(step.tab)}>
+              {isDraft && <span className={`workflow-step-number${step.done ? " complete" : ""}`}>{step.done ? <CheckCircle size={22} weight="fill" aria-label="Hoàn tất" /> : index + 1}</span>}
+              <span><strong>{step.label}</strong><small>{step.hint}</small></span>
             </button>
-            <button type="button" className={`editor-tab${activeTab === "variants" ? " active" : ""}`} aria-current={activeTab === "variants" ? "true" : undefined} onClick={() => setActiveTab("variants")}>
-              Biến thể
-              {detail?.variants.length ? <span className="tab-count">{detail.variants.length}</span> : null}
-            </button>
-            <button type="button" className={`editor-tab${activeTab === "images" ? " active" : ""}`} aria-current={activeTab === "images" ? "true" : undefined} onClick={() => setActiveTab("images")}>
-              Hình ảnh
-              {detail?.images.length ? <span className="tab-count">{detail.images.length}</span> : null}
-            </button>
-          </nav>
-        ) : null}
+          ))}
+        </nav>}
 
         {message ? <p className="action-message" role="status">{message}</p> : null}
         {!editorReady ? (
@@ -1216,6 +1283,7 @@ export function AdminProductsCatalogClient({
         <fieldset className="product-editor-fields" disabled={!editorReady || saving !== null}>
           {editorReady && activeTab === "info" ? (
             <div className="editor-panel">
+              {!selectedProductId && <p className="panel-copy">Nhập tên sản phẩm, chọn danh mục và thương hiệu để lưu bản nháp.</p>}
               {missingCategorySetup || missingBrandSetup ? (
                 <div className="empty-state">
                   {[
@@ -1443,7 +1511,6 @@ export function AdminProductsCatalogClient({
                             <tr>
                               <th>Kích cỡ</th>
                               <th>Giá bán</th>
-                              <th>Giá so sánh</th>
                               <th>Trạng thái</th>
                               <th>Tồn</th>
                               <th aria-hidden />
@@ -1566,35 +1633,17 @@ export function AdminProductsCatalogClient({
             </div>
           ) : null}
 
-        </fieldset>
-
-        {editorReady ? (
-          <div className="product-editor-actions">
-            {detail && productStatus !== "ACTIVE" && missingPublishSteps.length ? (
-              <div className="product-publish-steps">
-                <span>Để đưa lên bán</span>
-                {missingPublishSteps.map((step) => (
-                  <button className="product-step-link" type="button" key={step.tab} onClick={() => setActiveTab(step.tab)}>
-                    {step.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            <div className="product-editor-buttons">
-              {activeTab === "info" ? (
-                <button className={`admin-btn${detail && productStatus !== "ACTIVE" && !missingPublishSteps.length ? " secondary" : ""}`} type="button" disabled={!canSave} onClick={() => void handleCreateOrUpdateProduct()}>
-                  {saving === "product" ? "Đang lưu…" : productStatus === "DRAFT" ? "Lưu bản nháp" : "Lưu thay đổi"}
-                </button>
-              ) : null}
-              {detail && productStatus !== "ACTIVE" && !missingPublishSteps.length ? (
-                <button className="admin-btn" type="button" disabled={!canSave} onClick={() => void handleCreateOrUpdateProduct(true)}>
-                  Đưa lên bán
-                </button>
-              ) : null}
+          {editorReady && activeTab === "review" && <div className="editor-panel product-review-panel">
+            <h3>Kiểm tra trước khi mở bán</h3>
+            <p className="panel-copy">{missingPublishSteps.length ? "Hoàn thiện các mục còn thiếu trước khi đưa sản phẩm lên cửa hàng." : "Sản phẩm đã đủ thông tin, biến thể có giá bán và hình ảnh. Bạn có thể đưa sản phẩm lên bán."}</p>
+            <div className="product-review-summary">
+              {publishSteps.map((step, index) => <div key={step.tab} className={`product-review-row${step.missing ? " incomplete" : ""}`}>
+                <div><strong>{["Thông tin sản phẩm", "Biến thể và giá bán", "Hình ảnh"][index]}</strong><span>{step.missing ? step.label : "Đã hoàn tất"}</span></div>
+                <button type="button" className="admin-btn secondary" onClick={() => goToEditorTab(step.tab)}>{step.missing ? "Hoàn thiện" : "Kiểm tra"}</button>
+              </div>)}
             </div>
-          </div>
-        ) : null}
+          </div>}
+        </fieldset>
       </section>
-    </div>
   );
 }

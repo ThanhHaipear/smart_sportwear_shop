@@ -14,6 +14,19 @@ export type AdminProduct = {
   image: string;
 };
 
+export function buildAdminProductStats(items: AdminProduct[]) {
+  const active = items.filter((item) => item.status === "active").length;
+  const low = items.filter((item) => item.status === "low").length;
+  const out = items.filter((item) => item.status === "out").length;
+
+  return [
+    { label: "Tổng sản phẩm", value: String(items.length), tone: "neutral" },
+    { label: "Đang bán", value: String(active), tone: "success" },
+    { label: "Sắp hết hàng", value: String(low), tone: "warning" },
+    { label: "Hết hàng", value: String(out), tone: "danger" }
+  ] as const;
+}
+
 export const adminProducts: AdminProduct[] = [
   {
     sku: "NIKE-V16-PRO-TF-42",
