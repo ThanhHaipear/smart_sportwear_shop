@@ -163,7 +163,9 @@ async def _rule_intent_router_node(state: AgentState) -> dict:
     comparative=bool(re.search(r'\b(?:mau nao|cai nao|mau nhe hon|cai nhe hon)\b',normalize_text(state['message']))
                      and re.search(r'\b(?:hon|nen chon|tot|phu hop)\b',normalize_text(state['message'])))
     private={'CANCEL_ORDER','ADD_TO_CART','ORDER_STATUS','REJECT_ACTION','SKU_LOOKUP','KNOWLEDGE_QA'}
-    if not pending and intent == 'RECOMMEND_PRODUCTS' and asks_about_result_extent(state['message']):
+    has_result_list = ctx.get('last_intent') in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS'} and ctx.get('product_list_presented')
+    if (not pending and (intent == 'RECOMMEND_PRODUCTS' or (intent == 'UNKNOWN' and has_result_list))
+        and asks_about_result_extent(state['message'])):
         return {'intent': 'PRODUCT_RESULTS_SCOPE', 'intent_confidence': .96}
     if settings.RETRIEVAL_INTELLIGENCE_ENABLED and intent not in private|{'CAPABILITIES','SIZE_ADVISOR'}:
         previous = ctx.get('shopping_request') or {}

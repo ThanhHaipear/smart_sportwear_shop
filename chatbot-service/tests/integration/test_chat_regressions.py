@@ -287,17 +287,25 @@ async def test_shipping_question_about_a_named_item_does_not_start_a_search(http
 
 
 @pytest.mark.parametrize('stream', [False, True])
+@pytest.mark.parametrize('llm_enabled', [False, True])
 @pytest.mark.parametrize('question', [
     'Chỉ có 2 mẫu tương tự này thôi à?',
     'Đây là toàn bộ danh sách gợi ý tương tự rồi sao?',
+    'Có đúng 2 mẫu tương tự này thôi không?',
+    'Mình thấy có ba lựa chọn này thôi hả?',
+    'Co dung 4 doi tuong tu nay thoi khong',
 ])
-async def test_suggestion_list_question_keeps_current_list(http_client, monkeypatch, stream, question):
+async def test_suggestion_list_question_keeps_current_list(
+    http_client, monkeypatch, scope_interpreter, stream, llm_enabled, question,
+):
     from app.config.settings import settings
     from app.memory import session_store
     from app.schemas.product import RecommendationResult
     from app.tools import recommend_products_tool
 
-    monkeypatch.setattr(settings, 'RETRIEVAL_INTELLIGENCE_ENABLED', True)
+    monkeypatch.setattr(settings, 'LLM_EXTERNAL_ENABLED', llm_enabled)
+    search = AsyncMock()
+    monkeypatch.setattr(search_api_client, 'search_products', search)
     recommend = AsyncMock(return_value=RecommendationResult(items=[], mode='related'))
     monkeypatch.setattr(recommend_products_tool, 'recommend_related', recommend)
     session = uuid.uuid4().hex
@@ -313,9 +321,11 @@ async def test_suggestion_list_question_keeps_current_list(http_client, monkeypa
     assert 'lượt vừa rồi mình tìm được 2 mẫu phù hợp' in answer['reply']
     assert answer['products' if stream else 'toolCalls'] == []
     recommend.assert_not_awaited()
+    search.assert_not_awaited()
+    scope_interpreter.assert_not_awaited()
     assert (await session_store.get_context('guest:'+session))['last_product_ids'] == ids
 
-    next_turn = await send(http_client, 'Gợi ý thêm mẫu tương tự nhé.', session, stream=stream)
+    next_turn = await send(http_client, 'Bạn có thể gợi ý thêm mẫu tương tự không?', session, stream=stream)
     assert next_turn['sessionState']['intent'] == 'RECOMMEND_PRODUCTS'
     recommend.assert_awaited_once()
 
