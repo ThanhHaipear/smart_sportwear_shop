@@ -26,12 +26,17 @@ public class SalesApi {
             String quoteVersion){}
     @PostMapping("/api/v1/orders") public ResponseEntity<ApiResponse<OrderResponse>> order(@RequestHeader("X-User-Id") UUID user,@RequestBody StorefrontOrderRequest request){
         if(request.userId()!=null&&!user.equals(request.userId()))throw new SecurityException("Order user does not match authenticated user");
-        List<OrderLineRequest> lines=request.items()!=null&&!request.items().isEmpty()?request.items():checkout.lines(user,request.cartItemIds(),request.buyNowVariantId(),request.buyNowQuantity());
+        boolean explicitItems=request.items()!=null&&!request.items().isEmpty();
+        List<CartLine> cartLines=explicitItems?List.of():checkout.cartLines(user,request.cartItemIds(),request.buyNowVariantId());
+        List<OrderLineRequest> lines=explicitItems?request.items()
+                :!cartLines.isEmpty()?cartLines.stream().map(line->new OrderLineRequest(line.variantId(),line.quantity())).toList()
+                :request.buyNowVariantId()!=null?checkout.lines(user,request.cartItemIds(),request.buyNowVariantId(),request.buyNowQuantity())
+                :List.of();
         if(lines.isEmpty())throw new IllegalArgumentException("Cart is empty");
         Map<String,Object> address=request.address()!=null?request.address():identity.address(user,Objects.requireNonNull(request.addressId(),"addressId is required"));
         CreateOrderRequest command=new CreateOrderRequest(user,lines,Objects.requireNonNull(request.paymentMethod(),"paymentMethod is required"),address,request.shippingFee(),request.note());
         if(!validator.validate(command).isEmpty())throw new IllegalArgumentException("Invalid order details");
-        return ResponseEntity.status(201).body(ApiResponse.ok(service.createOrder(command,request.quoteVersion())));
+        return ResponseEntity.status(201).body(ApiResponse.ok(service.createOrder(command,request.quoteVersion(),cartLines)));
     }
     @ExceptionHandler(com.dunghaiquyen.sales.domain.CheckoutPriceChanged.class)
     public ResponseEntity<Map<String,Object>> priceChanged(com.dunghaiquyen.sales.domain.CheckoutPriceChanged error) {

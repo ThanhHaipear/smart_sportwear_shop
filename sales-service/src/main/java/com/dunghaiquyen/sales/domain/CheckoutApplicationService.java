@@ -19,6 +19,10 @@ public class CheckoutApplicationService {
         if(buyNowVariantId!=null)return List.of(new OrderLineRequest(buyNowVariantId,buyNowQuantity==null?1:buyNowQuantity));
         return carts.orderLines(user,cartItemIds);
     }
+    /** Cart rows behind an order; empty for "buy now", which must leave the cart alone. */
+    public List<SalesModels.CartLine> cartLines(UUID user,List<UUID> cartItemIds,UUID buyNowVariantId){
+        return buyNowVariantId!=null?List.of():carts.cartLines(user,cartItemIds);
+    }
     public Map<String,Object> preview(UUID user,List<UUID> cartItemIds,UUID buyNowVariantId,Integer buyNowQuantity){
         return response(CheckoutQuote.read(catalog,lines(user,cartItemIds,buyNowVariantId,buyNowQuantity),BigDecimal.ZERO));
     }

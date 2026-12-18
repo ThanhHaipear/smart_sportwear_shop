@@ -24,6 +24,10 @@ public class SalesDomainService {
     }
 
     public OrderResponse createOrder(CreateOrderRequest request,String quoteVersion){
+        return createOrder(request,quoteVersion,List.of());
+    }
+
+    public OrderResponse createOrder(CreateOrderRequest request,String quoteVersion,List<CartLine> cartLines){
         CheckoutQuote quote=CheckoutQuote.read(catalog,request.items(),request.shippingFee());
         if (quoteVersion!=null && !quote.version().equals(quoteVersion)) throw new CheckoutPriceChanged(quote);
         if (!quote.available()) throw new IllegalArgumentException("Variant is not saleable or has insufficient inventory");
@@ -35,7 +39,7 @@ public class SalesDomainService {
             Instant expires=request.paymentMethod()==PaymentMethod.VIETQR?clock.instant().plusSeconds(properties.vietqr().paymentTtlSeconds()):null;
             OrderAggregate aggregate=new OrderAggregate(orderId,"ORD-"+orderId.toString().substring(0,8).toUpperCase(),request.userId(),reservation.id(),
                     request.paymentMethod(),quote.subtotal(),quote.shipping(),quote.total(),lines,paymentId,ref,expires,request.address(),request.note());
-            return repository.createOrder(aggregate);
+            return cartLines.isEmpty()?repository.createOrder(aggregate):repository.createOrderFromCart(aggregate,cartLines);
         }catch(RuntimeException e){try{catalog.release(reservation.id());}catch(RuntimeException ignored){} throw e;}
     }
 

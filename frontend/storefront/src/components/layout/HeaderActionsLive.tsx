@@ -17,7 +17,7 @@ import { clearSession, getAccessToken, getRefreshToken, onSessionChange } from "
 import { ApiError } from "@/lib/api";
 import { getMe, logout } from "@/modules/auth/api";
 import { getWishlist } from "@/modules/account/api";
-import { getCart } from "@/modules/cart/api";
+import { CART_CHANGED_EVENT, getCart } from "@/modules/cart/api";
 import { NotificationBell } from "@/modules/notifications/NotificationBell";
 import { CUSTOMER_SERVICE_LINKS } from "@/modules/content/data/layout";
 import { ChevronDown, KeyRound, MapPin, Package, UserRound } from "lucide-react";
@@ -89,8 +89,13 @@ export function HeaderActionsLive() {
     const unsubscribe = onSessionChange(() => {
       void refresh();
     });
+    const onCartChanged = () => {
+      void refresh();
+    };
+    window.addEventListener(CART_CHANGED_EVENT, onCartChanged);
     return () => {
       window.clearTimeout(initialRefresh);
+      window.removeEventListener(CART_CHANGED_EVENT, onCartChanged);
       unsubscribe();
     };
   }, [refresh]);

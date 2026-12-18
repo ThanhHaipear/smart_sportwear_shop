@@ -52,11 +52,15 @@ public class CartApplicationService {
     }
 
     public List<SalesModels.OrderLineRequest> orderLines(UUID userId,List<UUID> selected){
+        return cartLines(userId,selected).stream().map(line->new SalesModels.OrderLineRequest(line.variantId(),line.quantity())).toList();
+    }
+
+    public List<SalesModels.CartLine> cartLines(UUID userId,List<UUID> selected){
         String sql=selected==null||selected.isEmpty()
-                ?"select variant_ref,quantity from cart_items where cart_id=(select id from carts where user_ref=:user) order by id"
-                :"select variant_ref,quantity from cart_items where cart_id=(select id from carts where user_ref=:user) and id in (:ids) order by id";
+                ?"select id,variant_ref,quantity from cart_items where cart_id=(select id from carts where user_ref=:user) order by id"
+                :"select id,variant_ref,quantity from cart_items where cart_id=(select id from carts where user_ref=:user) and id in (:ids) order by id";
         var statement=jdbc.sql(sql).param("user",userId);if(selected!=null&&!selected.isEmpty())statement=statement.param("ids",selected);
-        return statement.query((rs,row)->new SalesModels.OrderLineRequest(rs.getObject("variant_ref",UUID.class),rs.getInt("quantity"))).list();
+        return statement.query((rs,row)->new SalesModels.CartLine(rs.getObject("id",UUID.class),rs.getObject("variant_ref",UUID.class),rs.getInt("quantity"))).list();
     }
 
     private UUID cartId(UUID userId,String sessionId,boolean create){
