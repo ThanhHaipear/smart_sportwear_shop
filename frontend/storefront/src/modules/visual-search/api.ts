@@ -36,7 +36,7 @@ function readRegionOptions(value: unknown): VisualSearchRegionOption[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((option) => {
     if (!option || typeof option !== "object" || !Object.hasOwn(REGION_LABELS, option.kind) ||
-        !Array.isArray(option.products)) return [];
+        !Array.isArray(option.products) || option.products.length === 0) return [];
     const box = readRegion(option.box);
     return box ? [{ kind: option.kind, box, products: option.products }] : [];
   });

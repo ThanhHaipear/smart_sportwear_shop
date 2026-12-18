@@ -1,7 +1,7 @@
 from PIL import Image, ImageDraw
 
 from app.services.visual_regions import (
-    RankedRegion, dark_object_boxes, image_region_boxes, narrow_accessory_ranking,
+    RankedRegion, dark_object_boxes, dominant_accessory_kind, image_region_boxes, narrow_accessory_ranking,
     select_query_region, select_region_options,
 )
 
@@ -81,19 +81,55 @@ def test_options_keep_separate_results_for_items_in_one_image():
     socks = {"category_group": "accessories", "name": "Tất bóng đá White Match", "similarity": 0.80}
     guard = {"category_group": "accessories", "name": "Ốp bảo vệ ống đồng Red Guard", "similarity": 0.78}
     new_guard = {**guard, "product_id": "new-product", "name": "Bảo vệ ống đồng", "similarity": 0.76}
-    legs = RankedRegion((0.55, 0.4, 0.94, 0.86), [socks, guard, new_guard])
+    socks_region = RankedRegion((0.55, 0.72, 0.94, 0.96), [socks, guard, new_guard],
+                                category_scores={"accessory-socks": 0.15, "accessory-guards": 0.06})
+    guard_region = RankedRegion((0.55, 0.40, 0.94, 0.70), [guard, new_guard],
+                                category_scores={"accessory-guards": 0.15, "accessory-socks": 0.06})
     kit_box = (0.03, 0.14, 0.49, 0.68)
     regions = [
-        (RankedRegion((0, 0, 0.56, 0.56), [shirt]), False),
+        (RankedRegion((0, 0, 0.48, 0.40), [shirt]), False),
         (RankedRegion((0.11, 0.41, 0.46, 0.68), [shorts]), False),
         (RankedRegion(kit_box, [shirt]), True),
-        (legs, False),
+        (socks_region, False),
+        (guard_region, False),
     ]
     options = {option.kind: option.region for option in select_region_options(regions)}
     assert options["bottoms"].candidates == [shorts]
-    assert options["accessory-socks"] == RankedRegion(legs.box, [socks])
-    assert options["accessory-guards"] == RankedRegion(legs.box, [guard, new_guard])
-    assert options["uniforms"] == RankedRegion(kit_box, [])
+    assert options["accessory-socks"] == RankedRegion(socks_region.box, [socks])
+    assert options["accessory-guards"] == RankedRegion(guard_region.box, [guard, new_guard])
+    assert "uniforms" not in options
+
+
+def test_guard_image_does_not_offer_unrelated_categories_from_overlapping_crops():
+    guard = {"category_group": "accessories", "name": "Bảo vệ ống đồng đỏ", "similarity": 0.85}
+    socks = {"category_group": "accessories", "name": "Tất bóng đá", "similarity": 0.80}
+    shorts = {"category_group": "bottoms", "similarity": 0.76}
+    guard_scores = {"accessory-guards": 0.15, "accessory-socks": 0.06, "bottoms": 0.05}
+    guard_box = (0.22, 0.25, 0.78, 0.78)
+    regions = [
+        (RankedRegion(guard_box, [guard, socks], category_scores=guard_scores), False),
+        (RankedRegion((0.5, 0.14, 0.98, 0.7), [socks], category_scores=guard_scores), False),
+        (RankedRegion((0.6, 0.75, 0.94, 0.94), [shorts], category_scores={"bottoms": 0.09, "accessory-guards": 0.06}), False),
+    ]
+    dominant = dominant_accessory_kind([guard], guard_scores)
+    assert dominant == "accessory-guards"
+    options = select_region_options(regions, primary_kind="accessory-guards", dominant_kind=dominant)
+    assert [(option.kind, option.region.candidates) for option in options] == [("accessory-guards", [guard])]
+    ambiguous_scores = {**guard_scores, "bottoms": 0.13}
+    assert dominant_accessory_kind([guard], ambiguous_scores) is None
+    focused_kind = dominant_accessory_kind([guard], ambiguous_scores, focused=[guard])
+    assert focused_kind == "accessory-guards"
+    assert [option.kind for option in select_region_options(regions, dominant_kind=focused_kind)] == ["accessory-guards"]
+
+
+def test_overlapping_conflicting_regions_keep_the_primary_label():
+    guard = {"category_group": "accessories", "name": "Bảo vệ ống đồng", "similarity": 0.82}
+    socks = {"category_group": "accessories", "name": "Tất bóng đá", "similarity": 0.83}
+    regions = [
+        (RankedRegion((0.2, 0.2, 0.8, 0.8), [guard], category_scores={"accessory-guards": 0.15}), False),
+        (RankedRegion((0.3, 0.3, 0.7, 0.7), [socks], category_scores={"accessory-socks": 0.15}), False),
+    ]
+    assert [option.kind for option in select_region_options(regions, primary_kind="accessory-guards")] == ["accessory-guards"]
 
 
 def test_auto_search_filters_other_accessories_only_when_top_match_and_subtype_agree():

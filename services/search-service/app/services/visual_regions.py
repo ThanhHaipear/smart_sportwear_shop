@@ -14,6 +14,7 @@ MAX_FOCUS_SCORE_LOSS = 0.08
 MIN_SAME_CATEGORY_GAIN = 0.04
 MAX_OBJECT_REGION_SCORE_LOSS = 0.08
 ACCESSORY_TYPE_MARGIN = 1.5
+MAX_CONFLICTING_REGION_OVERLAP = 0.6
 SHUTTLECOCK_SUBTYPE = "accessory-shuttlecock"
 ACCESSORY_NAME_TERMS = {
     "accessory-guards": ("bao ve ong dong", "op ong dong", "chan ong dong", "shin guard", "shin guards"),
@@ -33,6 +34,7 @@ class RankedRegion:
     box: RegionBox
     candidates: list[dict]
     object_aligned: bool = False
+    category_scores: dict[str, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -68,38 +70,93 @@ def accessory_subtype(row: dict) -> str | None:
                  if any(f" {term} " in words for term in terms)), None)
 
 
-def select_region_options(regions: list[tuple[RankedRegion, bool]]) -> list[RegionOption]:
-    choices: dict[str, RankedRegion] = {}
+REGION_KINDS = ("tops", "bottoms", "uniforms", "accessory-socks", "accessory-guards", "shoes")
+
+
+def region_kind(row: dict) -> str | None:
+    category = row.get("category_group")
+    return accessory_subtype(row) if category == "accessories" else category
+
+
+def region_kind_scores(scores: dict[str, float]) -> dict[str, float]:
+    """Combine the existing prompt scores by visible object category."""
+    groups = {
+        "tops": ("tops", "isolated-top"),
+        "bottoms": ("bottoms", "isolated-bottom"),
+        "uniforms": ("uniforms",),
+        "shoes": ("shoes",),
+        "unknown": ("unknown",),
+        **{kind: (kind,) for kind in ACCESSORY_NAME_TERMS},
+    }
+    return {
+        kind: max((score for key, score in scores.items()
+                   if any(key == alias or key.startswith(alias + ":") for alias in aliases)), default=0.0)
+        for kind, aliases in groups.items()
+    }
+
+
+def dominant_accessory_kind(
+    ranked: list[dict], scores: dict[str, float], *, focused: list[dict] | None = None,
+) -> str | None:
+    """Keep an accessory-focused search on its primary object category."""
+    if focused:
+        kind = accessory_subtype(focused[0])
+        if kind and focused[0]["similarity"] >= MIN_RESCUE_SCORE:
+            return kind
+        if region_kind(focused[0]) != region_kind(ranked[0] if ranked else {}):
+            return None
+    kind = accessory_subtype(ranked[0]) if ranked else None
+    if kind is None:
+        return None
+    support = region_kind_scores(scores)
+    other = max(score for key, score in support.items() if key != kind)
+    return kind if support[kind] > 0 and support[kind] >= ACCESSORY_TYPE_MARGIN * other else None
+
+
+def region_overlap(first: RegionBox, second: RegionBox) -> float:
+    intersection = (max(0.0, min(first[2], second[2]) - max(first[0], second[0]))
+                    * max(0.0, min(first[3], second[3]) - max(first[1], second[1])))
+    smaller_area = min((box[2] - box[0]) * (box[3] - box[1]) for box in (first, second))
+    return intersection / smaller_area if smaller_area > 0 else 0.0
+
+
+def select_region_options(
+    regions: list[tuple[RankedRegion, bool]], *, primary_kind: str | None = None,
+    dominant_kind: str | None = None,
+) -> list[RegionOption]:
+    proposals: list[RegionOption] = []
     for region, _ in regions:
         if not region.candidates:
             continue
-        minimum = max(0.72, region.candidates[0]["similarity"] - 0.09)
-        grouped: dict[str, list[dict]] = {}
-        for row in region.candidates:
-            if row["similarity"] < minimum:
+        best = region.candidates[0]
+        kind = region_kind(best)
+        if kind not in REGION_KINDS or best["similarity"] < MIN_RESCUE_SCORE:
+            continue
+        if dominant_kind and kind != dominant_kind:
+            continue
+        if region.category_scores is not None:
+            support = region_kind_scores(region.category_scores)
+            if support[kind] <= 0 or support[kind] < max(support.values()):
                 continue
-            group = row["category_group"]
-            kind = accessory_subtype(row) if group == "accessories" else group
-            if kind in {"tops", "bottoms", "uniforms", "shoes", "accessory-socks", "accessory-guards"}:
-                grouped.setdefault(kind, []).append(row)
-        for kind, candidates in grouped.items():
-            previous = choices.get(kind)
-            if not previous or candidates[0]["similarity"] > previous.candidates[0]["similarity"]:
-                choices[kind] = RankedRegion(region.box, candidates, region.object_aligned)
+            if kind in ACCESSORY_NAME_TERMS:
+                next_accessory = max(support[key] for key in ACCESSORY_NAME_TERMS if key != kind)
+                if support[kind] < ACCESSORY_TYPE_MARGIN * next_accessory:
+                    continue
+        minimum = max(MIN_RESCUE_SCORE, best["similarity"] - 0.09)
+        matches = [row for row in region.candidates
+                   if row["similarity"] >= minimum and region_kind(row) == kind]
+        if matches:
+            proposals.append(RegionOption(kind, RankedRegion(region.box, matches, region.object_aligned)))
 
-    # A kit can be worth searching when the shirt and shorts are on the same side,
-    # even if no catalog product cleared the match threshold for that kit crop.
-    if "uniforms" not in choices and "tops" in choices and "bottoms" in choices:
-        top_box, bottom_box = choices["tops"].box, choices["bottoms"].box
-        top_x, bottom_x = ((box[0] + box[2]) / 2 for box in (top_box, bottom_box))
-        top_y, bottom_y = ((box[1] + box[3]) / 2 for box in (top_box, bottom_box))
-        for region, kit in regions:
-            left, _, right, _ = region.box
-            if kit and left <= top_x <= right and left <= bottom_x <= right and top_y < bottom_y:
-                choices["uniforms"] = RankedRegion(region.box, [])
-                break
-    order = ("tops", "bottoms", "uniforms", "accessory-socks", "accessory-guards", "shoes")
-    return [RegionOption(kind, choices[kind]) for kind in order if kind in choices]
+    choices: dict[str, RankedRegion] = {}
+    for option in sorted(proposals, key=lambda item: (item.kind != primary_kind, -item.region.candidates[0]["similarity"])):
+        if option.kind in choices:
+            continue
+        if any(region_overlap(option.region.box, existing.box) >= MAX_CONFLICTING_REGION_OVERLAP
+               for existing in choices.values()):
+            continue
+        choices[option.kind] = option.region
+    return [RegionOption(kind, choices[kind]) for kind in REGION_KINDS if kind in choices]
 
 
 def dark_object_boxes(image: Image.Image) -> list[PixelBox]:

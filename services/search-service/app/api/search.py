@@ -20,7 +20,8 @@ from app.services.retrieval_metrics import measure
 from app.services.text_embeddings import TextEmbedder
 from app.services.visual_pilot import pilot_image_rows, rank_pilot
 from app.services.visual_regions import (
-    RankedRegion, RegionBox, RegionOption, narrow_accessory_ranking, select_query_region, select_region_options,
+    RankedRegion, RegionBox, RegionOption, dominant_accessory_kind, narrow_accessory_ranking,
+    region_kind, select_query_region, select_region_options,
 )
 
 router = APIRouter(prefix="/internal/v1", tags=["search"])
@@ -88,9 +89,12 @@ async def indexed_image_candidates(
                     if embedding.primary:
                         primary_ranked = narrow_accessory_ranking(ranked[:limit], scores)
                         regions.append(RankedRegion(embedding.box, primary_ranked, embedding.object_aligned))
-                    options.append((RankedRegion(embedding.box, ranked, embedding.object_aligned), embedding.kit))
+                    options.append((RankedRegion(embedding.box, ranked, embedding.object_aligned, scores), embedding.kit))
             candidates, region = select_query_region(full, regions)
-            return ImageMatches(candidates, region, select_region_options(options))
+            return ImageMatches(candidates, region, select_region_options(
+                options, primary_kind=region_kind(candidates[0]) if candidates else None,
+                dominant_kind=dominant_accessory_kind(full, category_scores, focused=candidates),
+            ))
         except (RuntimeError, ValueError):
             logging.getLogger(__name__).warning("Auto-region inference failed; using the full image")
             return ImageMatches(full)
