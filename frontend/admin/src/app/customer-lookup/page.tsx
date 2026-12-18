@@ -38,7 +38,7 @@ export default async function CustomerLookupPage({ searchParams }: { searchParam
   const searchQuery = { keyword, resultPage: resultPage > 1 ? String(resultPage) : undefined };
   const validKeyword = keyword.length >= 2 && keyword.length <= 150;
   const [search, customer] = await Promise.all([
-    validKeyword ? searchCustomers(keyword, resultPage).catch(() => null) : null,
+    validKeyword && !customerId ? searchCustomers(keyword, resultPage).catch(() => null) : null,
     customerId ? getLookupCustomer(customerId).catch((error: unknown) => {
       if (error instanceof ApiRequestError && error.status === 404) return null;
       return undefined;
@@ -50,13 +50,14 @@ export default async function CustomerLookupPage({ searchParams }: { searchParam
   return (
     <main className="workspace">
       <section className="page-title"><h1>Tra cứu khách hàng</h1></section>
-      <section className="card panel">
-        <form className="admin-inline-form wrap" role="search" action={operationsHref(session?.role ?? null, lookupPath)}>
+      {!customerId && <section className="card panel">
+        <form className="customer-lookup-search" role="search" action={operationsHref(session?.role ?? null, lookupPath)}>
           <label htmlFor="customer-keyword">Tên, email hoặc số điện thoại</label>
           <input key={keyword} className="admin-input" id="customer-keyword" name="keyword" type="search"
-            defaultValue={keyword} minLength={2} maxLength={150} required />
+            placeholder="Nhập thông tin khách hàng" defaultValue={keyword} minLength={2} maxLength={150} required />
           <button className="admin-btn" type="submit">Tìm khách hàng</button>
         </form>
+        <p className="table-subtle">Chỉ hiển thị tài khoản khách hàng.</p>
         {keyword && !validKeyword && <p role="alert" className="action-message">Nhập từ 2 đến 150 ký tự để tìm khách hàng.</p>}
         {validKeyword && !search && <p role="alert" className="action-message">Không tải được kết quả tìm kiếm.</p>}
         {search && (search.data.length ? (
@@ -65,19 +66,20 @@ export default async function CustomerLookupPage({ searchParams }: { searchParam
               <table className="data-table">
                 <thead><tr><th>Họ tên</th><th>Email</th><th>Số điện thoại</th><th>Lịch sử</th></tr></thead>
                 <tbody>{search.data.map((user) => (
-                  <tr key={user.id} className={user.id === customerId ? "row-selected" : undefined}>
+                  <tr key={user.id}>
                     <td>{user.fullName}</td><td>{user.email}</td><td>{user.phone || "—"}</td>
                     <td><Link className="admin-btn secondary" href={lookupUrl({ ...searchQuery, customerId: user.id })}
-                      aria-current={user.id === customerId ? "true" : undefined}>Xem đơn hàng</Link></td>
+                      >Xem đơn hàng</Link></td>
                   </tr>
                 ))}</tbody>
               </table>
             </div>
             <LookupPagination page={Number(search.meta?.page ?? resultPage)} totalPages={Number(search.meta?.totalPages ?? 1)}
-              url={(page) => lookupUrl({ keyword, customerId, resultPage: String(page) })} label="Kết quả tìm kiếm" />
+              url={(page) => lookupUrl({ keyword, resultPage: String(page) })} label="Kết quả tìm kiếm" />
           </>
         ) : <p>Không tìm thấy khách hàng phù hợp.</p>)}
-      </section>
+      </section>}
+      {customerId && <div className="page-actions"><Link className="admin-btn secondary" href={lookupUrl(searchQuery)}>← Quay lại kết quả tìm kiếm</Link></div>}
       {customerId && !customer && <p role="alert">{customer === null ? "Không tìm thấy khách hàng." : "Không tải được thông tin khách hàng."}</p>}
       {customer && (
         <section className="card panel">
@@ -96,7 +98,7 @@ export default async function CustomerLookupPage({ searchParams }: { searchParam
                     <tr key={order.id}>
                       <td><strong>{order.orderCode}</strong></td>
                       <td>{orderDate.format(new Date(order.createdAt))}</td>
-                      <td>{orderStatusLabels[order.orderStatus] ?? order.orderStatus}</td>
+                      <td><span className="order-status-badge" data-status={order.orderStatus}>{orderStatusLabels[order.orderStatus] ?? order.orderStatus}</span></td>
                       <td>{paymentStatusLabels[order.paymentStatus] ?? order.paymentStatus}</td>
                       <td>{currency.format(order.totalAmount)}</td>
                       <td>{order.items.length ? <details>

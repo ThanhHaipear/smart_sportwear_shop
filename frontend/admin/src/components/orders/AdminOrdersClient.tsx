@@ -3,6 +3,9 @@
 import { formatVariantSize } from "@/modules/ui/variant-size";
 import { Fragment, memo, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { X } from "@phosphor-icons/react/X";
+import { catalogImageSrc } from "@/modules/ui/image-url";
+import { NO_IMAGE } from "@/modules/ui/placeholder";
 import Link, { useOperationsHref } from "@/components/ui/OperationsNavigation";
 import { useRouter } from "next/navigation";
 import { ApiRequestError } from "@/modules/api/common";
@@ -26,9 +29,25 @@ const orderStatuses = [
 const editableOrderStatuses = ["PENDING_CONFIRMATION", "CONFIRMED", "PACKING", "SHIPPING", "DELIVERED"] as const;
 
 const staffActionLabels: Record<string, string> = {
+  CONFIRMED: "Xác nhận đơn",
   PACKING: "Bắt đầu đóng gói",
   SHIPPING: "Xác nhận bàn giao",
+  DELIVERED: "Xác nhận đã giao",
 };
+
+function nextSalesStatus(order: AdminOrderResponse) {
+  switch (order.orderStatus) {
+    case "PENDING_CONFIRMATION": return "CONFIRMED";
+    case "CONFIRMED": return "PACKING";
+    case "PACKING": return "SHIPPING";
+    case "SHIPPING": return order.warehouseHandedOverAt ? "DELIVERED" : undefined;
+    default: return undefined;
+  }
+}
+
+function StatusBadge({ status }: { status: string }) {
+  return <span className="order-status-badge" data-status={status}>{orderStatusLabels[status] ?? status}</span>;
+}
 
 function extractError(error: unknown, fallback: string) {
   if (error instanceof ApiRequestError) {
@@ -70,6 +89,7 @@ const OrderRow = memo(function OrderRow({
 }) {
   const isTerminal = ["DELIVERED", "CANCELLED"].includes(order.orderStatus);
   const warehouse = role === "WAREHOUSE_STAFF";
+  const sales = role === "SALES_STAFF";
   const packing = order.orderStatus === "CONFIRMED" ? ["PACKING"] : order.orderStatus === "PACKING" ? ["SHIPPING"] : [];
   const allowedStatuses = warehouse ? packing : editableOrderStatuses;
   const showStatus = !isTerminal && allowedStatuses.length > 0;
@@ -77,28 +97,35 @@ const OrderRow = memo(function OrderRow({
   const showStatusSelector = !warehouse && showStatus;
   const nextStatus = showStatusSelector ? statusDraft : allowedStatuses[0];
   const savingOrder = savingId === order.id || savingId === `staff-cancel:${order.id}`;
-  const address = detail?.shippingAddress;
+  const salesNext = nextSalesStatus(order);
 
   return (
     <Fragment>
     <tr>
       <td>
         <strong>{order.orderCode}</strong>
-        <div className="table-subtle">{orderStatusLabels[order.orderStatus] ?? order.orderStatus}</div>
+        {!sales && <div className="table-subtle">{orderStatusLabels[order.orderStatus] ?? order.orderStatus}</div>}
         <div className="table-subtle">{new Date(order.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</div>
       </td>
       <td>
         {order.customerName}
         <div className="table-subtle" style={{ overflowWrap: "anywhere" }}>
-          {warehouse ? order.customerPhone || "Chưa có số điện thoại" : order.customerEmail || "Chưa có email tài khoản"}
+          {warehouse || sales ? order.customerPhone || "Chưa có số điện thoại" : order.customerEmail || "Chưa có email tài khoản"}
         </div>
       </td>
+      {sales && <td><StatusBadge status={order.orderStatus} /></td>}
       {!warehouse && <td>
         {order.paymentMethod}
         <div className="table-subtle">{paymentStatusLabels[order.paymentStatus] ?? order.paymentStatus}</div>
       </td>}
       {!warehouse && <td>{Math.round(order.totalAmount).toLocaleString("vi-VN")}₫</td>}
       <td>
+        {sales ? <div className="sales-order-actions">
+          {salesNext && <button className="admin-btn" type="button" onClick={() => onSaveStatus(salesNext)} disabled={savingId !== null || order.warehouseHandoverPending}>
+            {savingOrder ? "Đang xử lý…" : order.warehouseHandoverPending ? "Đang bàn giao…" : staffActionLabels[salesNext]}
+          </button>}
+          <button className="admin-btn secondary" type="button" onClick={onLoadDetail}>Chi tiết</button>
+        </div> : <>
         <div className="order-actions">
           {showStatus || canCancel ? <div className={`order-action-fields${showStatusSelector ? "" : " order-action-fields--note"}`}>
             {showStatusSelector && <select className="select" aria-label="Trạng thái đơn hàng" value={statusDraft} onChange={(event) => onStatusChange(event.target.value)}>
@@ -126,7 +153,7 @@ const OrderRow = memo(function OrderRow({
           <button className="admin-btn secondary" type="button" onClick={onLoadDetail} disabled={savingId === `detail:${order.id}`}>
             {savingId === `detail:${order.id}` ? "Đang tải..." : detail ? "Ẩn chi tiết" : "Chi tiết"}
           </button>
-          {role !== "SALES_STAFF" && <Link className="admin-btn secondary" href={`/orders/${order.id}/packing-slip`}>Phiếu giao hàng</Link>}
+          <Link className="admin-btn secondary" href={`/orders/${order.id}/packing-slip`}>Phiếu giao hàng</Link>
           </div>
         </div>
 
@@ -162,22 +189,32 @@ const OrderRow = memo(function OrderRow({
             )) : <div className="table-subtle">Chưa có giao dịch hoàn tiền.</div>}
           </div>
         ) : null}
+        </>}
       </td>
     </tr>
-    {detail ? (
+    {detail && !sales ? (
       <tr className="order-detail-row">
         <td colSpan={warehouse ? 3 : 5}>
-          <div className="order-detail-panel">
+          <OrderDetailContent detail={detail} order={order} role={role} />
+        </td>
+      </tr>
+    ) : null}
+    </Fragment>
+  );
+});
+
+function OrderDetailContent({ detail, order, role }: { detail: AdminOrderResponse; order: AdminOrderResponse; role: OperationsRole }) {
+  const warehouse = role === "WAREHOUSE_STAFF";
+  const address = detail.shippingAddress;
+  return (
+    <div className="order-detail-panel">
             <section className="order-detail-products" aria-label="Sản phẩm trong đơn hàng">
               <h3>Sản phẩm trong đơn ({detail.items.length})</h3>
               <div className="order-product-list">
                 {detail.items.map((item) => (
                   <article className="order-product-item" key={item.id}>
-                    {item.thumbnail ? (
-                      <Image src={item.thumbnail} alt={item.productName} width={72} height={72} unoptimized />
-                    ) : (
-                      <div className="order-product-placeholder" aria-hidden="true">Ảnh</div>
-                    )}
+                    <Image src={catalogImageSrc(item.thumbnail, NO_IMAGE)} alt={item.productName} width={72} height={72} unoptimized
+                      onError={(event) => { if (event.currentTarget.src !== NO_IMAGE) event.currentTarget.src = NO_IMAGE; }} />
                     <div className="order-product-copy">
                       <strong>{item.productName}</strong>
                       {warehouse ? (
@@ -209,17 +246,78 @@ const OrderRow = memo(function OrderRow({
               {role !== "SALES_STAFF" && order.warehouseHandedOverAt && ["SHIPPING", "CANCELLED"].includes(order.orderStatus) && <WarehouseReturnForm order={detail} />}
             </section>
           </div>
-        </td>
-      </tr>
-    ) : null}
-    </Fragment>
   );
-});
+}
 
 function visiblePages(currentPage: number, totalPages: number) {
   const count = Math.min(5, totalPages);
   const start = Math.max(1, Math.min(currentPage - 2, totalPages - count + 1));
   return Array.from({ length: count }, (_, index) => start + index);
+}
+
+function SalesOrderDrawer({ order, detail, error, message, loading, saving, note, onNote, onSave, onCancel, onClose, onRetry }: {
+  order: AdminOrderResponse;
+  detail?: AdminOrderResponse;
+  error: string | null;
+  message: string | null;
+  loading: boolean;
+  saving: boolean;
+  note: string;
+  onNote: (value: string) => void;
+  onSave: (status: string) => void;
+  onCancel: (reason: string) => void;
+  onClose: () => void;
+  onRetry: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState(order.orderStatus);
+  const next = nextSalesStatus(order);
+  const terminal = ["CANCELLED", "DELIVERED"].includes(order.orderStatus);
+  const cancellable = !terminal && !order.warehouseHandedOverAt && !order.warehouseHandoverPending && order.orderStatus !== "SHIPPING";
+  useEffect(() => { dialogRef.current?.showModal(); }, []);
+  useEffect(() => setSelectedStatus(order.orderStatus), [order.orderStatus]);
+
+  return (
+    <dialog ref={dialogRef} className="sales-order-drawer" aria-labelledby="sales-order-drawer-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
+      <header className="sales-drawer-header">
+        <div><h2 id="sales-order-drawer-title">Đơn {order.orderCode}</h2><StatusBadge status={order.orderStatus} /></div>
+        <button className="admin-icon-btn" type="button" aria-label="Đóng chi tiết đơn" onClick={onClose}><X size={22} /></button>
+      </header>
+      <div className="sales-drawer-body">
+        {message && <p className="action-message" role="status">{message}</p>}
+        {error ? <div className="empty-state" role="alert">{error} <button className="admin-btn secondary" type="button" onClick={onRetry}>Thử lại</button></div>
+          : loading || !detail ? <p role="status">Đang tải chi tiết đơn hàng…</p>
+            : <>
+                <OrderDetailContent order={order} detail={detail} role="SALES_STAFF" />
+                <section className="sales-drawer-totals" aria-label="Thông tin thanh toán">
+                  <span>{paymentStatusLabels[detail.paymentStatus] ?? detail.paymentStatus} · {detail.paymentMethod}</span>
+                  <strong>{Math.round(detail.totalAmount).toLocaleString("vi-VN")} ₫</strong>
+                </section>
+              </>}
+        {!terminal && <section className="sales-drawer-section">
+          <h3>Cập nhật đơn hàng</h3>
+          <label>Ghi chú nội bộ (không bắt buộc)<textarea className="admin-textarea" value={note} onChange={(event) => onNote(event.target.value)} disabled={saving} /></label>
+          {next && <button className="admin-btn" type="button" disabled={saving || order.warehouseHandoverPending} onClick={() => onSave(next)}>{staffActionLabels[next]}</button>}
+          <details className="sales-status-alternatives">
+            <summary>Điều chỉnh trạng thái khác</summary>
+            <div className="admin-inline-form wrap">
+              <select className="select" aria-label="Trạng thái đơn hàng" value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)} disabled={saving}>
+                {editableOrderStatuses.map((status) => <option key={status} value={status} disabled={status === "DELIVERED" && !order.warehouseHandedOverAt}>{orderStatusLabels[status]}</option>)}
+              </select>
+              <button type="button" className="admin-btn secondary" disabled={saving || order.warehouseHandoverPending || selectedStatus === order.orderStatus} onClick={() => onSave(selectedStatus)}>Lưu trạng thái</button>
+            </div>
+          </details>
+        </section>}
+        {cancellable && <details className="sales-drawer-cancel">
+          <summary>Hủy đơn hàng</summary>
+          <p>Đơn hàng sẽ ngừng xử lý. Nếu khách đã thanh toán, cửa hàng cần xử lý hoàn tiền.</p>
+          <label>Lý do hủy đơn<textarea className="admin-textarea" value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} required disabled={saving} /></label>
+          <button className="admin-btn sales-cancel-button" type="button" disabled={!cancelReason.trim() || saving} onClick={() => onCancel(cancelReason.trim())}>Xác nhận hủy đơn</button>
+        </details>}
+      </div>
+    </dialog>
+  );
 }
 
 export function AdminOrdersClient({
@@ -249,7 +347,17 @@ export function AdminOrdersClient({
   const [message, setMessage] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [showPackingModal, setShowPackingModal] = useState(false);
+  const [salesDetailId, setSalesDetailId] = useState<string | null>(null);
+  const [salesDetailLoading, setSalesDetailLoading] = useState(false);
+  const [salesDetailError, setSalesDetailError] = useState<string | null>(null);
+  const [statusCounts, setStatusCounts] = useState(pageMeta.statusCounts);
+  const salesDetailRequestRef = useRef(0);
   const orderDetailCacheRef = useRef<Record<string, AdminOrderResponse>>({});
+  const sales = role === "SALES_STAFF";
+  const selectedSalesOrder = salesDetailId ? orders.find((order) => order.id === salesDetailId) ?? orderDetails[salesDetailId] : undefined;
+  const allQueueCount = statusCounts ? Object.values(statusCounts).reduce((sum, count) => sum + count, 0) : null;
+  const displayedTotal = sales && statusCounts ? initialStatus === "all" ? allQueueCount ?? 0 : statusCounts[initialStatus] ?? 0 : pageMeta.total;
+  const displayedPages = sales && statusCounts ? Math.ceil(displayedTotal / pageMeta.limit) : pageMeta.totalPages;
   const pendingCancellationCount = role === "ADMIN" ? orders.filter((order) =>
     order.orderStatus === "CANCELLED"
     && ["PAID", "PARTIALLY_REFUNDED"].includes(order.paymentStatus)).length : 0;
@@ -259,16 +367,24 @@ export function AdminOrdersClient({
     setStatusDrafts(Object.fromEntries(initialOrders.map((item) => [item.id, item.orderStatus])));
   }, [initialOrders]);
 
+  useEffect(() => setStatusCounts(pageMeta.statusCounts), [pageMeta.statusCounts]);
+
   function navigate(nextPage: number, keyword = searchTerm, status = statusFilter) {
     const params = new URLSearchParams();
     if (nextPage > 1) params.set("page", String(nextPage));
     if (keyword.trim()) params.set("keyword", keyword.trim());
-    if (status !== "all") params.set("status", status);
+    if (status !== "all" || sales) params.set("status", status);
     router.replace(operationsHref(`/orders${params.size ? `?${params.toString()}` : ""}`));
   }
 
   useEffect(() => {
-    if (searchTerm === initialKeyword) return;
+    const lastPage = Math.max(1, pageMeta.totalPages);
+    if (sales && !loadError && pageMeta.page > lastPage) navigate(lastPage, initialKeyword, statusFilter);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sales, loadError, pageMeta.page, pageMeta.totalPages, initialKeyword, statusFilter]);
+
+  useEffect(() => {
+    if (sales || searchTerm === initialKeyword) return;
     const timer = window.setTimeout(() => navigate(1, searchTerm, statusFilter), 400);
     return () => window.clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -287,7 +403,8 @@ export function AdminOrdersClient({
   }, [initialOrders, role]);
 
   async function handleUpdate(id: string, next: string) {
-    const currentOrder = orders.find((item) => item.id === id);
+    if (sales && savingId) return;
+    const currentOrder = orders.find((item) => item.id === id) ?? (sales ? orderDetails[id] : undefined);
     if (!currentOrder || !next || next === currentOrder.orderStatus) {
       setMessage("Hãy chọn trạng thái tiếp theo trước khi lưu.");
       return;
@@ -302,10 +419,7 @@ export function AdminOrdersClient({
         if (!window.confirm(`Xác nhận đã bàn giao đơn ${currentOrder.orderCode} cho đơn vị giao hàng?\n\n${items}\n\nSau khi xác nhận, kho sẽ ghi phiếu xuất.`)) return;
       }
       const updated = await updateOrderStatus(id, { status: next, reason: noteDrafts[id]?.trim() || undefined, handoverConfirmed: firstHandover });
-      orderDetailCacheRef.current[id] = updated;
-      setOrders((current) => current.map((item) => (item.id === id ? updated : item)));
-      setOrderDetails((current) => ({ ...current, [id]: updated }));
-      setStatusDrafts((current) => ({ ...current, [id]: updated.orderStatus }));
+      applyUpdatedOrder(currentOrder, updated);
       setMessage(updated.warehouseHandoverPending ? `Kho đang xử lý phiếu xuất cho đơn ${updated.orderCode}.`
         : firstHandover ? `Đã xác nhận bàn giao đơn ${updated.orderCode}.` : `Đã cập nhật trạng thái đơn ${updated.orderCode}.`);
     } catch (error) {
@@ -315,17 +429,36 @@ export function AdminOrdersClient({
     }
   }
 
-  const pendingHandover = orders.some((order) => order.warehouseHandoverPending);
+  const selectedPendingHandover = Boolean(selectedSalesOrder?.warehouseHandoverPending);
+  const pendingHandover = orders.some((order) => order.warehouseHandoverPending) || selectedPendingHandover;
   useEffect(() => {
     if (!pendingHandover) return;
-    const timer = window.setInterval(() => router.refresh(), 5_000);
-    return () => window.clearInterval(timer);
-  }, [pendingHandover, router]);
+    let active = true;
+    let fetchingDetail = false;
+    const timer = window.setInterval(async () => {
+      router.refresh();
+      if (!salesDetailId || !selectedPendingHandover || fetchingDetail) return;
+      fetchingDetail = true;
+      try {
+        const updated = await fetchOrderDetail(salesDetailId);
+        if (active) {
+          orderDetailCacheRef.current[salesDetailId] = updated;
+          setOrderDetails((current) => ({ ...current, [salesDetailId]: updated }));
+        }
+      } catch {
+        // The next refresh will retry a pending warehouse handover.
+      } finally {
+        fetchingDetail = false;
+      }
+    }, 5_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [pendingHandover, selectedPendingHandover, salesDetailId, router]);
 
-  async function handleStaffCancel(id: string) {
-    const order = orders.find((item) => item.id === id);
+  async function handleStaffCancel(id: string, cancellationReason?: string) {
+    if (sales && savingId) return;
+    const order = orders.find((item) => item.id === id) ?? (sales ? orderDetails[id] : undefined);
     if (!order) return;
-    const reason = noteDrafts[id]?.trim();
+    const reason = cancellationReason?.trim() || noteDrafts[id]?.trim();
     if (!reason) {
       // alert(), not setMessage(): the note field sits far down a long order
       // list (see the admin orders table), so a passive banner is easy to miss -
@@ -338,10 +471,7 @@ export function AdminOrdersClient({
       setSavingId(`staff-cancel:${id}`);
       setMessage(null);
       const updated = await cancelOrderByStaff(id, reason);
-      orderDetailCacheRef.current[id] = updated;
-      setOrders((current) => current.map((item) => item.id === id ? updated : item));
-      setOrderDetails((current) => ({ ...current, [id]: updated }));
-      setStatusDrafts((current) => ({ ...current, [id]: updated.orderStatus }));
+      applyUpdatedOrder(order, updated);
       setMessage(updated.paymentStatus === "PAID"
         ? `Đã hủy đơn ${updated.orderCode}; giao dịch hoàn tiền đang chờ xử lý.`
         : `Cửa hàng đã hủy đơn ${updated.orderCode}.`);
@@ -349,6 +479,28 @@ export function AdminOrdersClient({
       setMessage(extractError(error, "Không hủy được đơn hàng"));
     } finally {
       setSavingId(null);
+    }
+  }
+
+  function applyUpdatedOrder(previous: AdminOrderResponse, updated: AdminOrderResponse) {
+    const cached = orderDetailCacheRef.current[updated.id];
+    const merged = {
+      ...updated,
+      items: updated.items.map((item) => ({ ...item, thumbnail: item.thumbnail || cached?.items.find((oldItem) => oldItem.id === item.id)?.thumbnail || null })),
+    };
+    orderDetailCacheRef.current[updated.id] = merged;
+    setOrders((current) => current.map((item) => item.id === updated.id ? merged : item)
+      .filter((item) => !sales || statusFilter === "all" || item.orderStatus === statusFilter));
+    setOrderDetails((current) => ({ ...current, [updated.id]: merged }));
+    setStatusDrafts((current) => ({ ...current, [updated.id]: updated.orderStatus }));
+    if (sales) {
+      if (previous.orderStatus !== updated.orderStatus) {
+        setStatusCounts((current) => current && ({ ...current,
+          [previous.orderStatus]: Math.max(0, (current[previous.orderStatus] ?? 0) - 1),
+          [updated.orderStatus]: (current[updated.orderStatus] ?? 0) + 1,
+        }));
+      }
+      router.refresh();
     }
   }
 
@@ -407,6 +559,37 @@ export function AdminOrdersClient({
     }
   }
 
+  async function loadSalesDetail(id: string) {
+    const request = ++salesDetailRequestRef.current;
+    setSalesDetailId(id);
+    setSalesDetailLoading(true);
+    setSalesDetailError(null);
+    setMessage(null);
+    try {
+      const detail = await fetchOrderDetail(id);
+      if (request !== salesDetailRequestRef.current) return;
+      orderDetailCacheRef.current[id] = detail;
+      setOrderDetails((current) => ({ ...current, [id]: detail }));
+      setOrders((current) => current.map((item) => item.id === detail.id ? detail : item)
+        .filter((item) => statusFilter === "all" || item.orderStatus === statusFilter));
+      if (statusFilter !== "all" && detail.orderStatus !== statusFilter) router.refresh();
+    } catch (error) {
+      if (request === salesDetailRequestRef.current) setSalesDetailError(extractError(error, "Không tải được chi tiết đơn hàng."));
+    } finally {
+      if (request === salesDetailRequestRef.current) setSalesDetailLoading(false);
+    }
+  }
+
+  function closeSalesDetail() {
+    salesDetailRequestRef.current += 1;
+    setSalesDetailId(null);
+    setSalesDetailLoading(false);
+  }
+
+  const quickStatuses = role === "WAREHOUSE_STAFF"
+    ? [["CONFIRMED", "Chờ soạn"], ["PACKING", "Đang đóng gói"], ["SHIPPING", "Đã bàn giao"]] as const
+    : [["PENDING_CONFIRMATION", "Chờ xác nhận"], ["SHIPPING", "Đang giao"], ["all", "Tất cả"]] as const;
+
   return (
     <section className="card panel">
       <div className="panel-header">
@@ -426,19 +609,27 @@ export function AdminOrdersClient({
       {loadError ? <p className="action-message" role="alert">{loadError}</p> : null}
       {showPackingModal ? <PackingSlipQueueModal onClose={() => setShowPackingModal(false)} /> : null}
       {role !== "ADMIN" && <div className="order-queue-filters" role="group" aria-label="Lọc nhanh đơn hàng">
-        {(role === "WAREHOUSE_STAFF"
-          ? [["CONFIRMED", "Chờ soạn"], ["PACKING", "Đang đóng gói"], ["SHIPPING", "Đã bàn giao"]] as const
-          : [["PENDING_CONFIRMATION", "Chờ xác nhận"], ["SHIPPING", "Đang giao"]] as const
-        ).map(([status, label]) => (
+        {quickStatuses.map(([status, label]) => (
           <button key={status} className={`admin-btn${statusFilter === status ? "" : " secondary"}`} type="button"
             aria-pressed={statusFilter === status} onClick={() => {
-              const next = statusFilter === status ? "all" : status;
+              const next = !sales && statusFilter === status ? "all" : status;
               setStatusFilter(next);
               navigate(1, searchTerm, next);
-            }}>{label}</button>
+            }}>{label}{sales && <span className="order-queue-count">({status === "all" ? allQueueCount ?? "…" : statusCounts ? statusCounts[status] ?? 0 : "…"})</span>}</button>
         ))}
       </div>}
-      <div className="admin-form-grid" style={{ marginBottom: 16 }}>
+      {sales ? <form className="sales-order-search" role="search" onSubmit={(event) => { event.preventDefault(); navigate(1, searchTerm); }}>
+        <input className="admin-input" aria-label="Tìm mã đơn, tên hoặc số điện thoại" placeholder="Mã đơn, tên hoặc số điện thoại" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
+        <button className="admin-btn secondary" type="submit">Tìm đơn</button>
+        <select className="select" aria-label="Lọc theo trạng thái" value={statusFilter} onChange={(event) => {
+          const status = event.target.value as typeof statusFilter;
+          setStatusFilter(status);
+          navigate(1, searchTerm, status);
+        }}>
+          <option value="all">Tất cả trạng thái</option>
+          {orderStatuses.map((status) => <option value={status} key={status}>{orderStatusLabels[status]}</option>)}
+        </select>
+      </form> : <div className="admin-form-grid" style={{ marginBottom: 16 }}>
         <input className="admin-input" aria-label="Tìm theo mã đơn" placeholder="Tìm theo mã đơn" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
         <select className="select" aria-label="Lọc theo trạng thái" value={statusFilter} onChange={(event) => {
           const status = event.target.value as "all" | (typeof orderStatuses)[number];
@@ -448,16 +639,19 @@ export function AdminOrdersClient({
           <option value="all">Tất cả trạng thái</option>
           {orderStatuses.filter((status) => role !== "WAREHOUSE_STAFF" || status !== "PENDING_CONFIRMATION").map((status) => <option value={status} key={status}>{orderStatusLabels[status] ?? status}</option>)}
         </select>
-      </div>
+      </div>}
       {!loadError && orders.length === 0 ? (
-        <div className="empty-state">Không có đơn hàng nào khớp bộ lọc hiện tại.</div>
+        <div className={`empty-state${sales ? " sales-orders-empty" : ""}`}>{sales && statusFilter === "PENDING_CONFIRMATION" && !initialKeyword ? "Không có đơn nào cần xác nhận." : "Không có đơn hàng nào khớp bộ lọc hiện tại."}
+          {sales && initialKeyword && statusFilter !== "all" && <button className="admin-btn secondary" type="button" onClick={() => { setStatusFilter("all"); navigate(1, initialKeyword, "all"); }}>Tìm trong tất cả trạng thái</button>}
+        </div>
       ) : orders.length > 0 ? (
         <div className="table-scroll">
-        <table className={`data-table orders-table${role === "WAREHOUSE_STAFF" ? " orders-table--warehouse" : ""}`}>
+        <table className={`data-table orders-table${role === "WAREHOUSE_STAFF" ? " orders-table--warehouse" : sales ? " orders-table--sales" : ""}`}>
           <thead>
             <tr>
               <th>Mã đơn</th>
               <th>{role === "WAREHOUSE_STAFF" ? "Người nhận" : "Khách hàng"}</th>
+              {sales && <th>Trạng thái</th>}
               {role !== "WAREHOUSE_STAFF" && <><th>Thanh toán</th><th>Giá trị</th></>}
               <th>Thao tác</th>
             </tr>
@@ -468,14 +662,14 @@ export function AdminOrdersClient({
                 key={order.id}
                 order={order}
                 role={role}
-                detail={orderDetails[order.id]}
+                detail={sales ? undefined : orderDetails[order.id]}
                 refunds={refundsByOrder[order.id]}
                 statusDraft={statusDrafts[order.id] ?? order.orderStatus}
                 noteDraft={noteDrafts[order.id] ?? ""}
                 savingId={savingId}
                 onStatusChange={(value) => setStatusDrafts((current) => ({ ...current, [order.id]: value }))}
                 onNoteChange={(value) => setNoteDrafts((current) => ({ ...current, [order.id]: value }))}
-                onLoadDetail={() => void handleLoadDetail(order.id)}
+                onLoadDetail={() => void (sales ? loadSalesDetail(order.id) : handleLoadDetail(order.id))}
                 onSaveStatus={(next) => void handleUpdate(order.id, next)}
                 onStaffCancel={() => void handleStaffCancel(order.id)}
                 onManualConfirmRefund={(refund) => void handleManualConfirmRefund(order.id, refund)}
@@ -485,14 +679,19 @@ export function AdminOrdersClient({
         </table>
         </div>
       ) : null}
-      {pageMeta.totalPages > 0 ? (
+      {sales && selectedSalesOrder && <SalesOrderDrawer key={selectedSalesOrder.id} order={selectedSalesOrder} detail={orderDetails[selectedSalesOrder.id]}
+        error={salesDetailError} message={message} loading={salesDetailLoading} saving={savingId !== null || salesDetailLoading} note={noteDrafts[selectedSalesOrder.id] ?? ""}
+        onNote={(value) => setNoteDrafts((current) => ({ ...current, [selectedSalesOrder.id]: value }))}
+        onSave={(next) => void handleUpdate(selectedSalesOrder.id, next)} onCancel={(reason) => void handleStaffCancel(selectedSalesOrder.id, reason)}
+        onClose={closeSalesDetail} onRetry={() => void loadSalesDetail(selectedSalesOrder.id)} />}
+      {displayedPages > 0 && pageMeta.page <= displayedPages ? (
         <div className="admin-pager">
           <div className="admin-pager-info">
-            {(pageMeta.page - 1) * pageMeta.limit + 1}–{Math.min(pageMeta.page * pageMeta.limit, pageMeta.total)} / {pageMeta.total.toLocaleString("vi-VN")} đơn hàng
+            {(pageMeta.page - 1) * pageMeta.limit + 1}–{Math.min(pageMeta.page * pageMeta.limit, displayedTotal)} / {displayedTotal.toLocaleString("vi-VN")} đơn hàng
           </div>
           <div className="admin-pager-controls" aria-label="Phân trang đơn hàng">
             <button className="admin-pager-btn" type="button" disabled={pageMeta.page <= 1} onClick={() => navigate(pageMeta.page - 1)}>Trước</button>
-            {visiblePages(pageMeta.page, pageMeta.totalPages).map((page) => (
+            {visiblePages(pageMeta.page, displayedPages).map((page) => (
               <button
                 className={`admin-pager-btn admin-pager-number${page === pageMeta.page ? " active" : ""}`}
                 type="button"
@@ -503,7 +702,7 @@ export function AdminOrdersClient({
                 {page}
               </button>
             ))}
-            <button className="admin-pager-btn" type="button" disabled={pageMeta.page >= pageMeta.totalPages} onClick={() => navigate(pageMeta.page + 1)}>Sau</button>
+            <button className="admin-pager-btn" type="button" disabled={pageMeta.page >= displayedPages} onClick={() => navigate(pageMeta.page + 1)}>Sau</button>
           </div>
         </div>
       ) : null}

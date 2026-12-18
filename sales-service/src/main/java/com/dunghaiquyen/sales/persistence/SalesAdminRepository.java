@@ -1,6 +1,8 @@
 package com.dunghaiquyen.sales.persistence;
 
 import com.dunghaiquyen.sales.identity.IdentityClient;
+import com.dunghaiquyen.sales.catalog.CatalogClient;
+import com.dunghaiquyen.sales.domain.SalesModels.VariantSnapshot;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -9,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,7 +21,8 @@ public class SalesAdminRepository {
     private static final String WAREHOUSE_SCOPE = " and (o.order_status in ('CONFIRMED','PACKING','SHIPPING','DELIVERED') or (o.order_status='CANCELLED' and o.warehouse_handed_over_at is not null))";
     private final JdbcClient jdbc; private final SalesQueryRepository queries; private final SalesWorkflowRepository workflows; private final IdentityClient identity;
     private final OrderWarehouse warehouse;
-    public SalesAdminRepository(JdbcClient jdbc,SalesQueryRepository queries,SalesWorkflowRepository workflows,IdentityClient identity,OrderWarehouse warehouse){this.jdbc=jdbc;this.queries=queries;this.workflows=workflows;this.identity=identity;this.warehouse=warehouse;}
+    private final CatalogClient catalog;
+    public SalesAdminRepository(JdbcClient jdbc,SalesQueryRepository queries,SalesWorkflowRepository workflows,IdentityClient identity,OrderWarehouse warehouse,CatalogClient catalog){this.jdbc=jdbc;this.queries=queries;this.workflows=workflows;this.identity=identity;this.warehouse=warehouse;this.catalog=catalog;}
     public long orderCount(String keyword,String status,UUID customerId,LocalDate dateFrom,LocalDate dateTo,UUID productId){
         return orderCount(keyword, status, customerId, dateFrom, dateTo, productId, false);
     }
@@ -34,6 +38,49 @@ public class SalesAdminRepository {
         JdbcClient.StatementSpec statement=bindOrderFilters(jdbc.sql("select o.id from orders o where "+orderFilters(keyword,status,customerId,dateFrom,dateTo,productId)+scope+" order by o.placed_at desc,o.id limit :limit offset :offset"),keyword,status,customerId,dateFrom,dateTo,productId)
                 .param("limit",limit).param("offset",offset);
         return statement.query(UUID.class).list().stream().map(id -> order(id, warehouseOnly)).toList();
+    }
+
+    public record SalesOrderPage(List<Map<String,Object>> items, long total, Map<String,Long> statusCounts) {}
+
+    public SalesOrderPage salesOrders(int limit, int offset, String keyword, String status, UUID customerId,
+                                      LocalDate dateFrom, LocalDate dateTo, UUID productId) {
+        String term = keyword == null ? "" : keyword.trim();
+        List<UUID> customerMatches = term.isEmpty() ? List.of() : identity.matchingCustomerIds(term);
+        String filters = orderFilters(null, null, customerId, dateFrom, dateTo, productId);
+        if (!term.isEmpty()) {
+            filters += """
+                     and (lower(o.order_code) like lower(:search) escape '!'
+                       or lower(coalesce(o.address_snapshot_json->>'receiverName','')) like lower(:search) escape '!'
+                       or coalesce(o.address_snapshot_json->>'phone','') like :search escape '!'
+                       or (:phoneSearch<>'' and regexp_replace(coalesce(o.address_snapshot_json->>'phone',''), '[^0-9]', '', 'g') like :phoneSearch)
+                       or o.user_ref = any(cast(:matchedCustomerIds as uuid[])))
+                    """;
+        }
+        var countsQuery = bindOrderFilters(jdbc.sql("select o.order_status, count(*) total from orders o where " + filters + " group by o.order_status"),
+                null, null, customerId, dateFrom, dateTo, productId);
+        Map<String,Long> counts = bindSalesKeyword(countsQuery, term, customerMatches)
+                .query((rs, row) -> Map.entry(rs.getString("order_status"), rs.getLong("total")))
+                .list().stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        boolean filteredStatus = status != null && !status.isBlank();
+        long total = filteredStatus ? counts.getOrDefault(status, 0L) : counts.values().stream().mapToLong(Long::longValue).sum();
+        if (total == 0) return new SalesOrderPage(List.of(), total, counts);
+
+        String statusFilter = filteredStatus ? " and o.order_status=:status" : "";
+        var pageQuery = bindOrderFilters(jdbc.sql("select o.id from orders o where " + filters + statusFilter
+                        + " order by o.placed_at desc,o.id limit :limit offset :offset"),
+                null, status, customerId, dateFrom, dateTo, productId);
+        List<Map<String,Object>> items = bindSalesKeyword(pageQuery, term, customerMatches)
+                .param("limit", limit).param("offset", offset).query(UUID.class).list().stream().map(this::order).toList();
+        return new SalesOrderPage(items, total, counts);
+    }
+
+    private JdbcClient.StatementSpec bindSalesKeyword(JdbcClient.StatementSpec statement, String keyword, List<UUID> customerMatches) {
+        if (keyword.isEmpty()) return statement;
+        String pattern = "%" + keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        String digits = keyword.matches("[+0-9(). -]+") ? keyword.replaceAll("[^0-9]", "") : "";
+        String ids = customerMatches.stream().map(UUID::toString).collect(Collectors.joining(",", "{", "}"));
+        return statement.param("search", pattern).param("phoneSearch", digits.isEmpty() ? "" : "%" + digits + "%")
+                .param("matchedCustomerIds", ids);
     }
     public Map<String,Object> order(UUID id){
         return order(id, false);
@@ -55,6 +102,28 @@ public class SalesAdminRepository {
         result.put("customerEmail", profile.get("email"));
         result.put("customerPhone",first(profile.get("phone"),address.get("phone"),null));
         return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String,Object> orderDetail(UUID id, boolean warehouseOnly) {
+        Map<String,Object> detail = order(id, warehouseOnly);
+        List<Map<String,Object>> items = (List<Map<String,Object>>) detail.get("items");
+        List<UUID> missingImages = items.stream().filter(item -> item.get("thumbnail") == null || String.valueOf(item.get("thumbnail")).isBlank())
+                .map(item -> (UUID)item.get("variantId")).filter(java.util.Objects::nonNull).distinct().toList();
+        for (int start = 0; start < missingImages.size(); start += 500) {
+            try {
+                Map<UUID,VariantSnapshot> snapshots = catalog.snapshots(missingImages.subList(start, Math.min(start + 500, missingImages.size())));
+                for (Map<String,Object> item : items) {
+                    VariantSnapshot snapshot = snapshots.get(item.get("variantId"));
+                    if (snapshot != null && (item.get("thumbnail") == null || String.valueOf(item.get("thumbnail")).isBlank())) {
+                        item.put("thumbnail", snapshot.thumbnail());
+                    }
+                }
+            } catch (RuntimeException unavailable) {
+                // Image lookup is optional; the historical order remains readable when Catalog is unavailable.
+            }
+        }
+        return detail;
     }
     public Map<String,Object> status(UUID id,String status,String reason,UUID actor,boolean handoverConfirmed){
         warehouse.updateStatus(id,status,reason,actor,handoverConfirmed);

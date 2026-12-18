@@ -66,6 +66,10 @@ class IdentityApiIntegrationTest {
                 .andExpect(jsonPath("$.data[0].role").doesNotExist());
         mvc.perform(get(path).param("keyword", "LOOKUP").header("Authorization", bearer))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1));
+        mvc.perform(get("/internal/v1/customers/matching-ids").param("keyword", "0912 345 678")
+                        .header("X-Internal-Service-Token", "test-sales-token"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0]").value(customer.toString()));
         mvc.perform(get(path).param("keyword", "%%").header("Authorization", bearer))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
         mvc.perform(get(path + "/" + customer).header("Authorization", bearer))

@@ -20,6 +20,12 @@ public class AdminSalesApi {
             @RequestHeader(value="X-User-Role", required=false) String role){
         dates(dateFrom,dateTo);
         int p=Math.max(1,page),l=Math.max(1,Math.min(limit,100));
+        if ("SALES_STAFF".equals(role)) {
+            var result = repository.salesOrders(l, (p-1)*l, keyword, status, customerId, dateFrom, dateTo, productId);
+            Map<String,Object> pagination = new java.util.LinkedHashMap<>(meta(p,l,result.total()));
+            pagination.put("statusCounts", result.statusCounts());
+            return ApiResponse.ok(result.items(), pagination);
+        }
         if ("WAREHOUSE_STAFF".equals(role)) {
             long total = repository.orderCount(keyword, status, null, dateFrom, dateTo, productId, true);
             return ApiResponse.ok(repository.orders(l, (p-1)*l, keyword, status, null, dateFrom, dateTo, productId, true), meta(p,l,total));
@@ -29,7 +35,7 @@ public class AdminSalesApi {
     }
     @GetMapping("/orders/{id}")
     ApiResponse<Map<String,Object>> order(@PathVariable UUID id, @RequestHeader(value="X-User-Role", required=false) String role){
-        return ApiResponse.ok("WAREHOUSE_STAFF".equals(role) ? repository.order(id, true) : repository.order(id));
+        return ApiResponse.ok(repository.orderDetail(id, "WAREHOUSE_STAFF".equals(role)));
     }
     @PostMapping("/orders/packing-slip-batch")
     ApiResponse<List<Map<String,Object>>> packingSlips(@RequestBody OrderIds body, @RequestHeader(value="X-User-Role", required=false) String role){

@@ -10,6 +10,7 @@ import com.dunghaiquyen.identity.domain.IdentityModels.Status;
 import com.dunghaiquyen.identity.domain.IdentityModels.User;
 import com.dunghaiquyen.identity.persistence.IdentityRepository;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -30,5 +31,15 @@ class InternalIdentityApiTest {
     void rejectsAnInvalidServiceToken() {
         InternalIdentityApi api = new InternalIdentityApi(mock(IdentityRepository.class), "sales-token");
         assertThatThrownBy(() -> api.user("wrong-token", UUID.randomUUID())).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> api.customerIds("wrong-token", "customer")).isInstanceOf(SecurityException.class);
+    }
+
+    @Test
+    void returnsOnlyTheMatchingCustomerIdsToTheSalesService() {
+        IdentityRepository repository = mock(IdentityRepository.class);
+        UUID id = UUID.randomUUID();
+        when(repository.matchingCustomerIds("0901234")).thenReturn(List.of(id));
+        InternalIdentityApi api = new InternalIdentityApi(repository, "sales-token");
+        assertThat(api.customerIds("sales-token", "0901234")).containsExactly(id);
     }
 }

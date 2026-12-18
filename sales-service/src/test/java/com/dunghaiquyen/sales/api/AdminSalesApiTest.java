@@ -15,6 +15,18 @@ import org.junit.jupiter.api.Test;
 
 class AdminSalesApiTest {
     @Test
+    void salesStaffGetsStatusCountsAcrossMatchingPages() {
+        SalesAdminRepository repository = mock(SalesAdminRepository.class);
+        Map<String,Long> counts = Map.of("PENDING_CONFIRMATION", 23L, "SHIPPING", 4L);
+        when(repository.salesOrders(20, 20, "0901234", "PENDING_CONFIRMATION", null, null, null, null))
+                .thenReturn(new SalesAdminRepository.SalesOrderPage(List.of(), 23, counts));
+
+        var result = new AdminSalesApi(repository).orders(2, 20, "0901234", "PENDING_CONFIRMATION", null, null, null, null, "SALES_STAFF");
+
+        assertThat(result.meta()).isEqualTo(Map.of("page", 2, "limit", 20, "total", 23L, "totalPages", 2L, "statusCounts", counts));
+    }
+
+    @Test
     void staffCancellationReturnsTheAdminOrderShape() {
         var workflows = mock(SalesWorkflowRepository.class);
         var orders = mock(SalesAdminRepository.class);

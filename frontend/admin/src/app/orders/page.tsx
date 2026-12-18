@@ -14,7 +14,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Order
   const requestedPage = Number(Array.isArray(params.page) ? params.page[0] : params.page);
   const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const keyword = (Array.isArray(params.keyword) ? params.keyword[0] : params.keyword)?.trim() ?? "";
-  const status = (Array.isArray(params.status) ? params.status[0] : params.status) ?? "all";
+  const status = (Array.isArray(params.status) ? params.status[0] : params.status) ?? (role === "SALES_STAFF" ? "PENDING_CONFIRMATION" : "all");
   const warehouse = role === "WAREHOUSE_STAFF";
 
   return (
@@ -40,7 +40,7 @@ async function OrdersContent({ page, keyword, status, role }: { page: number; ke
 
   return (
     <AdminOrdersClient
-      key={`${page}:${keyword}:${status}:${orderPage.items.map((item) => item.id).join(",")}`}
+      key={`${page}:${keyword}:${status}${role === "SALES_STAFF" ? "" : `:${orderPage.items.map((item) => item.id).join(",")}`}`}
       role={role}
       initialOrders={orderPage.items}
       pageMeta={orderPage.meta}

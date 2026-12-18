@@ -45,6 +45,19 @@ public class IdentityRepository {
                 this::user,q,pattern,pattern,pattern,role==null?"":role,role==null?"":role,status==null?"":status,status==null?"":status,limit,offset);
     }
 
+    public List<UUID> matchingCustomerIds(String keyword) {
+        String term = keyword.trim();
+        if (term.isEmpty()) return List.of();
+        String pattern = keywordPattern(term);
+        String phoneDigits = term.matches("[+0-9(). -]+") ? term.replaceAll("[^0-9]", "") : "";
+        return jdbc.query("""
+                select id from users where role_code='CUSTOMER' and (
+                    lower(full_name) like lower(?) escape '!' or lower(email) like lower(?) escape '!'
+                    or coalesce(phone,'') like ? escape '!'
+                    or (?<>'' and regexp_replace(coalesce(phone,''), '[^0-9]', '', 'g') like ?))
+                """, (rs, row) -> rs.getObject("id", UUID.class), pattern, pattern, pattern, phoneDigits, "%" + phoneDigits + "%");
+    }
+
     private static String keywordPattern(String keyword) {
         return "%" + keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
     }

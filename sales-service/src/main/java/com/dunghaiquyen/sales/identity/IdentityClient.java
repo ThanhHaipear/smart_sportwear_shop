@@ -1,6 +1,8 @@
 package com.dunghaiquyen.sales.identity;
 
 import java.util.Map;
+import java.util.List;
+import java.util.Arrays;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -21,5 +23,11 @@ public class IdentityClient {
     @SuppressWarnings("unchecked")
     public Map<String,Object> user(UUID userId){
         return client.get().uri("/internal/v1/users/{userId}",userId).retrieve().body(Map.class);
+    }
+
+    public List<UUID> matchingCustomerIds(String keyword) {
+        UUID[] ids = client.get().uri(builder -> builder.path("/internal/v1/customers/matching-ids")
+                .queryParam("keyword", "{keyword}").build(keyword)).retrieve().body(UUID[].class);
+        return ids == null ? List.of() : Arrays.asList(ids);
     }
 }
