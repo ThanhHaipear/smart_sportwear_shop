@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 
+from app.attribution import InvalidAttribution
 from app.config import Settings, get_settings
 from app.dependencies import enricher, interaction_limiter, internal_auth, repository, service
 from app.domain import precision_recall_at_k
@@ -51,7 +52,7 @@ def record_interaction(body: InteractionEvent, repo=Depends(repository), limiter
                                          accept_real=settings.interaction_real_enabled,
                                          accept_demo=settings.interaction_demo_enabled)
     limiter.check(event, client_ip(x_forwarded_for))
-    return {"accepted": repo.save_interaction(event), "eventId": str(event.event_id)}
+    return {"accepted": store(repo.save_interaction, event, x_user_id), "eventId": str(event.event_id)}
 
 
 @router.post("/api/v1/recommendations/interactions/batch", status_code=202, tags=["interactions"])
@@ -68,9 +69,16 @@ def record_interaction_batch(body: InteractionBatch, repo=Depends(repository), l
                                     accept_real=settings.interaction_real_enabled,
                                     accept_demo=settings.interaction_demo_enabled)
     limiter.check(events, client_ip(x_forwarded_for))
-    accepted = repo.save_interactions(events)
+    accepted = store(repo.save_interactions, events, x_user_id)
     return {"accepted": accepted, "duplicates": len(events) - accepted,
             "eventIds": [str(event.event_id) for event in events]}
+
+
+def store(save, payload, x_user_id: str | None):
+    try:
+        return save(payload, user_ref(x_user_id))
+    except InvalidAttribution as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
 
 
 def client_ip(x_forwarded_for: str | None) -> str | None:
@@ -102,6 +110,12 @@ def evaluate(body: EvaluationRequest, repo=Depends(repository)):
                               ndcgAtK=mean([row["ndcg"] for row in per_case]), caseCount=len(cases))
     repo.save_evaluation(result)
     return result
+
+
+@router.get("/internal/v1/metrics/recommendation-funnel", dependencies=[Depends(internal_auth)], tags=["internal"])
+def recommendation_funnel(dataSource: str = Query("REAL", pattern="^(REAL|DEMO|SYNTHETIC)$"), repo=Depends(repository)):
+    """CTR and add-to-cart conversion per block and algorithm, counted once per served product."""
+    return {"dataSource": dataSource, "rows": repo.recommendation_funnel(dataSource)}
 
 
 @router.get("/health/live", tags=["health"])

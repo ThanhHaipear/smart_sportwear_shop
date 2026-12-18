@@ -6,7 +6,7 @@ import pytest
 from app.interactions import BROWSER_EVENT_TYPES, allowed_metadata_fields
 from app.repository import MemoryRepository
 from app.schemas import ProductSnapshot
-from tests.test_contracts import BATCH_URL, browser_event, client
+from tests.test_contracts import BATCH_URL, browser_event, client, serve
 
 SINGLE_URL = "/api/v1/recommendations/interactions"
 
@@ -34,18 +34,21 @@ def test_every_browser_event_type_has_an_allow_list():
 
 def test_storefront_payloads_are_stored(url):
     repo = MemoryRepository(); http = client(repo); cart = [str(uuid4()), str(uuid4())]
+    request_id, products = serve(repo)
+    served = {"requestId": request_id, "productId": products[1], "source": "PRODUCT_DETAIL_FBT"}
     events = [
-        feedback(position=0, algorithm="ASSOCIATION_RULE", modelVersion="rules-v3", sourceProductId=str(uuid4())),
-        feedback("RECOMMENDATION_CLICK", position=3, algorithm=None, modelVersion=None, sourceProductIds=cart),
+        browser_event("RECOMMENDATION_IMPRESSION", **served, metadata={"position": 0, "algorithm": "ASSOCIATION_RULE",
+                      "modelVersion": "rules-v3", "sourceProductId": str(uuid4())}),
+        browser_event("RECOMMENDATION_CLICK", **served, metadata={"position": 3, "algorithm": None,
+                      "modelVersion": None, "sourceProductIds": cart}),
         browser_event("ADD_TO_CART", variantId=str(uuid4()), metadata={"quantity": 2}),
         browser_event("VIEW"),
     ]
     for event in events:
         assert post(http, url, event).status_code == 202
     stored = [event.metadata for event in repo.interactions]
-    assert stored[0] == {"position": 0, "algorithm": "ASSOCIATION_RULE",
-                         "sourceProductId": events[0]["metadata"]["sourceProductId"]}
-    assert stored[1] == {"position": 3, "sourceProductIds": cart}  # nulls are not stored
+    # Position and algorithm come from the served list (second product), not from what the browser claimed.
+    assert stored[0] == stored[1] == {"position": 1, "algorithm": "POPULARITY"}
     assert stored[2] == {"quantity": 2}
     assert stored[3] == {}
 
@@ -153,7 +156,7 @@ def test_full_size_cart_tracks_feedback_using_only_the_served_request_id(url):
     request_id = response.json()["requestId"]
     for event_type in ("RECOMMENDATION_IMPRESSION", "RECOMMENDATION_CLICK"):
         event = browser_event(event_type, requestId=request_id, productId=str(product_id),
-                              dataSource="DEMO", metadata={"position": 0, "algorithm": "POPULARITY"})
+                              source="CART_RECOMMENDATION", dataSource="DEMO", metadata={"position": 0, "algorithm": "POPULARITY"})
         assert post(http, url, event).status_code == 202
     assert all(str(event.request_id) == request_id for event in repo.interactions)
     assert {str(source) for source in repo.responses[0].sourceProductIds} == set(sources)

@@ -149,7 +149,7 @@ def test_api_serves_priority_items_and_accepts_their_feedback():
     assert repo.request_log[-1]["rankingMode"] == "PRIORITY"
     for event_type in ("RECOMMENDATION_IMPRESSION", "RECOMMENDATION_CLICK"):
         event = browser_event(event_type, requestId=response.json()["requestId"], productId=str(uid(9)),
-                              dataSource="DEMO", metadata={"position": 0, "algorithm": "PRIORITY"})
+                              source="PRODUCT_DETAIL_FBT", dataSource="DEMO", metadata={"position": 0, "algorithm": "PRIORITY"})
         assert post(http, SINGLE_URL, event).status_code == 202
 
 
