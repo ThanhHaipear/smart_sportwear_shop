@@ -230,16 +230,34 @@ _SECONDARY_TOOL_CTX: dict[str, Any] = {
 def _fallback_product_search(result: dict, parsed: dict | None = None) -> str:
     if result.get('clarification'):return result['clarification']
     items = result.get("items") or []
-    total = result.get("total", 0)
+    total = result.get("total") or len(items)
     if not items:
         from app.services.product_answers import no_product_matches
         return no_product_matches(result, parsed)
-    lines = [f"Tôi tìm thấy {total} sản phẩm:"]
+    footwear = (parsed or {}).get('product_type') == 'FOOTWEAR'
+    if footwear and not (parsed or {}).get('size'):
+        followup = 'Bạn thường mang size bao nhiêu? Mình kiểm tra size còn hàng giúp bạn nhé.'
+    elif total == 1:
+        followup = 'Bạn muốn xem kỹ hơn mẫu này không?'
+    else:
+        followup = 'Bạn thích mẫu nào? Mình xem kỹ thêm cho bạn nhé.'
+    lines = [f"Mình tìm được {total} mẫu phù hợp nhé!", ""]
+    if footwear and total == len(items) == 2 and items[0].get('priceMin') == items[1].get('priceMin'):
+        price = items[0].get('priceMin')
+        if price is not None:
+            lines.extend(f"• {item['name']}" for item in items)
+            availability = ' và đều còn hàng' if all((item.get('totalAvailable') or 0) > 0 for item in items) else ''
+            lines.extend(["", f"Cả hai mẫu có giá từ {price:,.0f}đ{availability}.", "", followup])
+            return '\n'.join(lines)
     for item in items[:3]:
         p = item.get("priceMin", 0)
-        lines.append(f"• {item.get('name','')} — từ {p:,.0f}đ | Còn: {item.get('totalAvailable',0)} cái")
+        stock = item.get('totalAvailable')
+        availability = f" (còn {stock} sản phẩm)" if isinstance(stock, int) and stock > 0 else ""
+        lines.append(f"• {item.get('name','')} — từ {p:,.0f}đ{availability}")
     if total > 3:
-        lines.append(f"...và {total-3} sản phẩm khác. Bạn muốn xem thêm không?")
+        lines.extend(["", f"Ngoài ra còn {total-3} mẫu khác. Bạn muốn xem thêm hay xem kỹ mẫu nào trước?"])
+    else:
+        lines.extend(["", followup])
     return "\n".join(lines)
 
 
@@ -471,7 +489,7 @@ async def _response_generator_node(state: AgentState) -> dict:
     if intent=='PRODUCT_DETAIL' and not result.get('found') and not (state.get('session_context') or {}).get('last_product_ids') and (state.get('session_context') or {}).get('last_intent') in {'PRODUCT_SEARCH','RECOMMEND_PRODUCTS'}:
         return {'reply':'Lượt tìm trước chưa có sản phẩm phù hợp nên chưa có “mẫu đầu tiên” để kiểm tra. Bạn muốn đổi điều kiện tìm hay cho mình tên mẫu cụ thể?'}
     if intent == "UNKNOWN" and is_greeting(state.get('message','')):
-        return {"reply": "Chào bạn! "+_capabilities_reply(state)}
+        return {"reply": "Chào bạn! Hôm nay bạn đang tìm đồ thể thao gì nhỉ? 😊"}
 
     # Empty retrieval results are deterministic. Letting the LLM elaborate here
     # can suggest product types that are not present in the current catalog.
@@ -494,7 +512,7 @@ async def _llm_reply(state: AgentState, intent: str, result: dict) -> str:
     # Deterministic routes do not need JSON context, prompt/history assembly or
     # token budgeting. Preserve the existing transactional special case below.
     if tier=='template' and intent!='CONFIRM_ACTION':
-        return _fallback_reply(intent,result,state.get('secondary_results') or {})
+        return _fallback_reply(intent,result,state.get('secondary_results') or {},state.get('parsed_query'))
 
     from app.config.settings import settings
     shopping_synthesis=(settings.RETRIEVAL_INTELLIGENCE_ENABLED and settings.LLM_SHOPPING_SYNTHESIS_ENABLED
@@ -558,11 +576,11 @@ async def _llm_reply(state: AgentState, intent: str, result: dict) -> str:
                  settings.CHATBOT_DATABASE_URL,settings.DB_WRITE_URL)
         try:scan_public(messages,secrets)
         except SecurityStop:
-            return _fallback_reply(intent,result,secondary_results)
+            return _fallback_reply(intent,result,secondary_results,state.get('parsed_query'))
 
     tier = state.get('model_tier') or generation_tier(intent, state["message"])
     if tier == "template":
-        return _fallback_reply(intent, result, secondary_results)
+        return _fallback_reply(intent, result, secondary_results,state.get('parsed_query'))
 
     # Streaming path: when a sink is set (SSE request), stream deltas into it and
     # accumulate the full text so validate/save downstream still see a real reply.
@@ -583,7 +601,7 @@ async def _llm_reply(state: AgentState, intent: str, result: dict) -> str:
             # provider TTFT and client first-visible-text time are distinct.
             from app.services.shopping_context import render_synthesis
             preferences=(state.get('shopping_understanding') or {}).get('preferences') or ()
-            safe=render_synthesis(llm_reply,result.get('items') or [],intent,question=state['message'],preferences=preferences) or _fallback_reply(intent,result,secondary_results)
+            safe=render_synthesis(llm_reply,result.get('items') or [],intent,question=state['message'],preferences=preferences) or _fallback_reply(intent,result,secondary_results,state.get('parsed_query'))
             await sink.put(safe)
             return safe
         if llm_reply:
@@ -594,17 +612,17 @@ async def _llm_reply(state: AgentState, intent: str, result: dict) -> str:
             if shopping_synthesis:
                 from app.services.shopping_context import render_synthesis
                 preferences=(state.get('shopping_understanding') or {}).get('preferences') or ()
-                return render_synthesis(llm_reply,result.get('items') or [],intent,question=state['message'],preferences=preferences) or _fallback_reply(intent,result,secondary_results)
+                return render_synthesis(llm_reply,result.get('items') or [],intent,question=state['message'],preferences=preferences) or _fallback_reply(intent,result,secondary_results,state.get('parsed_query'))
             return llm_reply.strip()
 
     # Fallback to legacy template
     logger.info(f"[{state['session_id']}] response_generator | llm_failed intent={intent} using fallback")
-    return _fallback_reply(intent,result,secondary_results)
+    return _fallback_reply(intent,result,secondary_results,state.get('parsed_query'))
 
 
-def _fallback_reply(intent, result, secondary_results):
+def _fallback_reply(intent, result, secondary_results, parsed_query=None):
     fallback = _FALLBACK_BUILDERS.get(intent, _FALLBACK_BUILDERS["UNKNOWN"])
-    reply = fallback(result)
+    reply = fallback(result, parsed_query) if intent == 'PRODUCT_SEARCH' else fallback(result)
     builders = {"answer_knowledge": _fallback_knowledge, "search_products": _fallback_product_search}
     extra = [builders[name](value) for name, value in secondary_results.items() if name in builders and value]
     return "\n\n".join([reply, *extra])

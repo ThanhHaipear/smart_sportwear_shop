@@ -45,7 +45,7 @@ async function liveJourney() {
     await openChat(page);
     const turns = [];
     turns.push(await send(page, "Mình là nam, cần áo chạy bộ dưới 600 nghìn, shop gợi ý giúp nhé.", "Uni Cloud"));
-    turns.push(await send(page, "Ưu tiên màu xanh navy, size M nhé.", "Còn: 16 cái"));
+    turns.push(await send(page, "Ưu tiên màu xanh navy, size M nhé.", "còn 16 sản phẩm"));
     turns.push(await send(page, "Mẫu đầu tiên giá bao nhiêu?", "Giá từ 429,000đ"));
     turns.push(await send(page, "Mẫu đó size M màu xanh navy còn hàng không?", "còn 16 sản phẩm"));
     turns.push(await send(page, "Mẫu đó size M màu đen còn hàng không?", "không có hàng khả dụng"));

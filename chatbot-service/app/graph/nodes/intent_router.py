@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import re
+from dataclasses import asdict
 from app.graph.state import AgentState
 from app.retrieval.product.parser.query_parser import normalize_text, parse_query
 from app.services.knowledge_search_service import policy_sections
 from app.services.order_codes import extract_order_code
 from app.memory.base_store import is_pending_expired
+from app.memory.shopping_request import refinement
 from app.observability.trace_logger import get_logger
 from app.retrieval.product.parser.sku_parser import extract_sku
 
@@ -158,11 +160,21 @@ async def _rule_intent_router_node(state: AgentState) -> dict:
         return {'intent':'SIZE_ADVISOR','intent_confidence':.95}
     from app.config.settings import settings
     from app.services.product_answers import requested_features,question_subject,withdraws_preference
-    from app.services.shopping_clarification import INTENT as CLARIFY_INTENT, asks_about_result_extent, comparison_focus, needs_comparison_preference, vague_need, shortlist_preference
+    from app.services.shopping_clarification import INTENT as CLARIFY_INTENT, asks_about_result_extent, broad_category_need, comparison_focus, needs_comparison_preference, vague_need, shortlist_preference
     # Comparison follow-ups refer to the last compared set, not its first item.
     comparative=bool(re.search(r'\b(?:mau nao|cai nao|mau nhe hon|cai nhe hon)\b',normalize_text(state['message']))
                      and re.search(r'\b(?:hon|nen chon|tot|phu hop)\b',normalize_text(state['message'])))
     private={'CANCEL_ORDER','ADD_TO_CART','ORDER_STATUS','REJECT_ACTION','SKU_LOOKUP','KNOWLEDGE_QA'}
+    if not pending and intent not in private|{'CAPABILITIES','SIZE_ADVISOR'}:
+        category = broad_category_need(state['message'])
+        previous_request = ctx.get('shopping_request') or {}
+        continuing_category_selection = (
+            category and ctx.get('last_intent') == CLARIFY_INTENT
+            and not previous_request.get('category_prompt') and refinement(state['message'], ctx)
+        )
+        if category and not continuing_category_selection:
+            return {'intent': CLARIFY_INTENT, 'intent_confidence': .96,
+                    'category_clarification': category, 'parsed_query': asdict(parse_query(category))}
     has_result_list = ctx.get('last_intent') in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS'} and ctx.get('product_list_presented')
     if (not pending and (intent == 'RECOMMEND_PRODUCTS' or (
         has_result_list and intent in {'UNKNOWN', 'PRODUCT_SEARCH', 'PRODUCT_DETAIL'}))
@@ -197,7 +209,6 @@ async def _rule_intent_router_node(state: AgentState) -> dict:
         if vague_need(state['message']):return {'intent':CLARIFY_INTENT,'intent_confidence':.95}
     if settings.RETRIEVAL_INTELLIGENCE_ENABLED and intent not in private and comparative and ctx.get('last_intent')=='PRODUCT_COMPARE' and len(ctx.get('last_products_summary') or [])>=2:
         return {'intent':'PRODUCT_COMPARE','intent_confidence':0.95}
-    from app.memory.shopping_request import refinement
     if intent not in {'CAPABILITIES','SIZE_ADVISOR','KNOWLEDGE_QA','ORDER_STATUS','CANCEL_ORDER','ADD_TO_CART','REJECT_ACTION','SKU_LOOKUP'} and refinement(state['message'],ctx):
         return {'intent':'PRODUCT_SEARCH','intent_confidence':0.94}
     # Short size/color follow-ups refer to the selected product, not a new search.

@@ -443,7 +443,7 @@ async def test_delegated_choice_uses_every_card_and_excludes_hidden_results(http
     monkeypatch.setattr(save_result, '_db_save', AsyncMock())
     ordered = ['two', 'one', 'three', 'four']
     monkeypatch.setitem(response_generator._FALLBACK_BUILDERS, 'PRODUCT_SEARCH',
-                        lambda _: '\n'.join(docs[key]['name'] for key in ordered))
+                        lambda _, parsed=None: '\n'.join(docs[key]['name'] for key in ordered))
     sid = 'synthetic-delegated-choice-visible-cards'
 
     async def send(message):

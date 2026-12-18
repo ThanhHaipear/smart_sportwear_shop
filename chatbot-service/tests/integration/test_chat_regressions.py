@@ -152,6 +152,65 @@ async def test_scope_intent_without_a_list_asks_for_context(http_client, product
     search_api_client.search_products.assert_not_awaited()
 
 
+@pytest.mark.parametrize('stream', [False, True])
+@pytest.mark.parametrize('sport_reply', ['giày đá banh', 'đá banh', 'đá banh size 42'])
+async def test_shoe_shopping_conversation_understands_typos_and_short_followups(
+    http_client, products, scope_interpreter, stream, sport_reply,
+):
+    from app.memory import session_store
+
+    products.update(name='Giày đá bóng Turf Shadow', slug='turf-shadow',
+                    productType='FOOTWEAR', category='Giày bóng đá', sportCodes=['FOOTBALL'])
+    products['variants'][0].update(size='42')
+    sid = uuid.uuid4().hex
+    greeting = await send(http_client, 'hi', sid, stream=stream)
+    assert 'Chào bạn' in greeting['reply'] and len(greeting['reply']) < 100
+
+    typo = await send(http_client, 'tooi muon mua ggiay', sid, stream=stream)
+    assert typo['sessionState']['intent'] == 'SHOPPING_CLARIFY'
+    assert 'đá bóng' in typo['reply'] and 'chạy bộ' in typo['reply']
+    repeated = await send(http_client, 'tôi muốn mua giày', sid, stream=stream)
+    assert repeated['sessionState']['intent'] == 'SHOPPING_CLARIFY'
+    assert typo['reply'] != repeated['reply']
+    search_api_client.search_products.assert_not_awaited()
+    scope_interpreter.assert_not_awaited()
+    ctx = await session_store.get_context('guest:'+sid)
+    assert ctx['shopping_request']['category_prompt'] == 'giày'
+
+    result = await send(http_client, sport_reply, sid, stream=stream)
+    assert result['sessionState']['intent'] == 'PRODUCT_SEARCH'
+    assert 'Giày đá bóng Turf Shadow' in result['reply']
+    assert 'Mình tìm được 1 mẫu' in result['reply']
+    assert 'Còn:' not in result['reply']
+    assert search_api_client.search_products.await_args.args[0] == 'giày bóng đá'
+    ctx = await session_store.get_context('guest:'+sid)
+    assert ctx['shopping_request']['parsed']['product_type'] == 'FOOTWEAR'
+    assert ctx['shopping_request']['parsed']['sport_type_hint'] == 'bóng đá'
+    assert ctx['shopping_request']['parsed']['size'] == ('42' if '42' in sport_reply else None)
+    assert 'category_prompt' not in ctx['shopping_request']
+    scope_interpreter.assert_not_awaited()
+    if '42' not in sport_reply:
+        assert 'Bạn thường mang size bao nhiêu' in result['reply']
+        sized = await send(http_client, '42', sid, stream=stream)
+        assert sized['sessionState']['intent'] == 'PRODUCT_SEARCH'
+        assert search_api_client.search_products.await_args.kwargs['filters']['size'] == '42'
+        assert 'Bạn thường mang size bao nhiêu' not in sized['reply']
+        scope_interpreter.assert_not_awaited()
+
+
+async def test_new_category_question_discards_previous_product_list(http_client, products, scope_interpreter):
+    from app.memory import session_store
+
+    sid = uuid.uuid4().hex
+    await send(http_client, 'Tìm áo Argentina', sid, stream=True)
+    assert (await session_store.get_context('guest:'+sid))['last_product_ids']
+    answer = await send(http_client, 'Tôi muốn mua giày', sid, stream=True)
+    assert answer['sessionState']['intent'] == 'SHOPPING_CLARIFY'
+    ctx = await session_store.get_context('guest:'+sid)
+    assert ctx['last_product_ids'] == [] and ctx['selected_product_id'] is None
+    assert ctx['shopping_request']['category_prompt'] == 'giày'
+
+
 @pytest.mark.parametrize('stream',[False,True])
 async def test_context_detail_and_color_followup_without_llm(http_client,products,stream):
     sid=uuid.uuid4().hex

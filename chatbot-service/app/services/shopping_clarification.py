@@ -12,6 +12,27 @@ _FOCUS_PATTERNS = {
     'feature': r'tinh nang|cong nang|cong dung',
 }
 
+_BROAD_CATEGORY = re.compile(
+    r'(?:(?:to+i|minh|em|anh|chi) )?'
+    r'(?:(?:muo+n (?:mua|xem)|can(?: mua)?|tim(?: mua)?|goi y|cho (?:minh|toi|em) xem) )?'
+    r'(?:(?:mot|1|vai|may) )?(?:(?:doi|chiec|cai|mau) )?'
+    r'(?P<category>g+iay|giafy|giayf|ao|quan)(?: the thao)?(?: (?:nhe|nha|a|di))?'
+)
+_CATEGORY_QUESTIONS = {
+    'giày': 'Bạn mua giày để đá bóng, chạy bộ, chơi cầu lông hay tập môn khác nhỉ?',
+    'áo': 'Bạn muốn tìm áo để tập môn nào, hay mặc hằng ngày?',
+    'quần': 'Bạn muốn tìm quần để tập môn nào, hay mặc hằng ngày?',
+}
+
+
+def broad_category_need(message: str) -> str | None:
+    """Recognize a category-only request, including common repeated-key typos."""
+    match = _BROAD_CATEGORY.fullmatch(normalize_text(message).strip(' .!?'))
+    if not match:
+        return None
+    category = match['category']
+    return {'ao': 'áo', 'quan': 'quần'}.get(category, 'giày')
+
 
 def vague_need(message):
     text=normalize_text(message)
@@ -90,6 +111,13 @@ def comparison_focus(message, context):
 
 def choices(state):
     ctx=state.get('session_context') or {}
+    category = state.get('category_clarification')
+    if category in _CATEGORY_QUESTIONS:
+        previous = (ctx.get('shopping_request') or {}).get('category_prompt')
+        question = _CATEGORY_QUESTIONS[category]
+        if previous == category:
+            question = f'Bạn định dùng {category} cho môn thể thao nào? Nếu chưa chắc, bạn có thể cho mình biết mục đích sử dụng nhé.'
+        return [{'kind': 'category', 'question': question, 'options': []}]
     names=list(dict.fromkeys(safe_text(p.get('name'),100) for p in (ctx.get('last_products_summary') or [])[:3]))
     names=[name for name in names if name]
     if names:

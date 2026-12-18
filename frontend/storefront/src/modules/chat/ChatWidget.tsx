@@ -19,7 +19,7 @@ import {
 
 const CHATBOT_BASE = (process.env.NEXT_PUBLIC_CHATBOT_API_BASE_URL ?? API_BASE).replace(/\/$/, "");
 const WELCOME =
-  "Xin chào 👋 Mình là trợ lý của Điểm Đến Thể Thao. Mình có thể giúp bạn tìm sản phẩm, xem giá và hướng dẫn chọn size tham khảo. Bạn đang cần tìm gì?";
+  "Chào bạn 👋 Mình là trợ lý Điểm Đến Thể Thao. Hôm nay bạn cần tìm đồ gì để tập luyện?";
 
 type Message = StoredChatMessage & { pending?: boolean };
 
@@ -240,7 +240,7 @@ export function ChatWidget() {
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={p.image || "/images/logo-v2.png"}
-                            alt={p.name}
+                            alt=""
                             loading="lazy"
                             className="size-14 shrink-0 rounded-lg bg-[#f3f3f3] object-cover"
                           />

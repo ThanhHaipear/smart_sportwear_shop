@@ -49,10 +49,10 @@ def _extract_products(state: dict) -> list[dict]:
     return products[:6]
 
 
-async def _update_normal_session(session_id: str, intent: str, result: dict, previous_context: dict | None = None) -> None:
+async def _update_normal_session(session_id: str, intent: str, result: dict, previous_context: dict | None = None, *, clear_products: bool = False) -> None:
     """Persist product context to session after a normal (non-blocked) turn."""
     ctx_update: dict = {"last_intent": intent}
-    if intent in {"PRODUCT_SEARCH", "SKU_LOOKUP", "RECOMMEND_PRODUCTS", "PRODUCT_COMPARE"}:
+    if clear_products or intent in {"PRODUCT_SEARCH", "SKU_LOOKUP", "RECOMMEND_PRODUCTS", "PRODUCT_COMPARE"}:
         ctx_update.update(last_product_ids=[], last_products_summary=[], product_list_presented=False, selected_product_id=None,
                           selected_product_name=None, selected_variant_hints={})
 
@@ -198,7 +198,8 @@ async def apply_turn_session_updates(
                     presented_items = _extract_products(state)
             if presented_items is not None and session_intent in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS', 'PRODUCT_COMPARE'}:
                 session_result = {**session_result, 'items': [item for item in presented_items if item.get('productId')]}
-            await _update_normal_session(storage_session_id, session_intent, session_result, previous_context=session_context)
+            await _update_normal_session(storage_session_id, session_intent, session_result, previous_context=session_context,
+                                         clear_products=bool(state.get('category_clarification')))
             if intent=='SIZE_ADVISOR':
                 from app.services.size_advisor_service import _parse_height_cm,_parse_weight_kg
                 previous=dict(session_context.get('size_measurements') or {}) if session_context.get('last_intent')=='SIZE_ADVISOR' else {}

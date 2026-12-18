@@ -54,6 +54,9 @@ def candidate(state,rule):
     if context.get('pending_action') or is_greeting(message):return False
     intent = rule.get('intent')
     if intent not in {'UNKNOWN','PRODUCT_SEARCH','PRODUCT_DETAIL','RECOMMEND_PRODUCTS'}:return False
+    from app.memory.shopping_request import refinement
+    if intent == 'PRODUCT_SEARCH' and rule.get('intent_confidence', 0) >= .94 and refinement(message, context):
+        return False
     from app.memory.context_resolver import asks_for_related_products, resolve_product_reference
     if intent == 'RECOMMEND_PRODUCTS' and asks_for_related_products(message):
         return False
@@ -175,7 +178,7 @@ async def understand(state,rule):
     from app.services import context_dictionary
     from app.services.greetings import is_greeting,unbound_confirmation
     from app.services.shopping_clarification import delegates_shortlist_choice
-    if rule.get('preference_withdrawn'):return rule
+    if rule.get('preference_withdrawn') or rule.get('category_clarification'):return rule
     ctx=state.get('session_context') or {}
     if (settings.RETRIEVAL_INTELLIGENCE_ENABLED and not ctx.get('pending_action') and
         not is_greeting(state['message']) and not unbound_confirmation(state['message'],ctx) and

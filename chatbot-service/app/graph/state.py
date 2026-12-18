@@ -46,6 +46,7 @@ class AgentState(TypedDict):
     intent_confidence: float    # 0.0–1.0, set by intent_router_node
     shopping_understanding: dict  # validated read-only intent/filter patch
     shopping_understanding_status: str  # accepted | clarify; no prompt contents
+    category_clarification: str  # category-only request awaiting a use or sport
     context_dictionary_match: str  # reviewed entry ID only
     context_dictionary_clarification: bool  # known relative request, missing current size
     preference_withdrawn: bool  # customer withdrew a shopping criterion

@@ -60,7 +60,7 @@ def no_product_matches(result: dict, parsed: dict | None = None) -> str:
         return f'Mình chưa thấy mẫu nào còn hàng {match} {requirements}. Bạn muốn đổi điều kiện tìm hay xem các mẫu tương tự?'
     if budget:
         return 'Trong tầm giá này, mình chưa tìm được mẫu phù hợp. Bạn muốn giữ ngân sách và xem kiểu khác, hay thử một tầm giá khác?'
-    return 'Mình chưa tìm được mẫu phù hợp với nhu cầu này. Bạn muốn mình tìm các mẫu tương tự không?'
+    return 'Mình chưa tìm được mẫu khớp với nhu cầu của bạn. Bạn muốn thử kiểu khác hoặc cho mình thêm một chút thông tin để tìm tiếp nhé?'
 
 
 def shortlist_pick(result: dict) -> tuple[dict, str]:
@@ -237,6 +237,7 @@ def constraint_result(state):
                 'availableColors':list(dict.fromkeys(v.get('color') for v in variants))})
     filtered={**result,'items':eligible,'total':len(eligible)}
     if not eligible:return filtered,no_product_matches(filtered,p),True
-    confirmation='Đã đối chiếu trên cùng biến thể còn hàng: '+', '.join(labels)+'.'
-    if len(eligible)<len(items):confirmation+=' Một số mẫu ban đầu không đáp ứng đồng thời các điều kiện nên không được hiển thị.'
+    subject = 'Mẫu này' if len(eligible) == 1 else 'Các mẫu trên'
+    confirmation = subject + ' còn hàng đúng điều kiện bạn chọn (' + ', '.join(labels) + ').'
+    if len(eligible)<len(items):confirmation+=' Mình đã lọc bỏ các mẫu chưa phù hợp.'
     return filtered,confirmation,False

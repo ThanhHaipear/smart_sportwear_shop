@@ -3,11 +3,28 @@ from dataclasses import asdict,fields,replace
 import re
 from app.retrieval.product.parser.query_parser import ParsedQuery,parse_query,normalize_text
 
+
+def footwear_size_reply(message, ctx):
+    """Interpret a short answer to the size question for the current shoe list."""
+    ctx = ctx or {}
+    request = ctx.get('shopping_request') or {}
+    if (ctx.get('last_intent') != 'PRODUCT_SEARCH' or not ctx.get('product_list_presented')
+        or (request.get('parsed') or {}).get('product_type') != 'FOOTWEAR'):
+        return None
+    text = normalize_text(message).strip(' .!?')
+    match = re.fullmatch(r'(?:(?:minh|toi|em) (?:di|mang) )?(?:(?:size|co) )?(\d{2}(?:[.,]5)?)(?: (?:nhe|nha|a))?', text)
+    return 'size ' + match[1].replace(',', '.') if match else None
+
+
 def refinement(message,ctx):
     previous=(ctx or {}).get('shopping_request') or {}
     if not previous.get('parsed'):return False
+    if footwear_size_reply(message, ctx):return True
     p=parse_query(message);text=normalize_text(message)
     if ctx.get('last_intent')=='SHOPPING_CLARIFY' and re.fullmatch(r'(?:ao|quan|giay)(?: (?:nhe|a|nha))?[.!?]*',text):return True
+    if (ctx.get('last_intent') == 'SHOPPING_CLARIFY' and previous.get('category_prompt')
+        and p.sport_type_hint and not p.product_type and not p.brand):
+        return True
     if len(message)>180 or p.product_type or p.brand or p.sport_type_hint:return False
     if re.search(r'\b(?:don hang|gio|doi tra|doi size|cao|nang|vua|so sanh|mau dau|mau nay|mau do|cai dau)\b',text):return False
     if not (p.size or p.color_family or p.price_min is not None or p.price_max is not None or p.excluded_colors or p.excluded_brands):return False
@@ -27,8 +44,12 @@ def refinement(message,ctx):
     return explicit or (not ctx.get('selected_product_id') and bool(re.match(r'^(?:mau|size|co|gia|duoi|tren|khong qua|toi da|ngan sach)\b',text)))
 
 def merged_query(message,ctx):
+    message = footwear_size_reply(message, ctx) or message
     new=parse_query(message)
     if not refinement(message,ctx):return new
+    category = ctx['shopping_request'].get('category_prompt')
+    if category and ctx.get('last_intent') == 'SHOPPING_CLARIFY' and not new.product_type:
+        return parse_query(f'{category} {message}')
     data=ctx['shopping_request']['parsed'];names={f.name for f in fields(ParsedQuery)}
     old=ParsedQuery(**{k:v for k,v in data.items() if k in names})
     if not old.semantic_text and old.raw:
@@ -54,6 +75,9 @@ def snapshot(state):
     saved.setdefault('raw',state.get('message') or '')
     saved.setdefault('normalized',normalize_text(saved['raw']))
     saved.setdefault('keyword',saved['raw'])
-    return {'parsed':saved,
+    request = {'parsed':saved,
             'query':str(data.get('keyword') or state.get('message') or '')[:300],
             'unavailable':bool(state.get('errors') or (state.get('tool_result') or {}).get('error'))}
+    if state.get('category_clarification'):
+        request['category_prompt'] = state['category_clarification']
+    return request
