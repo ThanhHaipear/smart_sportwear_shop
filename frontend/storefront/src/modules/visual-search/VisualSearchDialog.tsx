@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { Camera, ImagePlus, LoaderCircle, Search, SwitchCamera, X } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { ApiError } from "@/lib/api";
 import { getAccessTokenSubject, onSessionChange } from "@/lib/session";
 import { mapProductListItem } from "@/modules/product/mappers";
@@ -16,30 +16,82 @@ const INITIAL_ZOOM = 1.35;
 const ACCEPTED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 type ImageSize = { width: number; height: number };
+type CropHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+type CropOperation = CropHandle | "move";
+type CropDrag = {
+  pointerId: number;
+  operation: CropOperation;
+  startX: number;
+  startY: number;
+  width: number;
+  height: number;
+  region: VisualSearchRegion;
+};
 
-function getCrop({ width, height }: ImageSize, zoom: number, x: number, y: number) {
-  const size = Math.min(width, height) / zoom;
-  return { size, left: (width - size) * x / 100, top: (height - size) * y / 100 };
+const CROP_HANDLES: { direction: CropHandle; position: string; cursor: string }[] = [
+  { direction: "nw", position: "left-0 top-0 -translate-x-1/2 -translate-y-1/2", cursor: "cursor-nwse-resize" },
+  { direction: "n", position: "left-1/2 top-0 -translate-x-1/2 -translate-y-1/2", cursor: "cursor-ns-resize" },
+  { direction: "ne", position: "right-0 top-0 translate-x-1/2 -translate-y-1/2", cursor: "cursor-nesw-resize" },
+  { direction: "e", position: "right-0 top-1/2 translate-x-1/2 -translate-y-1/2", cursor: "cursor-ew-resize" },
+  { direction: "se", position: "right-0 bottom-0 translate-x-1/2 translate-y-1/2", cursor: "cursor-nwse-resize" },
+  { direction: "s", position: "left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2", cursor: "cursor-ns-resize" },
+  { direction: "sw", position: "left-0 bottom-0 -translate-x-1/2 translate-y-1/2", cursor: "cursor-nesw-resize" },
+  { direction: "w", position: "left-0 top-1/2 -translate-x-1/2 -translate-y-1/2", cursor: "cursor-ew-resize" },
+];
+
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value));
 }
 
-async function prepareImage(source: string, zoom: number, x: number, y: number, fullFrame: boolean): Promise<Blob> {
+function initialCrop({ width, height }: ImageSize): VisualSearchRegion {
+  const size = Math.min(width, height) / INITIAL_ZOOM;
+  const halfWidth = size / width / 2;
+  const halfHeight = size / height / 2;
+  return [0.5 - halfWidth, 0.5 - halfHeight, 0.5 + halfWidth, 0.5 + halfHeight];
+}
+
+function transformCrop(
+  [left, top, right, bottom]: VisualSearchRegion,
+  operation: CropOperation,
+  dx: number,
+  dy: number,
+  minimumWidth: number,
+  minimumHeight: number,
+): VisualSearchRegion {
+  if (operation === "move") {
+    const horizontal = clamp(dx, -left, 1 - right);
+    const vertical = clamp(dy, -top, 1 - bottom);
+    return [left + horizontal, top + vertical, right + horizontal, bottom + vertical];
+  }
+  const minWidth = Math.min(minimumWidth, right - left);
+  const minHeight = Math.min(minimumHeight, bottom - top);
+  return [
+    operation.includes("w") ? clamp(left + dx, 0, right - minWidth) : left,
+    operation.includes("n") ? clamp(top + dy, 0, bottom - minHeight) : top,
+    operation.includes("e") ? clamp(right + dx, left + minWidth, 1) : right,
+    operation.includes("s") ? clamp(bottom + dy, top + minHeight, 1) : bottom,
+  ];
+}
+
+async function prepareImage(source: string, region: VisualSearchRegion, fullFrame: boolean): Promise<Blob> {
   const image = document.createElement("img");
   image.src = source;
   await image.decode();
   // A compact query image keeps upload and multimodal embedding latency low.
   const canvas = document.createElement("canvas");
-  const scale = Math.min(1, 1024 / Math.max(image.naturalWidth, image.naturalHeight));
-  canvas.width = fullFrame ? Math.max(1, Math.round(image.naturalWidth * scale)) : 768;
-  canvas.height = fullFrame ? Math.max(1, Math.round(image.naturalHeight * scale)) : 768;
+  const [left, top, right, bottom] = fullFrame ? [0, 0, 1, 1] : region;
+  const sourceWidth = (right - left) * image.naturalWidth;
+  const sourceHeight = (bottom - top) * image.naturalHeight;
+  const scale = fullFrame
+    ? Math.min(1, 1024 / Math.max(sourceWidth, sourceHeight))
+    : 768 / Math.max(sourceWidth, sourceHeight);
+  canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+  canvas.height = Math.max(1, Math.round(sourceHeight * scale));
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Trình duyệt không hỗ trợ xử lý ảnh.");
 
-  if (fullFrame) {
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  } else {
-    const { size, left, top } = getCrop({ width: image.naturalWidth, height: image.naturalHeight }, zoom, x, y);
-    context.drawImage(image, left, top, size, size, 0, 0, canvas.width, canvas.height);
-  }
+  context.drawImage(image, left * image.naturalWidth, top * image.naturalHeight,
+    sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Không thể tạo ảnh tìm kiếm."))), "image/jpeg", 0.82),
   );
@@ -62,7 +114,7 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const requestRef = useRef<AbortController | null>(null);
-  const dragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const dragRef = useRef<CropDrag | null>(null);
   const [availability, setAvailability] = useState<"checking" | "available" | "unavailable">("checking");
   const [autoRegion, setAutoRegion] = useState(false);
   const [open, setOpen] = useState(false);
@@ -72,9 +124,7 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
   const [source, setSource] = useState<string>();
   const [loadedImage, setLoadedImage] = useState<(ImageSize & { source: string })>();
   const [automatic, setAutomatic] = useState(true);
-  const [zoom, setZoom] = useState(INITIAL_ZOOM);
-  const [positionX, setPositionX] = useState(50);
-  const [positionY, setPositionY] = useState(50);
+  const [manualRegion, setManualRegion] = useState<VisualSearchRegion>();
   const [results, setResults] = useState<VisualSearchResult[]>([]);
   const [detectedRegion, setDetectedRegion] = useState<VisualSearchRegion>();
   const [regionOptions, setRegionOptions] = useState<VisualSearchRegionOption[]>([]);
@@ -84,14 +134,12 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
   const [error, setError] = useState<string>();
   const useAutomaticRegion = autoRegion && automatic;
   const imageSize = loadedImage?.source === source ? loadedImage : undefined;
-  const crop = imageSize && getCrop(imageSize, zoom, positionX, positionY);
+  const crop = imageSize && (manualRegion ?? initialCrop(imageSize));
   const selectedOption = regionOptions.find((option) => option.kind === selectedKind);
   const activeRegion = selectedOption?.box ?? detectedRegion;
   const visibleResults = selectedOption?.products ?? results;
-  const visibleRegion = useAutomaticRegion ? activeRegion : crop && imageSize && [
-    crop.left / imageSize.width, crop.top / imageSize.height,
-    (crop.left + crop.size) / imageSize.width, (crop.top + crop.size) / imageSize.height,
-  ];
+  const visibleRegion = useAutomaticRegion ? activeRegion : crop;
+  const canEditCrop = !!crop && !hasSearched && !useAutomaticRegion && !busy;
 
   useEffect(() => () => {
     if (source) URL.revokeObjectURL(source);
@@ -187,9 +235,7 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
     setDetectedRegion(undefined);
     setResults([]);
     setHasSearched(false);
-    setZoom(INITIAL_ZOOM);
-    setPositionX(50);
-    setPositionY(50);
+    setManualRegion(undefined);
   }
 
   function stopCamera() {
@@ -261,7 +307,7 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
   }
 
   async function submit() {
-    if (!source || !imageSize) return;
+    if (!source || !imageSize || !crop) return;
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -270,7 +316,7 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
     setHasSearched(false);
     setError(undefined);
     try {
-      const image = await prepareImage(source, zoom, positionX, positionY, useAutomaticRegion);
+      const image = await prepareImage(source, crop, useAutomaticRegion);
       if (controller.signal.aborted) return;
       const { products, region, regionOptions } = await searchProductsByImage(image, MAX_RESULTS, controller.signal, useAutomaticRegion);
       if (controller.signal.aborted) return;
@@ -292,9 +338,11 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
 
   function reset() {
     cancelSearch();
+    dragRef.current = null;
     if (source) URL.revokeObjectURL(source);
     setSource(undefined);
     setLoadedImage(undefined);
+    setManualRegion(undefined);
     setDetectedRegion(undefined);
     setRegionOptions([]);
     setSelectedKind(undefined);
@@ -309,46 +357,54 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
   }
 
   function moveCrop(event: PointerEvent<HTMLDivElement>) {
-    if (!imageSize || !crop || busy || hasSearched || useAutomaticRegion) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - bounds.left) * imageSize.width / bounds.width;
-    const y = (event.clientY - bounds.top) * imageSize.height / bounds.height;
+    if (!crop || !canEditCrop) return;
     if (event.type === "pointerdown") {
       if (event.button !== 0 || dragRef.current) return;
-      const inside = x >= crop.left && x <= crop.left + crop.size && y >= crop.top && y <= crop.top + crop.size;
+      const bounds = event.currentTarget.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const x = (event.clientX - bounds.left) / bounds.width;
+      const y = (event.clientY - bounds.top) / bounds.height;
+      const handle = (event.target as HTMLElement).closest<HTMLElement>("[data-crop-handle]")?.dataset.cropHandle as CropHandle | undefined;
+      const inside = x >= crop[0] && x <= crop[2] && y >= crop[1] && y <= crop[3];
+      const startingRegion = handle || inside ? crop : transformCrop(crop, "move",
+        x - (crop[0] + crop[2]) / 2, y - (crop[1] + crop[3]) / 2, 0, 0);
       dragRef.current = {
         pointerId: event.pointerId,
-        x: inside ? x - crop.left : crop.size / 2,
-        y: inside ? y - crop.top : crop.size / 2,
+        operation: handle ?? "move",
+        startX: event.clientX,
+        startY: event.clientY,
+        width: bounds.width,
+        height: bounds.height,
+        region: startingRegion,
       };
       event.currentTarget.setPointerCapture(event.pointerId);
+      setManualRegion(startingRegion);
+      return;
     }
     const drag = dragRef.current;
     if (drag?.pointerId !== event.pointerId) return;
-    const maxLeft = imageSize.width - crop.size;
-    const maxTop = imageSize.height - crop.size;
-    if (maxLeft > 0) setPositionX(Math.max(0, Math.min(100, (x - drag.x) / maxLeft * 100)));
-    if (maxTop > 0) setPositionY(Math.max(0, Math.min(100, (y - drag.y) / maxTop * 100)));
+    setManualRegion(transformCrop(drag.region, drag.operation,
+      (event.clientX - drag.startX) / drag.width, (event.clientY - drag.startY) / drag.height,
+      24 / drag.width, 24 / drag.height));
   }
 
   function stopMovingCrop(event: PointerEvent<HTMLDivElement>) {
     if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
   }
 
+  function handleCropKeys(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (!crop || !canEditCrop) return;
+    const directions: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const direction = directions[event.key];
+    const bounds = event.currentTarget.parentElement?.getBoundingClientRect();
+    if (!direction || !bounds?.width || !bounds.height) return;
+    event.preventDefault();
+    setManualRegion(transformCrop(crop, event.shiftKey ? "se" : "move",
+      direction[0] * 0.01, direction[1] * 0.01, 24 / bounds.width, 24 / bounds.height));
+  }
+
   function adjustRegion() {
-    if (useAutomaticRegion && activeRegion && imageSize) {
-      const [left, top, right, bottom] = activeRegion;
-      const shortestSide = Math.min(imageSize.width, imageSize.height);
-      const targetSize = Math.max((right - left) * imageSize.width, (bottom - top) * imageSize.height);
-      const nextZoom = Math.max(1, Math.min(3, Math.floor(shortestSide / targetSize * 20) / 20));
-      const size = shortestSide / nextZoom;
-      const position = (center: number, length: number) => length === size
-        ? 50
-        : Math.max(0, Math.min(100, (center * length - size / 2) / (length - size) * 100));
-      setZoom(nextZoom);
-      setPositionX(position((left + right) / 2, imageSize.width));
-      setPositionY(position((top + bottom) / 2, imageSize.height));
-    }
+    if (useAutomaticRegion && activeRegion) setManualRegion(activeRegion);
     setAutomatic(false);
     setRegionOptions([]);
     setSelectedKind(undefined);
@@ -413,7 +469,7 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
               <div className={`grid gap-7 ${hasSearched ? "md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : "md:grid-cols-[minmax(0,1fr)_300px]"}`}>
                 <figure className="flex min-w-0 flex-col items-center justify-center gap-3 self-start rounded-xl bg-[#f3f3f3] p-2">
                   <div
-                    className={`relative w-full select-none overflow-hidden rounded-lg ${crop && !hasSearched && !useAutomaticRegion && !busy ? "cursor-crosshair touch-none active:cursor-grabbing" : ""}`}
+                    className={`relative w-full select-none overflow-hidden rounded-lg ${canEditCrop ? "cursor-crosshair touch-none active:cursor-grabbing" : ""}`}
                     style={{
                       aspectRatio: imageSize ? imageSize.width / imageSize.height : 1,
                       maxWidth: imageSize ? Math.min(560, (hasSearched ? 320 : 560) * imageSize.width / imageSize.height) : 560,
@@ -447,15 +503,27 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
                     {visibleRegion && (
                       <div
                         key={useAutomaticRegion ? "automatic" : "manual"}
-                        className="pointer-events-none absolute border-2 border-white shadow-[0_0_0_999px_rgba(0,0,0,.60),inset_0_0_0_1px_rgba(0,0,0,.55)] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"
+                        data-crop-region="true"
+                        className={`absolute border-2 border-white shadow-[0_0_0_999px_rgba(0,0,0,.60),inset_0_0_0_1px_rgba(0,0,0,.55)] ${canEditCrop ? "cursor-move active:cursor-grabbing touch-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" : "pointer-events-none motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"}`}
                         style={{
                           left: `${visibleRegion[0] * 100}%`,
                           top: `${visibleRegion[1] * 100}%`,
                           width: `${(visibleRegion[2] - visibleRegion[0]) * 100}%`,
                           height: `${(visibleRegion[3] - visibleRegion[1]) * 100}%`,
                         }}
-                        aria-hidden="true"
-                      />
+                        aria-hidden={!canEditCrop || undefined}
+                        role={canEditCrop ? "group" : undefined}
+                        aria-label={canEditCrop ? "Khung khoanh vùng, dùng phím mũi tên để di chuyển hoặc Shift và phím mũi tên để đổi kích thước" : undefined}
+                        tabIndex={canEditCrop ? 0 : undefined}
+                        onKeyDown={handleCropKeys}
+                      >
+                        {canEditCrop && CROP_HANDLES.map(({ direction, position, cursor }) => (
+                          <span key={direction} data-crop-handle={direction} aria-hidden="true"
+                            className={`absolute z-10 flex size-6 items-center justify-center ${position} ${cursor}`}>
+                            <span className={`pointer-events-none block rounded-sm border border-ivy-dark/60 bg-white ${direction.length === 2 ? "size-2.5" : direction === "n" || direction === "s" ? "h-1.5 w-3" : "h-3 w-1.5"}`} />
+                          </span>
+                        ))}
+                      </div>
                     )}
                     {hasSearched && useAutomaticRegion && regionOptions.map((option, index) => {
                       const [left, top, right, bottom] = option.box;
@@ -489,15 +557,8 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
                   <p className="rounded-lg bg-[#f3f3f3] px-3 py-2.5 text-sm text-ivy-text">
                     {useAutomaticRegion
                       ? "Bấm tìm để hệ thống quét ảnh và khoanh vùng sản phẩm."
-                      : <><span className="font-semibold text-ivy-dark">Chỉ phần sáng trong khung được dùng để tìm.</span> Kéo khung đến món đồ hoặc thu nhỏ khung để chọn sát hơn.</>}
+                      : <><span className="font-semibold text-ivy-dark">Chỉ phần sáng trong khung được dùng để tìm.</span> Kéo bên trong khung để di chuyển, kéo các góc hoặc cạnh để chỉnh kích thước.</>}
                   </p>
-                  {!useAutomaticRegion && (
-                    <fieldset disabled={busy || !crop} className="grid gap-3 disabled:opacity-60">
-                      <label className="text-sm text-ivy-text">Thu nhỏ khung <input type="range" min="1" max="3" step="0.05" value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="mt-1 block w-full accent-[#221f20]" /></label>
-                      <label className="text-sm text-ivy-text has-[:disabled]:opacity-60">Di chuyển ngang <input type="range" min="0" max="100" step="any" value={positionX} disabled={crop?.size === imageSize?.width} onChange={(e) => setPositionX(Number(e.target.value))} className="mt-1 block w-full accent-[#221f20]" /></label>
-                      <label className="text-sm text-ivy-text has-[:disabled]:opacity-60">Di chuyển dọc <input type="range" min="0" max="100" step="any" value={positionY} disabled={crop?.size === imageSize?.height} onChange={(e) => setPositionY(Number(e.target.value))} className="mt-1 block w-full accent-[#221f20]" /></label>
-                    </fieldset>
-                  )}
                   <button type="button" onClick={submit} disabled={busy || !imageSize} className="flex h-11 items-center justify-center gap-2 rounded-tl-xl rounded-br-xl bg-ivy-dark px-5 text-sm font-semibold text-white disabled:opacity-60">{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Search className="size-4" />}{busy ? useAutomaticRegion ? "Đang quét ảnh…" : "Đang tìm kiếm..." : error ? "Thử lại" : useAutomaticRegion ? "Quét và tìm sản phẩm" : "Tìm trong vùng đã chọn"}</button>
                   {busy ? <button type="button" onClick={cancelSearch} className="h-10 border border-ivy-hairline px-5 text-sm text-ivy-text hover:bg-[#fafafa]">Hủy tìm kiếm</button> : null}
                   <button type="button" onClick={() => startCamera()} disabled={busy} className="flex h-10 items-center justify-center gap-2 border border-ivy-hairline text-sm text-ivy-text hover:bg-[#fafafa] disabled:opacity-60"><Camera className="size-4" />Chụp lại bằng camera</button>

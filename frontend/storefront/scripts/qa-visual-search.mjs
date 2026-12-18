@@ -101,7 +101,19 @@ async function upload(dialog, name, mimeType) {
     mimeType,
     buffer: imageBuffer,
   });
-  await expect(dialog.locator('input[type="range"]')).toHaveCount(3);
+  await expect(dialog.locator('[data-crop-region="true"]')).toBeVisible();
+  await expect(dialog.getByRole("slider")).toHaveCount(0);
+}
+
+async function dragBy(page, target, dx, dy) {
+  const box = await target.boundingBox();
+  expect(box).not.toBeNull();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 5 });
+  await page.mouse.up();
 }
 
 async function submit(dialog) {
@@ -132,13 +144,10 @@ async function verifyUploadCropAndOrder() {
     try {
       const dialog = await openDialog(page);
       await upload(dialog, name, mimeType);
-      const ranges = dialog.locator('input[type="range"]');
-      await ranges.nth(0).fill("2");
-      await ranges.nth(1).fill("25");
-      await ranges.nth(2).fill("75");
-      await expect(ranges.nth(0)).toHaveValue("2");
-      await expect(ranges.nth(1)).toHaveValue("25");
-      await expect(ranges.nth(2)).toHaveValue("75");
+      const frame = dialog.locator('[data-crop-region="true"]');
+      const before = await frame.boundingBox();
+      await dragBy(page, frame.locator('[data-crop-handle="se"]'), -before.width * 0.25, -before.height * 0.1);
+      await expect.poll(async () => (await frame.boundingBox()).width).toBeLessThan(before.width);
       await submit(dialog);
       await expect(dialog.locator('a[href*="/sanpham/backend-first"]').first()).toBeVisible();
       const hrefs = await dialog.locator('a[href*="/sanpham/"]').evaluateAll((anchors) =>
@@ -212,22 +221,27 @@ async function verifySelectedRegionMatchesUpload() {
     await automatic.uncheck();
     await expect(dialog.getByText("Bước 2/3 · Khoanh vùng sản phẩm")).toBeVisible();
     const preview = dialog.getByRole("img", { name: "Ảnh xem trước để tìm kiếm" });
-    const frame = preview.locator("..").locator('[aria-hidden="true"]');
+    const frame = dialog.locator('[data-crop-region="true"]');
     await expect(frame).toBeVisible();
-    expect(await frame.evaluate((element) => getComputedStyle(element).animationName)).not.toBe("none");
-    const zoom = dialog.getByRole("slider", { name: "Thu nhỏ khung" });
-    await zoom.fill("2");
+    await expect(dialog.getByRole("slider")).toHaveCount(0);
     const imageBox = await preview.boundingBox();
-    await expect.poll(async () => (await frame.boundingBox()).width).toBeCloseTo(imageBox.width * 0.25);
-    await page.mouse.move(imageBox.x + imageBox.width / 2, imageBox.y + imageBox.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(imageBox.x + imageBox.width * 0.875, imageBox.y + imageBox.height * 0.75, { steps: 5 });
-    await page.mouse.up();
-    await expect.poll(async () => (await frame.boundingBox()).x).toBeCloseTo(imageBox.x + imageBox.width * 0.75);
-    await expect.poll(async () => (await frame.boundingBox()).y).toBeCloseTo(imageBox.y + imageBox.height * 0.5);
+    const initialFrame = await frame.boundingBox();
+    const targetWidth = imageBox.width * 0.25;
+    const targetHeight = imageBox.height * 0.65;
+    const corner = frame.locator('[data-crop-handle="se"]');
+    expect(await corner.evaluate((element) => getComputedStyle(element).cursor)).toBe("nwse-resize");
+    await dragBy(page, corner, targetWidth - initialFrame.width, targetHeight - initialFrame.height);
+    await expect.poll(async () => Math.abs((await frame.boundingBox()).width - targetWidth)).toBeLessThan(2);
+    await expect.poll(async () => Math.abs((await frame.boundingBox()).height - targetHeight)).toBeLessThan(2);
+    const resized = await frame.boundingBox();
+    await dragBy(page, frame, imageBox.x + imageBox.width - resized.x - resized.width + 10,
+      imageBox.y + imageBox.height - resized.y - resized.height + 10);
+    await expect.poll(async () => Math.abs((await frame.boundingBox()).x + (await frame.boundingBox()).width - imageBox.x - imageBox.width)).toBeLessThan(2);
+    await expect.poll(async () => Math.abs((await frame.boundingBox()).y + (await frame.boundingBox()).height - imageBox.y - imageBox.height)).toBeLessThan(2);
     const frameBox = await frame.boundingBox();
-    expect(frameBox.width).toBeCloseTo(imageBox.width * 0.25);
-    expect(frameBox.height).toBeCloseTo(imageBox.height * 0.5);
+    expect(Math.abs(frameBox.width - targetWidth)).toBeLessThan(2);
+    expect(Math.abs(frameBox.height - targetHeight)).toBeLessThan(2);
+    expect(frameBox.width).not.toBeCloseTo(frameBox.height);
     expect(await frame.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
 
     expect(uploads).toHaveLength(0);
@@ -240,7 +254,7 @@ async function verifySelectedRegionMatchesUpload() {
     await expect(frame).toHaveCount(0);
     await dialog.getByRole("button", { name: "Quét và tìm sản phẩm" }).click();
     await expect(dialog.getByText("Bước 2/3 · Đang xác định vùng sản phẩm…")).toBeVisible();
-    const scanAnimation = frame.locator("div");
+    const scanAnimation = preview.locator("..").locator('[aria-hidden="true"] > div');
     await expect(scanAnimation).toBeVisible();
     expect(await scanAnimation.evaluate((element) => getComputedStyle(element).animationName)).toBe("visual-search-scan");
     finishScan();
@@ -253,12 +267,11 @@ async function verifySelectedRegionMatchesUpload() {
     const options = dialog.getByRole("group", { name: "Tìm theo vùng" });
     await options.getByRole("button", { name: "2. Quần", exact: true }).click();
     await expect(dialog.locator('a[href*="/sanpham/shorts"]').first()).toBeVisible();
-    await options.getByRole("button", { name: "4. Vớ", exact: true }).click();
+    await options.getByRole("button", { name: "3. Vớ", exact: true }).click();
     await expect(dialog.locator('a[href*="/sanpham/socks"]').first()).toBeVisible();
     await dialog.getByRole("button", { name: "Chọn vùng Miếng bảo vệ ống đồng" }).click();
     await expect(dialog.locator('a[href*="/sanpham/guard"]').first()).toBeVisible();
-    await options.getByRole("button", { name: "3. Cả bộ", exact: true }).click();
-    await expect(dialog.getByText("Chưa tìm thấy sản phẩm bán theo bộ phù hợp với vùng này.")).toBeVisible();
+    await expect(options.getByRole("button", { name: /Cả bộ/ })).toHaveCount(0);
     expect(uploads.map((upload) => upload.autoRegion)).toEqual([null, "true"]);
 
     const [manual, auto] = await page.evaluate(async (images) => Promise.all(images.map(async ({ image }) => {
@@ -276,12 +289,18 @@ async function verifySelectedRegionMatchesUpload() {
         rightPixel: [...drawing.getImageData(canvas.width - 1, 0, 1, 1).data],
       };
     })), uploads);
-    expect(manual.size).toEqual([768, 768]);
+    expect(Math.max(...manual.size)).toBe(768);
+    expect(Math.abs(manual.size[0] / manual.size[1] - frameBox.width / frameBox.height)).toBeLessThan(0.01);
     expect(manual.leftPixel[2]).toBeGreaterThan(245);
     expect(manual.rightPixel[2]).toBeGreaterThan(245);
     expect(auto.size).toEqual([480, 240]);
     expect(auto.leftPixel[0]).toBeGreaterThan(245);
     expect(auto.rightPixel[2]).toBeGreaterThan(245);
+    await dialog.getByRole("button", { name: "Chỉnh vùng tìm kiếm" }).click();
+    const adjustedImage = await preview.boundingBox();
+    const adjustedFrame = await frame.boundingBox();
+    expect(Math.abs(adjustedFrame.width / adjustedImage.width - 0.3)).toBeLessThan(0.01);
+    expect(Math.abs(adjustedFrame.height / adjustedImage.height - 0.4)).toBeLessThan(0.01);
     await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
     const reopened = await openDialog(page);
     await expect(reopened.getByText("Bước 1/3 · Chọn hoặc chụp ảnh")).toBeVisible();
@@ -401,7 +420,8 @@ async function verifyCameraAndMobile() {
     await expect.poll(() => video.evaluate((element) => element.videoWidth)).toBeGreaterThan(0);
     await dialog.locator("button", { hasText: "Chụp ảnh" }).click();
     await expect(dialog.getByText("Bước 2/3 · Khoanh vùng sản phẩm")).toBeVisible();
-    await expect(dialog.locator('input[type="range"]')).toHaveCount(3);
+    await expect(dialog.locator('[data-crop-region="true"]')).toBeVisible();
+    await expect(dialog.getByRole("slider")).toHaveCount(0);
     await submit(dialog);
     await expect(dialog.locator('a[href*="/sanpham/backend-first"]').first()).toBeVisible();
     const box = await dialog.boundingBox();
