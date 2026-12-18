@@ -35,6 +35,19 @@ def test_unaccented_natural_query_keeps_the_same_constraints():
     p=parse_query('minh can ao chay bo nam duoi 600k')
     assert search_text(p)=='áo chạy bộ' and p.gender=='MEN' and p.price_max==600000
 
+
+@pytest.mark.parametrize('query', ['Mình muốn mua áo chạy bộ nam dưới 500 nghìn',
+                                   'Tôi muốn mua áo chạy bộ nam dưới 500k',
+                                   'mua ao chay bo nam duoi 500k'])
+def test_purchase_request_words_do_not_reject_verified_products(query):
+    from app.retrieval.product.facts import matches
+    parsed = parse_query(query)
+    document = dict(status='ACTIVE', name='Áo chạy bộ nam Aero Navy',
+                    description='Áo chạy bộ nam màu navy, thoáng khí.', gender='MEN', sportCodes=['RUNNING'])
+    assert search_text(parsed) == 'áo chạy bộ'
+    assert parsed.price_max == 500000 and parsed.gender == 'MEN'
+    assert matches(document, parsed)
+
 @pytest.mark.parametrize('message,expected',[
     ('Mẫu nào nhẹ hơn?','PRODUCT_COMPARE'),
     ('Áo Aero Navy có chống nước tuyệt đối không?','PRODUCT_DETAIL'),

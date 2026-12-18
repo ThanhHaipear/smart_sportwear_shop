@@ -17,7 +17,7 @@ _ENGLISH_COLORS={'blue','navy','green','black','white','red','pink','yellow','gr
 _GENERIC=set('ao quan giay mau color shirt shoes shorts chay bo the thao nike adidas puma size tim toi muon xem shop co khong va voi duoi tren'.split())
 _REQUEST_OPENING = re.compile(
     r"^(?:(?:(?:mình|minh|tôi|toi|em)\s+(?:muốn|muon)\s+)?"
-    r"(?:tìm kiếm|tim kiem|tìm|tim|kiếm|kiem|gợi ý|goi y)"
+    r"(?:tìm kiếm|tim kiem|tìm|tim|kiếm|kiem|gợi ý|goi y|mua)"
     r"(?:\s+(?:cho|giúp|giup))?(?:\s+(?:mình|minh|tôi|toi|em))?"
     r"|cho\s+(?:mình|minh|tôi|toi|em)(?:\s+xem)?)\s+",
     re.I,

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { getApiErrorMessage } from "@/lib/api-errors";
-import { setSession } from "@/lib/session";
+import { completeCustomerSignIn } from "@/modules/auth/complete-sign-in";
 import { googleLogin } from "@/modules/auth/api";
 
 const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
@@ -26,9 +26,11 @@ declare global {
 export function GoogleSignInButton({
   onError,
   onSuccess,
+  nextPath = "/",
 }: {
   onError?: (message: string) => void;
   onSuccess?: (fullName: string) => void;
+  nextPath?: string;
 }) {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -42,14 +44,14 @@ export function GoogleSignInButton({
       }
       try {
         const data = await googleLogin(response.credential);
-        setSession(data.tokens);
+        const destination = await completeCustomerSignIn(data.tokens, nextPath);
         onSuccess?.(data.user.fullName);
-        router.push("/");
+        router.push(destination);
       } catch (error) {
         onError?.(getApiErrorMessage(error, "Đăng nhập Google không thành công."));
       }
     },
-    [onError, onSuccess, router],
+    [onError, onSuccess, router, nextPath],
   );
 
   const renderButton = useCallback(() => {

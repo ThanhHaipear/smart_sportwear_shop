@@ -4,11 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getApiErrorMessage } from "@/lib/api-errors";
-import { setSession } from "@/lib/session";
+import { completeCustomerSignIn } from "@/modules/auth/complete-sign-in";
 import { login } from "@/modules/auth/api";
 import { GoogleSignInButton } from "@/modules/auth/components/GoogleSignInButton";
 
-export function LoginPageClient() {
+export function LoginPageClient({ nextPath = "/" }: { nextPath?: string }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,9 +23,9 @@ export function LoginPageClient() {
     setMessage(null);
     try {
       const response = await login({ email, password });
-      setSession(response.tokens);
+      const destination = await completeCustomerSignIn(response.tokens, nextPath);
       setMessage(`Chào mừng ${response.user.fullName}, bạn đã đăng nhập thành công.`);
-      router.push("/");
+      router.push(destination);
     } catch (error) {
       setError(getApiErrorMessage(error, "Đăng nhập không thành công."));
     } finally {
@@ -88,6 +88,7 @@ export function LoginPageClient() {
             <span className="h-px flex-1 bg-ivy-hairline" />
           </div>
           <GoogleSignInButton
+            nextPath={nextPath}
             onError={(message) => {
               setError(message);
               setMessage(null);
@@ -102,7 +103,7 @@ export function LoginPageClient() {
 
       <p className="mt-6 text-center text-[14px] text-ivy-text">
         Chưa có tài khoản?{" "}
-        <Link href="/dang-ky" className="font-semibold text-ivy-dark underline">Đăng ký</Link>
+        <Link href={nextPath === "/" ? "/dang-ky" : `/dang-ky?next=${encodeURIComponent(nextPath)}`} className="font-semibold text-ivy-dark underline">Đăng ký</Link>
       </p>
     </>
   );

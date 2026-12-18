@@ -11,6 +11,7 @@ import { NO_IMAGE } from "@/modules/ui/placeholder";
 import type { CartItem, CartResponse } from "@/modules/cart/types";
 import { saveCheckoutSelection } from "@/modules/checkout/selection";
 import { CartRecommendations } from "@/modules/recommendation/CartRecommendations";
+import { finishGuestCartClaim, hasPendingGuestCartClaim } from "@/modules/auth/complete-sign-in";
 
 function CartThumbnail({ productId, productName, thumbnail }: Pick<CartItem, "productId" | "productName" | "thumbnail">) {
   const src = catalogImageUrl(thumbnail || NO_IMAGE);
@@ -40,7 +41,8 @@ export function CartPageClient() {
     setLoading(true);
     setError(null);
     try {
-      const response = await getCart();
+      const response = getAccessToken() && hasPendingGuestCartClaim()
+        ? (await finishGuestCartClaim()).cart : await getCart();
       setCart(response);
       setSelectedIds(response.items.map((item) => item.id));
       emitSessionChange();
@@ -106,7 +108,10 @@ export function CartPageClient() {
           <h1 className="text-[40px] font-semibold uppercase tracking-[0.06em] text-ivy-dark">Giỏ hàng</h1>
         </div>
 
-        {error ? <p className="mb-6 text-[14px] text-[#C62127]">{error}</p> : null}
+        {error ? <div className="mb-6 flex items-center gap-3 text-[14px] text-[#C62127]" role="alert">
+          <p>{error}</p>
+          <button type="button" onClick={() => void loadCart()} className="font-semibold underline">Thử lại</button>
+        </div> : null}
 
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
           <section className="overflow-hidden border border-ivy-hairline">
@@ -217,7 +222,8 @@ export function CartPageClient() {
                 href="/thanh-toan"
                 onClick={(event) => {
                   if (selectedIds.length === 0) event.preventDefault();
-                  else saveCheckoutSelection(selectedIds);
+                  else saveCheckoutSelection(selectedIds, isAuthenticated ? undefined : cart?.items
+                    .filter((item) => selectedIds.includes(item.id)).map((item) => item.variantId));
                 }}
                 className="flex h-12 w-full items-center justify-center rounded-tl-[20px] rounded-br-[20px] bg-ivy-dark text-[14px] font-semibold uppercase tracking-[0.05em] text-white"
               >
@@ -225,7 +231,7 @@ export function CartPageClient() {
               </Link>
               {!isAuthenticated ? (
                 <Link
-                  href="/dang-nhap"
+                  href="/dang-nhap?next=/gio-hang"
                   className="flex h-12 items-center justify-center rounded-tl-[20px] rounded-br-[20px] border border-ivy-dark text-[14px] font-semibold uppercase tracking-[0.05em] text-ivy-dark"
                 >
                   Đăng nhập để lưu giỏ

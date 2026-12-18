@@ -151,15 +151,38 @@ def test_gateway_never_replays_one_visitors_cookie_to_another():
 
     def upstream(request):
         seen.append(request.headers.get("cookie"))
-        return httpx.Response(200, headers={"set-cookie": "session_id=first-visitor; Path=/; HttpOnly"}, json={"ok": True})
+        return httpx.Response(200, headers=[("set-cookie", "session_id=first-visitor; Path=/; HttpOnly"),
+                                          ("set-cookie", "other=second-cookie; Path=/")], json={"ok": True})
 
     client = gateway(upstream, gateway_rate_limit_per_minute=10)
     first = client.get("/api/v1/cart")
-    assert "session_id=first-visitor" in first.headers["set-cookie"]
+    assert len(first.headers.get_list("set-cookie")) == 2
+    assert "session_id=first-visitor" in first.headers.get_list("set-cookie")[0]
+    assert first.headers["cache-control"] == "private, no-store"
     client.cookies.clear()
     client.get("/api/v1/cart")
     client.get("/api/v1/cart", headers={"cookie": "session_id=own-session"})
     assert seen == [None, None, "session_id=own-session"]
+
+
+def test_public_visual_search_keeps_gateway_token_boundary():
+    observed = []
+    token = "public-visual-search-private-gateway-token"
+    client = gateway(lambda request: observed.append(request) or httpx.Response(200),
+                     gateway_visual_search_cohort_enabled=False, visual_search_gateway_token=token,
+                     gateway_rate_limit_per_minute=10)
+    assert client.get(gateway_main.VISUAL_SEARCH_STATUS_PATH).status_code == 200
+    assert client.post(gateway_main.VISUAL_SEARCH_PATH, headers={"X-Visual-Search-Gateway-Token": "spoof"}).status_code == 200
+    assert all(request.headers["x-visual-search-gateway-token"] == token for request in observed)
+
+
+def test_claiming_guest_cart_requires_authenticated_customer():
+    observed = []
+    client = gateway(lambda request: observed.append(request) or httpx.Response(200))
+    assert client.post("/api/v1/cart/claim", headers={"X-User-Id": "spoof"}).status_code == 401
+    assert not observed
+    assert client.post("/api/v1/cart/claim", headers={"Authorization": "Bearer " + access_token()}).status_code == 200
+    assert observed[0].headers["x-user-id"] == "00000000-0000-0000-0000-000000000123"
 
 
 def test_method_allowlist_and_rate_limit():

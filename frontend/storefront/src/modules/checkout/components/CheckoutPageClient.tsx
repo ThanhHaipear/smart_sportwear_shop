@@ -212,7 +212,16 @@ export function CheckoutPageClient() {
 
         {!authenticated ? (
           <div className="border border-ivy-hairline px-6 py-10 text-[15px] text-ivy-text">
-            Bạn cần đăng nhập tài khoản khách hàng để thanh toán.
+            <p>Đăng nhập hoặc tạo tài khoản để tiếp tục thanh toán và theo dõi đơn hàng.</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/dang-nhap?next=/thanh-toan" className="inline-flex min-h-12 items-center justify-center rounded-tl-[20px] rounded-br-[20px] bg-ivy-dark px-6 font-semibold text-white">
+                Đăng nhập và tiếp tục
+              </Link>
+              <Link href="/dang-ky?next=/thanh-toan" className="inline-flex min-h-12 items-center justify-center rounded-tl-[20px] rounded-br-[20px] border border-ivy-dark px-6 font-semibold text-ivy-dark">
+                Tạo tài khoản
+              </Link>
+            </div>
+            <Link href="/gio-hang" className="mt-5 inline-block text-ivy-dark underline">Quay lại giỏ hàng</Link>
           </div>
         ) : (
           <>

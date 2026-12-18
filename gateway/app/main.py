@@ -11,7 +11,7 @@ import secrets
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-from http.cookiejar import CookieJar, DefaultCookiePolicy
+from http.cookiejar import CookieJar
 from dataclasses import dataclass
 from typing import Iterable
 from uuid import UUID
@@ -70,6 +70,13 @@ VISUAL_SEARCH_STATUS_PATH = "/api/v1/visual-search/status"
 NOTIFICATION_STREAM_PATH = "/api/v1/notifications/me/stream"
 VISUAL_SEARCH_GATEWAY_HEADER = "x-visual-search-gateway-token"
 VISUAL_SEARCH_MAX_BODY = 5_242_880 + 65_536
+
+
+class StatelessCookieJar(CookieJar):
+    def extract_cookies(self, response, request):
+        # The browser owns the session; upstream cookies must never be retained
+        # by the shared HTTP client, including on concurrent requests.
+        return None
 
 
 async def _request_body(request: Request) -> bytes:
@@ -285,7 +292,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
     # One client serves every visitor, so it must never remember cookies: a stored
     # upstream session_id would be replayed for other people and they would share a cart.
     client = httpx.AsyncClient(transport=transport, timeout=config.gateway_request_timeout_seconds, follow_redirects=False,
-                               cookies=CookieJar(DefaultCookiePolicy(allowed_domains=[])))
+                               cookies=StatelessCookieJar())
     telemetry_client = httpx.AsyncClient(timeout=2.0) if config.otel_exporter_otlp_endpoint else None
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -347,7 +354,8 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             status_code = 403 if claims else 401
             message = "Visual search pilot access required" if claims else "Authentication required"
             response = JSONResponse({"status": status_code, "message": message, "correlationId": correlation_id}, status_code=status_code)
-        elif (PROTECTED_PATHS.match(request.url.path) or admin_route or authenticated_review_route) and claims is None:
+        elif (PROTECTED_PATHS.match(request.url.path) or admin_route or authenticated_review_route
+              or request.url.path == "/api/v1/cart/claim") and claims is None:
             status_code = 401
             response = JSONResponse({"status": 401, "message": "Authentication required", "correlationId": correlation_id}, status_code=401)
         elif admin_route and not _allows_admin_action(claims["role"], request.method, request.url.path):
@@ -386,7 +394,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                     headers["x-internal-service-token"] = (
                         config.sales_internal_token if upstream_setting == "sales_upstream" else config.catalog_internal_token
                     )
-                if cohort_route:
+                if visual_route and config.visual_search_gateway_token:
                     headers[VISUAL_SEARCH_GATEWAY_HEADER] = config.visual_search_gateway_token
                 request_options = {}
                 if request.url.path == NOTIFICATION_STREAM_PATH:
@@ -395,7 +403,8 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                                                         content=await _request_body(request), **request_options)
                 upstream = await client.send(upstream_request, stream=True)
                 status_code = upstream.status_code
-                response_headers = {key: value for key, value in upstream.headers.items() if key.lower() not in HOP_BY_HOP}
+                response_headers = {key: value for key, value in upstream.headers.items()
+                                    if key.lower() not in HOP_BY_HOP and key.lower() != "set-cookie"}
                 if upstream.is_stream_consumed:
                     response = Response(upstream.content, status_code=status_code, headers=response_headers, media_type=upstream.headers.get("content-type"))
                 else:
@@ -406,6 +415,8 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                         finally:
                             await upstream.aclose()
                     response = StreamingResponse(body(), status_code=status_code, headers=response_headers, media_type=upstream.headers.get("content-type"))
+                for cookie in upstream.headers.get_list("set-cookie"):
+                    response.headers.append("Set-Cookie", cookie)
             except HTTPException as error:
                 status_code = error.status_code
                 response = JSONResponse({"status": status_code, "message": error.detail, "correlationId": correlation_id}, status_code=status_code)
@@ -415,7 +426,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                 response = JSONResponse({"status": 503, "message": "Upstream unavailable", "correlationId": correlation_id}, status_code=503)
         response.headers["X-Correlation-ID"] = correlation_id
         response.headers["traceparent"] = traceparent
-        if visual_route:
+        if visual_route or request.url.path.startswith("/api/v1/cart"):
             response.headers["Cache-Control"] = "private, no-store"
         duration = time.monotonic() - started
         metrics.requests[(request.method, label, status_code)] += 1

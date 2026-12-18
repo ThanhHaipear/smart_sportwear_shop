@@ -1,15 +1,33 @@
 import { apiFetch } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
+import { getAccessToken } from "@/lib/session";
 import type { CartResponse } from "@/modules/cart/types";
 
 export const CART_CHANGED_EVENT = "storefront:cart-changed";
 
-export async function getCart() {
-  const result = await apiFetch<CartResponse>(endpoints.cart);
+let guestCartRequest: Promise<CartResponse> | null = null;
+
+async function fetchCart() {
+  const result = await apiFetch<CartResponse>(endpoints.cart, { cache: "no-store" });
+  return result.data;
+}
+
+export function getCart() {
+  if (getAccessToken()) return fetchCart();
+  if (!guestCartRequest) {
+    guestCartRequest = fetchCart().finally(() => { guestCartRequest = null; });
+  }
+  return guestCartRequest;
+}
+
+export async function claimGuestCart() {
+  if (guestCartRequest) await guestCartRequest.catch(() => undefined);
+  const result = await apiFetch<CartResponse>(`${endpoints.cart}/claim`, { method: "POST" });
   return result.data;
 }
 
 export async function addCartItem(variantId: string, quantity: number) {
+  if (!getAccessToken()) await getCart();
   const result = await apiFetch<CartResponse>(`${endpoints.cart}/items`, {
     method: "POST",
     body: JSON.stringify({ variantId, quantity }),

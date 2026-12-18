@@ -32,8 +32,24 @@ public class PublicCartApi {
     @DeleteMapping("/items/{id}") ApiResponse<Map<String,Object>> remove(@RequestHeader(value="X-User-Id",required=false)UUID user,HttpServletRequest request,HttpServletResponse response,@PathVariable UUID id){
         return ApiResponse.ok(carts.remove(user,session(user,request,response),id));}
 
+    @PostMapping("/claim")
+    ApiResponse<Map<String,Object>> claim(@RequestHeader("X-User-Id") UUID user, HttpServletRequest request, HttpServletResponse response) {
+        var cart = carts.claimGuestCart(user, guestSession(request));
+        response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from("session_id", "").httpOnly(true)
+                .secure(false).sameSite("Lax").path("/").maxAge(0).build().toString());
+        return ApiResponse.ok(cart);
+    }
+
     private String session(UUID user,HttpServletRequest request,HttpServletResponse response){
-        if(user!=null)return null;if(request.getCookies()!=null)for(Cookie cookie:request.getCookies())if("session_id".equals(cookie.getName())&&!cookie.getValue().isBlank())return cookie.getValue();
+        if(user!=null)return null;
+        String guest=guestSession(request);
+        if(guest!=null)return guest;
         String value=UUID.randomUUID().toString();response.addHeader(HttpHeaders.SET_COOKIE,ResponseCookie.from("session_id",value).httpOnly(true).secure(false).sameSite("Lax").path("/").maxAge(2592000).build().toString());return value;
+    }
+
+    private String guestSession(HttpServletRequest request) {
+        if(request.getCookies()!=null)for(Cookie cookie:request.getCookies())
+            if("session_id".equals(cookie.getName())&&!cookie.getValue().isBlank())return cookie.getValue();
+        return null;
     }
 }

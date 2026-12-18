@@ -4,13 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getApiErrorMessage } from "@/lib/api-errors";
-import { setSession } from "@/lib/session";
+import { completeCustomerSignIn } from "@/modules/auth/complete-sign-in";
 import { register } from "@/modules/auth/api";
 
 const labelClass = "mb-2 block text-[13px] font-semibold uppercase tracking-[0.04em] text-ivy-dark";
 const fieldClass = "h-12 w-full border border-ivy-hairline px-4 text-[15px] text-ivy-dark outline-none focus:border-ivy-dark";
 
-export function RegisterPageClient() {
+export function RegisterPageClient({ nextPath = "/tai-khoan" }: { nextPath?: string }) {
   const router = useRouter();
   const [form, setForm] = useState({ fullName: "", email: "", phone: "", password: "", confirmPassword: "" });
   const [loading, setLoading] = useState(false);
@@ -35,9 +35,9 @@ export function RegisterPageClient() {
         phone: form.phone.trim() || undefined,
         password: form.password,
       });
-      setSession(response.tokens);
+      const destination = await completeCustomerSignIn(response.tokens, nextPath);
       setMessage("Tài khoản đã được tạo thành công.");
-      router.push("/tai-khoan");
+      router.push(destination);
     } catch (error) {
       setError(getApiErrorMessage(error, "Đăng ký không thành công."));
     } finally {
@@ -130,7 +130,7 @@ export function RegisterPageClient() {
 
       <p className="mt-6 text-center text-[14px] text-ivy-text">
         Đã có tài khoản?{" "}
-        <Link href="/dang-nhap" className="font-semibold text-ivy-dark underline">Đăng nhập</Link>
+        <Link href={nextPath === "/tai-khoan" ? "/dang-nhap" : `/dang-nhap?next=${encodeURIComponent(nextPath)}`} className="font-semibold text-ivy-dark underline">Đăng nhập</Link>
       </p>
     </>
   );

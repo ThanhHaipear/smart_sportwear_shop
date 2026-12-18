@@ -78,11 +78,17 @@ public class PublicCatalogRepository {
                 select p.id,p.name,p.slug,
                        (select i.secure_url from product_images i where i.product_id=p.id
                          order by i.is_primary desc,i.sort_order,i.id limit 1) thumbnail
-                  from products p where p.status='ACTIVE' and lower(p.name) like lower(:query)
-                 order by case when lower(p.name) like lower(:prefix) then 0 else 1 end,p.name limit 8
-                """).param("query", "%" + normalized + "%").param("prefix", normalized + "%")
+                  from products p where p.status='ACTIVE' and %s like %s
+                 order by case when %s like %s then 0 else 1 end,p.name limit 8
+                """.formatted(foldSql("p.name"), foldSql(":query"), foldSql("p.name"), foldSql(":prefix")))
+                .param("query", "%" + normalized + "%").param("prefix", normalized + "%")
                 .query((rs, row) -> map("id", uuid(rs, "id"), "name", rs.getString("name"),
                         "slug", rs.getString("slug"), "thumbnail", rs.getString("thumbnail"))).list();
+    }
+
+    // PostgreSQL's translate is available without requiring an extension on the database.
+    private static String foldSql(String expression) {
+        return "translate(lower(normalize(" + expression + ", NFC)), 'àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ', 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd')";
     }
 
     public record ProductFilters(String query, String categorySlug, String brandSlug, String gender, String sportType,
@@ -146,14 +152,15 @@ public class PublicCatalogRepository {
 
     private static final String PUBLIC_FILTER = """
                  where p.status='ACTIVE'
-                   and (:query='' or lower(p.name) like lower(:queryLike) or lower(coalesce(p.description,'')) like lower(:queryLike))
+                   and (:query='' or %s like %s or %s like %s)
                    and (:category='' or c.slug=:category) and (:brand='' or b.slug=:brand)
                    and (:gender='' or upper(p.attributes->>'gender')=:gender)
                    and (:sportType='' or upper(p.attributes->>'sportType')=:sportType
                         or jsonb_exists(p.attributes->'sportCodes',:sportType))
                    and (cast(:featured as boolean) is null
                         or (coalesce(lower(p.attributes->>'isFeatured'),'false')='true')=:featured)
-                """;
+                """.formatted(foldSql("p.name"), foldSql(":queryLike"),
+                    foldSql("coalesce(p.description,'')"), foldSql(":queryLike"));
 
     public long productCount(ProductFilters filters) {
         return productFilters(jdbc.sql("""
