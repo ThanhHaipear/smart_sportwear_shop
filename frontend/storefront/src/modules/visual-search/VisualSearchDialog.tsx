@@ -8,7 +8,7 @@ import { getAccessTokenSubject, onSessionChange } from "@/lib/session";
 import { mapProductListItem } from "@/modules/product/mappers";
 import { ProductCard } from "@/modules/product/components/ProductCard";
 import type { VisualSearchResult } from "@/modules/product/types";
-import { getVisualSearchStatus, REGION_LABELS, searchProductsByImage, type VisualSearchRegion, type VisualSearchRegionOption } from "@/modules/visual-search/api";
+import { getVisualSearchStatus, searchProductsByImage, type VisualSearchRegion } from "@/modules/visual-search/api";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_RESULTS = 4;
@@ -73,18 +73,16 @@ function transformCrop(
   ];
 }
 
-async function prepareImage(source: string, region: VisualSearchRegion, fullFrame: boolean): Promise<Blob> {
+async function prepareImage(source: string, region: VisualSearchRegion): Promise<Blob> {
   const image = document.createElement("img");
   image.src = source;
   await image.decode();
   // A compact query image keeps upload and multimodal embedding latency low.
   const canvas = document.createElement("canvas");
-  const [left, top, right, bottom] = fullFrame ? [0, 0, 1, 1] : region;
+  const [left, top, right, bottom] = region;
   const sourceWidth = (right - left) * image.naturalWidth;
   const sourceHeight = (bottom - top) * image.naturalHeight;
-  const scale = fullFrame
-    ? Math.min(1, 1024 / Math.max(sourceWidth, sourceHeight))
-    : 768 / Math.max(sourceWidth, sourceHeight);
+  const scale = 768 / Math.max(sourceWidth, sourceHeight);
   canvas.width = Math.max(1, Math.round(sourceWidth * scale));
   canvas.height = Math.max(1, Math.round(sourceHeight * scale));
   const context = canvas.getContext("2d");
@@ -116,30 +114,20 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
   const requestRef = useRef<AbortController | null>(null);
   const dragRef = useRef<CropDrag | null>(null);
   const [availability, setAvailability] = useState<"checking" | "available" | "unavailable">("checking");
-  const [autoRegion, setAutoRegion] = useState(false);
   const [open, setOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraStream, setCameraStream] = useState<MediaStream>();
   const [facingMode, setFacingMode] = useState<"user" | "environment">("environment");
   const [source, setSource] = useState<string>();
   const [loadedImage, setLoadedImage] = useState<(ImageSize & { source: string })>();
-  const [automatic, setAutomatic] = useState(true);
   const [manualRegion, setManualRegion] = useState<VisualSearchRegion>();
   const [results, setResults] = useState<VisualSearchResult[]>([]);
-  const [detectedRegion, setDetectedRegion] = useState<VisualSearchRegion>();
-  const [regionOptions, setRegionOptions] = useState<VisualSearchRegionOption[]>([]);
-  const [selectedKind, setSelectedKind] = useState<VisualSearchRegionOption["kind"]>();
   const [hasSearched, setHasSearched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const useAutomaticRegion = autoRegion && automatic;
   const imageSize = loadedImage?.source === source ? loadedImage : undefined;
   const crop = imageSize && (manualRegion ?? initialCrop(imageSize));
-  const selectedOption = regionOptions.find((option) => option.kind === selectedKind);
-  const activeRegion = selectedOption?.box ?? detectedRegion;
-  const visibleResults = selectedOption?.products ?? results;
-  const visibleRegion = useAutomaticRegion ? activeRegion : crop;
-  const canEditCrop = !!crop && !hasSearched && !useAutomaticRegion && !busy;
+  const canEditCrop = !!crop && !hasSearched && !busy;
 
   useEffect(() => () => {
     if (source) URL.revokeObjectURL(source);
@@ -157,7 +145,6 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
       void getVisualSearchStatus(request.signal)
         .then((status) => {
           if (!request.signal.aborted) {
-            setAutoRegion(status.autoRegion === true);
             setAvailability(status.enabled && status.available ? "available" : "unavailable");
           }
         })
@@ -231,8 +218,6 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
     if (source) URL.revokeObjectURL(source);
     setSource(URL.createObjectURL(file));
     setLoadedImage(undefined);
-    setAutomatic(true);
-    setDetectedRegion(undefined);
     setResults([]);
     setHasSearched(false);
     setManualRegion(undefined);
@@ -312,18 +297,14 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
     const controller = new AbortController();
     requestRef.current = controller;
     setBusy(true);
-    setDetectedRegion(undefined);
     setHasSearched(false);
     setError(undefined);
     try {
-      const image = await prepareImage(source, crop, useAutomaticRegion);
+      const image = await prepareImage(source, crop);
       if (controller.signal.aborted) return;
-      const { products, region, regionOptions } = await searchProductsByImage(image, MAX_RESULTS, controller.signal, useAutomaticRegion);
+      const { products } = await searchProductsByImage(image, MAX_RESULTS, controller.signal);
       if (controller.signal.aborted) return;
       // Spring owns the final ranking (including the in-stock-first rule).
-      setDetectedRegion(region);
-      setRegionOptions(regionOptions);
-      setSelectedKind(undefined);
       setResults(products.slice(0, MAX_RESULTS));
       setHasSearched(true);
     } catch (cause) {
@@ -343,9 +324,6 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
     setSource(undefined);
     setLoadedImage(undefined);
     setManualRegion(undefined);
-    setDetectedRegion(undefined);
-    setRegionOptions([]);
-    setSelectedKind(undefined);
     setResults([]);
     setHasSearched(false);
     setError(undefined);
@@ -404,10 +382,6 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
   }
 
   function adjustRegion() {
-    if (useAutomaticRegion && activeRegion) setManualRegion(activeRegion);
-    setAutomatic(false);
-    setRegionOptions([]);
-    setSelectedKind(undefined);
     setHasSearched(false);
   }
 
@@ -433,9 +407,7 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
                     ? "Bước 1/3 · Chọn hoặc chụp ảnh"
                     : hasSearched
                       ? "Bước 3/3 · Kết quả tìm kiếm"
-                      : busy && useAutomaticRegion
-                        ? "Bước 2/3 · Đang xác định vùng sản phẩm…"
-                        : "Bước 2/3 · Khoanh vùng sản phẩm"}
+                      : "Bước 2/3 · Khoanh vùng sản phẩm"}
                 </p>
               </div>
               <button type="button" onClick={closeDialog} className="rounded-full p-2 hover:bg-[#f3f3f3]" aria-label="Đóng"><X className="size-5" /></button>
@@ -495,21 +467,15 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
                       })}
                       onError={() => setError("Không thể mở ảnh này. Hãy chọn ảnh khác.")}
                     />
-                    {busy && useAutomaticRegion && (
-                      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden bg-black/25">
-                        <div className="absolute inset-x-0 top-0 h-1/2 border-b-2 border-white bg-linear-to-t from-white/35 to-transparent motion-safe:animate-[visual-search-scan_1.25s_ease-in-out_infinite_alternate]" />
-                      </div>
-                    )}
-                    {visibleRegion && (
+                    {crop && (
                       <div
-                        key={useAutomaticRegion ? "automatic" : "manual"}
                         data-crop-region="true"
                         className={`absolute border-2 border-white shadow-[0_0_0_999px_rgba(0,0,0,.60),inset_0_0_0_1px_rgba(0,0,0,.55)] ${canEditCrop ? "cursor-move active:cursor-grabbing touch-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" : "pointer-events-none motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"}`}
                         style={{
-                          left: `${visibleRegion[0] * 100}%`,
-                          top: `${visibleRegion[1] * 100}%`,
-                          width: `${(visibleRegion[2] - visibleRegion[0]) * 100}%`,
-                          height: `${(visibleRegion[3] - visibleRegion[1]) * 100}%`,
+                          left: `${crop[0] * 100}%`,
+                          top: `${crop[1] * 100}%`,
+                          width: `${(crop[2] - crop[0]) * 100}%`,
+                          height: `${(crop[3] - crop[1]) * 100}%`,
                         }}
                         aria-hidden={!canEditCrop || undefined}
                         role={canEditCrop ? "group" : undefined}
@@ -525,67 +491,32 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
                         ))}
                       </div>
                     )}
-                    {hasSearched && useAutomaticRegion && regionOptions.map((option, index) => {
-                      const [left, top, right, bottom] = option.box;
-                      const selected = selectedKind === option.kind;
-                      const nearby = regionOptions.slice(0, index).filter(({ box }) =>
-                        Math.abs(box[0] - left) < 0.12 && Math.abs(box[1] - top) < 0.08).length;
-                      return (
-                        <div key={option.kind} className="pointer-events-none absolute border border-dashed border-white/80"
-                          style={{ left: `${left * 100}%`, top: `${top * 100}%`, width: `${(right - left) * 100}%`, height: `${(bottom - top) * 100}%` }}>
-                          <button type="button" aria-label={`Chọn vùng ${REGION_LABELS[option.kind]}`} aria-pressed={selected}
-                            onClick={() => setSelectedKind(option.kind)}
-                            className={`pointer-events-auto absolute top-0.5 flex size-7 items-center justify-center rounded-full border border-white text-xs font-semibold focus-visible:outline-2 focus-visible:outline-white ${selected ? "bg-ivy-dark text-white" : "bg-white text-ivy-dark"}`}
-                            style={{ left: 2 + nearby * 29 }}>
-                            {index + 1}
-                          </button>
-                        </div>
-                      );
-                    })}
                   </div>
                   {hasSearched && <figcaption className="px-2 pb-1 text-center text-sm font-medium text-ivy-text">
-                    {useAutomaticRegion ? selectedOption ? `Vùng gợi ý · ${REGION_LABELS[selectedOption.kind]}` : detectedRegion ? "Vùng sản phẩm hệ thống đã chọn" : "Chưa xác định được vùng riêng. Đã tìm bằng toàn ảnh." : "Vùng bạn đã chọn để tìm"}
+                    Vùng bạn đã chọn để tìm
                   </figcaption>}
                 </figure>
                 {!hasSearched ? <div className="flex flex-col justify-center gap-5">
-                  {autoRegion && (
-                    <label className="flex items-center gap-2 text-sm text-ivy-text">
-                      <input type="checkbox" checked={useAutomaticRegion} onChange={(e) => setAutomatic(e.target.checked)} disabled={busy} className="size-4 accent-[#221f20]" />
-                      Tự động chọn vùng sản phẩm
-                    </label>
-                  )}
                   <p className="rounded-lg bg-[#f3f3f3] px-3 py-2.5 text-sm text-ivy-text">
-                    {useAutomaticRegion
-                      ? "Bấm tìm để hệ thống quét ảnh và khoanh vùng sản phẩm."
-                      : <><span className="font-semibold text-ivy-dark">Chỉ phần sáng trong khung được dùng để tìm.</span> Kéo bên trong khung để di chuyển, kéo các góc hoặc cạnh để chỉnh kích thước.</>}
+                    <span className="font-semibold text-ivy-dark">Chỉ phần sáng trong khung được dùng để tìm.</span>{" "}
+                    Kéo bên trong khung để di chuyển, kéo các góc hoặc cạnh để chỉnh kích thước.
                   </p>
-                  <button type="button" onClick={submit} disabled={busy || !imageSize} className="flex h-11 items-center justify-center gap-2 rounded-tl-xl rounded-br-xl bg-ivy-dark px-5 text-sm font-semibold text-white disabled:opacity-60">{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Search className="size-4" />}{busy ? useAutomaticRegion ? "Đang quét ảnh…" : "Đang tìm kiếm..." : error ? "Thử lại" : useAutomaticRegion ? "Quét và tìm sản phẩm" : "Tìm trong vùng đã chọn"}</button>
+                  <button type="button" onClick={submit} disabled={busy || !crop} className="flex h-11 items-center justify-center gap-2 rounded-tl-xl rounded-br-xl bg-ivy-dark px-5 text-sm font-semibold text-white disabled:opacity-60">{busy ? <LoaderCircle className="size-4 animate-spin" /> : <Search className="size-4" />}{busy ? "Đang tìm kiếm..." : error ? "Thử lại" : "Tìm trong vùng đã chọn"}</button>
                   {busy ? <button type="button" onClick={cancelSearch} className="h-10 border border-ivy-hairline px-5 text-sm text-ivy-text hover:bg-[#fafafa]">Hủy tìm kiếm</button> : null}
                   <button type="button" onClick={() => startCamera()} disabled={busy} className="flex h-10 items-center justify-center gap-2 border border-ivy-hairline text-sm text-ivy-text hover:bg-[#fafafa] disabled:opacity-60"><Camera className="size-4" />Chụp lại bằng camera</button>
                   <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className="h-10 border border-ivy-hairline text-sm text-ivy-text hover:bg-[#fafafa]">Chọn ảnh khác</button>
                 </div> : <div className="min-w-0">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-ivy-text" aria-live="polite">Tìm thấy <strong>{visibleResults.length}</strong> sản phẩm tương tự</p>
+                  <p className="text-sm text-ivy-text" aria-live="polite">Tìm thấy <strong>{results.length}</strong> sản phẩm tương tự</p>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" onClick={adjustRegion} className="border border-ivy-hairline px-4 py-2 text-sm hover:bg-[#fafafa]">Chỉnh vùng tìm kiếm</button>
                     <button type="button" onClick={submit} disabled={busy} className="border border-ivy-hairline px-4 py-2 text-sm hover:bg-[#fafafa] disabled:opacity-60">Thử lại ảnh này</button>
                     <button type="button" onClick={reset} disabled={busy} className="border border-ivy-hairline px-4 py-2 text-sm hover:bg-[#fafafa] disabled:opacity-60">Tìm bằng ảnh khác</button>
                   </div>
                 </div>
-                {regionOptions.length > 0 && (
-                  <div aria-label="Tìm theo vùng" role="group" className="mb-5 flex flex-wrap gap-2">
-                    <button type="button" aria-pressed={!selectedKind} onClick={() => setSelectedKind(undefined)} className="rounded-full border border-ivy-hairline px-3 py-1.5 text-sm aria-pressed:bg-ivy-dark aria-pressed:text-white">Nổi bật</button>
-                    {regionOptions.map((option, index) => (
-                      <button key={option.kind} type="button" aria-pressed={selectedKind === option.kind} onClick={() => setSelectedKind(option.kind)}
-                        className="rounded-full border border-ivy-hairline px-3 py-1.5 text-sm aria-pressed:bg-ivy-dark aria-pressed:text-white">
-                        {index + 1}. {REGION_LABELS[option.kind]}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {visibleResults.length > 0 ? (
+                {results.length > 0 ? (
                   <div className="grid grid-cols-2 gap-x-5 gap-y-10">
-                    {visibleResults.map((result) => {
+                    {results.map((result) => {
                       const product = mapProductListItem({ ...result.product, thumbnail: result.matchedImageUrl || result.product.thumbnail });
                       return (
                         <div
@@ -602,7 +533,7 @@ export function VisualSearchDialog({ trigger }: { trigger?: (open: () => void) =
                   </div>
                 ) : (
                   <div className="rounded-xl bg-[#fafafa] px-6 py-16 text-center text-sm text-ivy-text-muted">
-                    {selectedKind === "uniforms" ? "Chưa tìm thấy sản phẩm bán theo bộ phù hợp với vùng này." : "Không tìm thấy sản phẩm tương tự. Hãy thử ảnh rõ hơn hoặc chỉnh khung sát vào sản phẩm."}
+                    Không tìm thấy sản phẩm tương tự. Hãy thử ảnh rõ hơn hoặc chỉnh khung sát vào sản phẩm.
                   </div>
                 )}
                 </div>}

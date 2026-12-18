@@ -168,16 +168,6 @@ async function verifyUploadCropAndOrder() {
 
 async function verifySelectedRegionMatchesUpload() {
   const uploads = [];
-  let finishScan;
-  const scanning = new Promise((resolve) => { finishScan = resolve; });
-  const queryRegion = [0.55, 0.2, 0.92, 0.8];
-  const queryRegions = [
-    { kind: "tops", box: queryRegion, products: results },
-    { kind: "bottoms", box: [0.1, 0.2, 0.5, 0.8], products: [result("shorts", 0.82)] },
-    { kind: "uniforms", box: [0.1, 0.1, 0.8, 0.8], products: [] },
-    { kind: "accessory-socks", box: [0.6, 0.5, 0.9, 0.9], products: [result("socks", 0.78)] },
-    { kind: "accessory-guards", box: [0.6, 0.5, 0.9, 0.9], products: [result("guard", 0.76)] },
-  ];
   const { context, page } = await newPage({
     autoRegion: true,
     searchHandler: async (route) => {
@@ -189,12 +179,15 @@ async function verifySelectedRegionMatchesUpload() {
         autoRegion: new URL(request.url()).searchParams.get("autoRegion"),
         image: Buffer.from(await form.get("image").arrayBuffer()).toString("base64"),
       });
-      const automatic = uploads.at(-1).autoRegion === "true";
-      if (automatic) await scanning;
       await fulfillJson(route, 200, {
         success: true,
-        data: automatic ? results : [],
-        ...(automatic ? { meta: { queryRegion, queryRegions } } : {}),
+        data: results,
+        // An older backend may still advertise automatic metadata. The
+        // storefront must keep the crop selected by the shopper.
+        meta: {
+          queryRegion: [0.1, 0.1, 0.4, 0.4],
+          queryRegions: [{ kind: "bottoms", box: [0.1, 0.1, 0.4, 0.4], products: [result("shorts", 0.82)] }],
+        },
       });
     },
   });
@@ -216,9 +209,7 @@ async function verifySelectedRegionMatchesUpload() {
       mimeType: "image/png",
       buffer: Buffer.from(png, "base64"),
     });
-    const automatic = dialog.getByRole("checkbox", { name: "Tự động chọn vùng sản phẩm" });
-    await expect(automatic).toBeChecked();
-    await automatic.uncheck();
+    await expect(dialog.getByRole("checkbox", { name: "Tự động chọn vùng sản phẩm" })).toHaveCount(0);
     await expect(dialog.getByText("Bước 2/3 · Khoanh vùng sản phẩm")).toBeVisible();
     const preview = dialog.getByRole("img", { name: "Ảnh xem trước để tìm kiếm" });
     const frame = dialog.locator('[data-crop-region="true"]');
@@ -247,34 +238,24 @@ async function verifySelectedRegionMatchesUpload() {
     expect(uploads).toHaveLength(0);
     await dialog.getByRole("button", { name: "Tìm trong vùng đã chọn" }).click();
     await expect(dialog.getByText("Bước 3/3 · Kết quả tìm kiếm")).toBeVisible();
+    await expect(dialog.getByText("Vùng bạn đã chọn để tìm")).toBeVisible();
+    await expect(dialog.getByRole("group", { name: "Tìm theo vùng" })).toHaveCount(0);
+    await expect(dialog.locator('a[href*="/sanpham/backend-first"]').first()).toBeVisible();
+    await expect(dialog.locator('a[href*="/sanpham/shorts"]')).toHaveCount(0);
     await dialog.getByRole("button", { name: "Chỉnh vùng tìm kiếm" }).click();
     await expect(frame).toBeVisible();
     expect(await frame.boundingBox()).toEqual(frameBox);
-    await automatic.check();
-    await expect(frame).toHaveCount(0);
-    await dialog.getByRole("button", { name: "Quét và tìm sản phẩm" }).click();
-    await expect(dialog.getByText("Bước 2/3 · Đang xác định vùng sản phẩm…")).toBeVisible();
-    const scanAnimation = preview.locator("..").locator('[aria-hidden="true"] > div');
-    await expect(scanAnimation).toBeVisible();
-    expect(await scanAnimation.evaluate((element) => getComputedStyle(element).animationName)).toBe("visual-search-scan");
-    finishScan();
-    await expect(dialog.getByRole("button", { name: "Chỉnh vùng tìm kiếm" })).toBeVisible();
-    await expect(dialog.getByText("Vùng sản phẩm hệ thống đã chọn")).toBeVisible();
-    const focusedPreview = await preview.boundingBox();
-    const focusedRegion = await frame.boundingBox();
-    expect(focusedRegion.x - focusedPreview.x).toBeCloseTo(focusedPreview.width * queryRegion[0], 1);
-    await expect(dialog.locator('a[href*="/sanpham/backend-first"]').first()).toBeVisible();
-    const options = dialog.getByRole("group", { name: "Tìm theo vùng" });
-    await options.getByRole("button", { name: "2. Quần", exact: true }).click();
-    await expect(dialog.locator('a[href*="/sanpham/shorts"]').first()).toBeVisible();
-    await options.getByRole("button", { name: "3. Vớ", exact: true }).click();
-    await expect(dialog.locator('a[href*="/sanpham/socks"]').first()).toBeVisible();
-    await dialog.getByRole("button", { name: "Chọn vùng Miếng bảo vệ ống đồng" }).click();
-    await expect(dialog.locator('a[href*="/sanpham/guard"]').first()).toBeVisible();
-    await expect(options.getByRole("button", { name: /Cả bộ/ })).toHaveCount(0);
-    expect(uploads.map((upload) => upload.autoRegion)).toEqual([null, "true"]);
+    await dragBy(page, frame, -imageBox.width, 0);
+    await expect.poll(async () => Math.abs((await frame.boundingBox()).x - imageBox.x)).toBeLessThan(2);
+    expect(uploads).toHaveLength(1);
+    await dialog.getByRole("button", { name: "Tìm trong vùng đã chọn" }).click();
+    await expect(dialog.getByText("Bước 3/3 · Kết quả tìm kiếm")).toBeVisible();
+    await dialog.getByRole("button", { name: "Thử lại ảnh này" }).click();
+    await expect(dialog.getByText("Bước 3/3 · Kết quả tìm kiếm")).toBeVisible();
+    expect(uploads.map((upload) => upload.autoRegion)).toEqual([null, null, null]);
+    expect(uploads[2].image).toEqual(uploads[1].image);
 
-    const [manual, auto] = await page.evaluate(async (images) => Promise.all(images.map(async ({ image }) => {
+    const [blueCrop, redCrop] = await page.evaluate(async (images) => Promise.all(images.map(async ({ image }) => {
       const query = new Image();
       query.src = `data:image/jpeg;base64,${image}`;
       await query.decode();
@@ -288,28 +269,22 @@ async function verifySelectedRegionMatchesUpload() {
         leftPixel: [...drawing.getImageData(0, 0, 1, 1).data],
         rightPixel: [...drawing.getImageData(canvas.width - 1, 0, 1, 1).data],
       };
-    })), uploads);
-    expect(Math.max(...manual.size)).toBe(768);
-    expect(Math.abs(manual.size[0] / manual.size[1] - frameBox.width / frameBox.height)).toBeLessThan(0.01);
-    expect(manual.leftPixel[2]).toBeGreaterThan(245);
-    expect(manual.rightPixel[2]).toBeGreaterThan(245);
-    expect(auto.size).toEqual([480, 240]);
-    expect(auto.leftPixel[0]).toBeGreaterThan(245);
-    expect(auto.rightPixel[2]).toBeGreaterThan(245);
-    await dialog.getByRole("button", { name: "Chỉnh vùng tìm kiếm" }).click();
-    const adjustedImage = await preview.boundingBox();
-    const adjustedFrame = await frame.boundingBox();
-    expect(Math.abs(adjustedFrame.width / adjustedImage.width - 0.3)).toBeLessThan(0.01);
-    expect(Math.abs(adjustedFrame.height / adjustedImage.height - 0.4)).toBeLessThan(0.01);
+    })), uploads.slice(0, 2));
+    expect(Math.max(...blueCrop.size)).toBe(768);
+    expect(Math.abs(blueCrop.size[0] / blueCrop.size[1] - frameBox.width / frameBox.height)).toBeLessThan(0.01);
+    expect(blueCrop.leftPixel[2]).toBeGreaterThan(245);
+    expect(blueCrop.rightPixel[2]).toBeGreaterThan(245);
+    expect(redCrop.size).toEqual(blueCrop.size);
+    expect(redCrop.leftPixel[0]).toBeGreaterThan(245);
+    expect(redCrop.rightPixel[0]).toBeGreaterThan(245);
     await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
     const reopened = await openDialog(page);
     await expect(reopened.getByText("Bước 1/3 · Chọn hoặc chụp ảnh")).toBeVisible();
-    expect(uploads).toHaveLength(2);
+    expect(uploads).toHaveLength(3);
     report.desktop.push("selection-before-search", "reopen-at-image-picker");
-    report.desktop.push("visible-crop-matches-upload", "automatic-full-image");
-    report.desktop.push("switch-search-regions");
+    report.desktop.push("visible-crop-matches-upload", "manual-only-with-auto-region-advertised");
+    report.desktop.push("adjust-and-retry-selected-region");
   } finally {
-    finishScan();
     await context.close();
   }
 }
