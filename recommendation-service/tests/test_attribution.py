@@ -65,6 +65,47 @@ def test_account_list_belongs_to_that_account():
     assert http.post(URL, json=click, headers={"X-User-Id": owner}).json()["accepted"] is True
 
 
+@pytest.mark.parametrize("anonymous_id", [None, "shared-browser"])
+def test_account_list_rejects_other_account_after_owner_feedback(anonymous_id):
+    repo = MemoryRepository()
+    http = client(repo)
+    owner, intruder = str(uuid4()), str(uuid4())
+    request_id, products = serve(repo, user_ref=owner)
+    first = event(IMPRESSION, request_id, products[0], anonymousId=anonymous_id, userRef=owner)
+    assert http.post(URL, json=first, headers={"X-User-Id": owner}).json()["accepted"] is True
+    foreign = event(CLICK, request_id, products[0], anonymousId=anonymous_id, userRef=intruder)
+    rejected(http.post(URL, json=foreign, headers={"X-User-Id": intruder}), "another user")
+    assert len(repo.interactions) == 1
+
+
+def test_guest_list_cannot_be_claimed_by_two_authenticated_accounts():
+    repo = MemoryRepository()
+    http = client(repo)
+    request_id, products = serve(repo)
+    owner, intruder = str(uuid4()), str(uuid4())
+    first = event(IMPRESSION, request_id, products[0], anonymousId=None, userRef=owner)
+    assert http.post(URL, json=first, headers={"X-User-Id": owner}).json()["accepted"] is True
+    foreign = event(CLICK, request_id, products[0], anonymousId=None, userRef=intruder)
+    rejected(http.post(URL, json=foreign, headers={"X-User-Id": intruder}), "another user")
+
+
+def test_demo_and_real_feedback_are_deduplicated_independently():
+    repo = MemoryRepository()
+    http = client(repo, interaction_demo_enabled=True)
+    request_id, products = serve(repo)
+    product = products[0]
+    for data_source in ("DEMO", "REAL"):
+        impression = event(IMPRESSION, request_id, product, dataSource=data_source)
+        assert http.post(URL, json=impression).json()["accepted"] is True
+        duplicate = event(IMPRESSION, request_id, product, dataSource=data_source)
+        assert http.post(URL, json=duplicate).json()["accepted"] is False
+    assert http.post(URL, json=event(CLICK, request_id, product, dataSource="DEMO")).json()["accepted"] is True
+    assert http.post(URL, json=event(CART, request_id, product, dataSource="REAL")).json()["accepted"] is True
+    assert repo.interactions[-1].request_id is None
+    assert repo.recommendation_funnel("DEMO")[0]["clicks"] == 1
+    assert repo.recommendation_funnel("REAL")[0]["clicks"] == 0
+
+
 @pytest.mark.parametrize("event_type", [IMPRESSION, CLICK])
 def test_repeated_feedback_is_stored_once(shop, event_type):
     repo, http, request_id, products = shop

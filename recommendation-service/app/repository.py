@@ -75,7 +75,7 @@ class MemoryRepository:
             processed.add(event.event_id)
             if event.request_id is not None:
                 served = self._served(event.request_id)
-                history = [Recorded(e.anonymous_id, e.user_ref, e.product_id, e.event_type) for e in stored
+                history = [Recorded(e.anonymous_id, e.user_ref, e.product_id, e.event_type, e.data_source) for e in stored
                            if e.request_id == event.request_id and e.event_type in ATTRIBUTED_TYPES]
                 event = attribute(event, served, history, verified_user_id)
                 if event is None: continue
@@ -194,7 +194,7 @@ class PostgresRepository:
                     event = attribute(event, self._served(connection, event.request_id),
                                       self._recorded(connection, event.request_id), verified_user_id)
                     if event is None: continue
-                    connection.execute("insert into user_interactions(event_id,occurred_at,user_ref,anonymous_id,event_type,product_id,variant_id,request_id,source,data_source,metadata) values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (event.event_id,event.occurred_at,event.user_ref,event.anonymous_id,event.event_type,event.product_id,event.variant_id,event.request_id,event.source,event.data_source,json.dumps(event.metadata)))
+                connection.execute("insert into user_interactions(event_id,occurred_at,user_ref,anonymous_id,event_type,product_id,variant_id,request_id,source,data_source,metadata) values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (event.event_id,event.occurred_at,event.user_ref,event.anonymous_id,event.event_type,event.product_id,event.variant_id,event.request_id,event.source,event.data_source,json.dumps(event.metadata)))
                 accepted += 1
         return accepted
     def _served(self, connection, request_id):
@@ -203,7 +203,7 @@ class PostgresRepository:
         rows = connection.execute("select product_id,rank,reason_code from recommendation_items where request_id=%s", (request_id,)).fetchall()
         return ServedList(head[0], head[1], {product_id: (rank, algorithm) for product_id, rank, algorithm in rows})
     def _recorded(self, connection, request_id):
-        rows = connection.execute("select anonymous_id,user_ref,product_id,event_type from user_interactions where request_id=%s and event_type=any(%s)",
+        rows = connection.execute("select anonymous_id,user_ref,product_id,event_type,data_source from user_interactions where request_id=%s and event_type=any(%s)",
                                   (request_id, sorted(ATTRIBUTED_TYPES))).fetchall()
         return [Recorded(*row) for row in rows]
     def recommendation_funnel(self, data_source):

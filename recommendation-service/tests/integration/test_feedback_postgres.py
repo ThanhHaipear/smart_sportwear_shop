@@ -17,7 +17,7 @@ psycopg = pytest.importorskip("psycopg")
 from app.repository import PostgresRepository  # noqa: E402
 from app.schemas import ProductSnapshot  # noqa: E402
 from tests.test_attribution import CART, CLICK, IMPRESSION, URL, event  # noqa: E402
-from tests.test_contracts import BATCH_URL, client, serve  # noqa: E402
+from tests.test_contracts import BATCH_URL, browser_event, client, serve  # noqa: E402
 
 ADMIN_URL = os.environ.get("RECO_TEST_ADMIN_URL", "")
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
@@ -100,3 +100,42 @@ def test_concurrent_duplicates_are_counted_once(repo, http):
         [t.join() for t in threads]
         assert results.count(True) == 1, results
         assert len(rows(repo, request_id)) == 1
+
+
+@pytest.mark.parametrize("event_type", ["VIEW", "WISHLIST", CART])
+def test_unattributed_interaction_is_persisted(repo, http, event_type):
+    body = browser_event(event_type, **session())
+    assert http.post(URL, json=body).json()["accepted"] is True
+    assert http.post(URL, json=body).json()["accepted"] is False
+    with repo.connection() as connection:
+        stored = connection.execute(
+            "select event_type,request_id from user_interactions where event_id=%s",
+            (body["eventId"],),
+        ).fetchall()
+    assert stored == [(event_type, None)]
+
+
+def test_account_feedback_cannot_be_claimed_by_other_account(repo, http):
+    owner, intruder = str(uuid4()), str(uuid4())
+    request_id, products = serve(repo, user_ref=owner)
+    first = event(IMPRESSION, request_id, products[0], anonymousId=None, userRef=owner)
+    assert http.post(URL, json=first, headers={"X-User-Id": owner}).json()["accepted"] is True
+    foreign = event(CLICK, request_id, products[0], anonymousId=None, userRef=intruder)
+    assert http.post(URL, json=foreign, headers={"X-User-Id": intruder}).status_code == 422
+    assert len(rows(repo, request_id)) == 1
+
+
+def test_demo_feedback_does_not_suppress_real_feedback(repo, http):
+    request_id, products = serve(repo)
+    who = session()
+    for source in ("DEMO", "REAL"):
+        body = event(IMPRESSION, request_id, products[0], **(who | {"dataSource": source}))
+        assert http.post(URL, json=body).json()["accepted"] is True
+        duplicate = event(IMPRESSION, request_id, products[0], **(who | {"dataSource": source}))
+        assert http.post(URL, json=duplicate).json()["accepted"] is False
+    with repo.connection() as connection:
+        stored = connection.execute(
+            "select data_source from user_interactions where request_id=%s order by data_source",
+            (request_id,),
+        ).fetchall()
+    assert stored == [("DEMO",), ("REAL",)]

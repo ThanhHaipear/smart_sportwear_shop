@@ -39,7 +39,7 @@ export type AdminOrderResponse = {
   totalAmount: number;
   note: string | null;
   internalNote: string | null;
-  cancellationRequestedBy: "CUSTOMER" | "STAFF" | null;
+  cancellationRequestedBy: "CUSTOMER" | "STAFF" | "SYSTEM" | null;
   cancellationReason: string | null;
   cancellationRequestedAt: string | null;
   items: OrderItemResponse[];

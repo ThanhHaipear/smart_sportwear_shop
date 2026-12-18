@@ -34,6 +34,7 @@ class Recorded:
     user_ref: str | None
     product_id: UUID | None
     event_type: str
+    data_source: str
 
 
 def attribute(event: InteractionEvent, served: ServedList | None, history: list[Recorded],
@@ -47,17 +48,26 @@ def attribute(event: InteractionEvent, served: ServedList | None, history: list[
         raise InvalidAttribution("requestId does not match a served recommendation")
     if event.product_id not in served.items:
         raise InvalidAttribution("productId was not part of this recommendation")
-    same_session = any(r.anonymous_id == event.anonymous_id or (r.user_ref and r.user_ref == event.user_ref)
-                       for r in history)
     # A list served to an account belongs to it. A guest list is bound to the first session that reports it.
-    if served.user_ref and served.user_ref != (verified_user_id or "").strip() and not same_session:
-        raise InvalidAttribution("requestId belongs to another user")
-    if history and not same_session:
-        raise InvalidAttribution("requestId belongs to another session")
+    if served.user_ref:
+        if served.user_ref != (verified_user_id or "").strip():
+            raise InvalidAttribution("requestId belongs to another user")
+    elif history:
+        recorded_users = {r.user_ref for r in history if r.user_ref}
+        if event.user_ref and recorded_users and event.user_ref not in recorded_users:
+            raise InvalidAttribution("requestId belongs to another user")
+        same_session = any(
+            (event.anonymous_id is not None and r.anonymous_id == event.anonymous_id)
+            or (event.user_ref is not None and r.user_ref == event.user_ref)
+            for r in history
+        )
+        if not same_session:
+            raise InvalidAttribution("requestId belongs to another session")
     if event.event_type in LIST_FEEDBACK_TYPES and event.source != SOURCE_BY_CONTEXT.get(served.context_type):
         raise InvalidAttribution("source does not match the served recommendation")
 
-    done = {r.event_type for r in history if r.product_id == event.product_id}
+    done = {r.event_type for r in history
+            if r.product_id == event.product_id and r.data_source == event.data_source}
     if event.event_type in done:
         return None
     if event.event_type == "ADD_TO_CART" and "RECOMMENDATION_CLICK" not in done:
