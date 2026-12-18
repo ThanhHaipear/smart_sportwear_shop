@@ -74,6 +74,16 @@ def test_cost_and_attempt_budgets_never_reclaim_failed_reservations():
     assert low.attempts==0
 
 
+def test_uncapped_request_counts_preserve_cumulative_monetary_admission():
+    budget = SpendBudget(max_attempts=None, max_http_requests=None, max_usd=.001,
+                         attempts=81, http_requests=172, reserved_usd=.0005)
+    budget.reserve(2500, .1, .5)
+    budget.http()
+    assert (budget.attempts, budget.http_requests) == (82, 173)
+    with pytest.raises(SecurityStop, match='inference_or_cost_budget_exhausted'):
+        budget.reserve(2500, .1, .5)
+
+
 @pytest.mark.parametrize('tokens',[None,-1,True,2501])
 def test_invalid_or_excessive_input_tokens_block(tokens):
     with pytest.raises(SecurityStop):SpendBudget().reserve(tokens,3,15)

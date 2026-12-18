@@ -168,8 +168,8 @@ def approved_anthropic_body(case, model, max_tokens, secrets=()):
 
 @dataclass
 class SpendBudget:
-    max_attempts: int = 24
-    max_http_requests: int = 50
+    max_attempts: int | None = 24
+    max_http_requests: int | None = 50
     max_usd: float = 1.0
     max_input_tokens: int = 2500
     max_output_tokens: int = 384
@@ -178,13 +178,14 @@ class SpendBudget:
     reserved_usd: float = 0
 
     def __post_init__(self):
-        if not (1 <= self.max_attempts <= 100 and 1 <= self.max_http_requests <= 250
+        if not ((self.max_attempts is None or 1 <= self.max_attempts <= 100)
+                and (self.max_http_requests is None or 1 <= self.max_http_requests <= 250)
                 and 0 < self.max_usd <= 5 and math.isfinite(self.max_usd)
                 and 1 <= self.max_input_tokens <= 10000 and 32 <= self.max_output_tokens <= 1024):
             raise ValueError('invalid_benchmark_limits')
 
     def http(self):
-        if self.http_requests >= self.max_http_requests:
+        if self.max_http_requests is not None and self.http_requests >= self.max_http_requests:
             raise SecurityStop('http_request_budget_exhausted')
         self.http_requests += 1
 
@@ -196,7 +197,8 @@ class SpendBudget:
         # Count API preflight checks admission; reserve the full input allowance,
         # not the possibly smaller estimate. Failed-attempt reservations remain.
         amount = (self.max_input_tokens * input_rate + self.max_output_tokens * output_rate) / 1_000_000
-        if self.attempts >= self.max_attempts or self.reserved_usd + amount > self.max_usd:
+        if ((self.max_attempts is not None and self.attempts >= self.max_attempts)
+                or self.reserved_usd + amount > self.max_usd):
             raise SecurityStop('inference_or_cost_budget_exhausted')
         self.attempts += 1
         self.reserved_usd += amount  # never reclaim failed-attempt reservations
