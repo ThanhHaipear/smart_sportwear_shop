@@ -9,6 +9,7 @@ from app.retrieval.product.parser.query_parser import folded_text_with_positions
 from app.memory import context_resolver
 from app.observability.trace_logger import get_logger
 from app.retrieval.product.parser.sku_parser import extract_sku
+from app.services.knowledge_search_service import PAYMENT_METHOD_PATTERN, policy_sections
 
 logger = get_logger(__name__)
 
@@ -37,10 +38,13 @@ _KNOWLEDGE_KW = frozenset({
 _POLICY_TERMS = '|'.join(re.escape(normalize_text(phrase))
                          for phrase in sorted(_KNOWLEDGE_KW, key=lambda phrase: (-len(phrase), phrase)))
 _POLICY_CUE = re.compile(
-    r'\b(?:(?:cho(?: (?:minh|toi|em))? hoi|(?:(?:shop|ben minh) )?(?:tinh|thu)) )?'
-    rf'(?:{_POLICY_TERMS})\b'
+    r'\b(?:(?:cho(?: (?:minh|toi|em))? hoi|(?:(?:shop|ben minh) )?(?:tinh|thu)|co(?: the)?) )?'
+    rf'(?:{PAYMENT_METHOD_PATTERN}|{_POLICY_TERMS}|'
+    r'doi (?:sang )?(?:size|co|kich co)(?=.*\b(?:duoc|chinh sach|thu tuc|quy trinh|gui|phi|khong vua|mac chat|mac rong)\b))\b'
 )
-_PRODUCT_REQUEST = re.compile(r'\b(?:tim|muon (?:mua|xem)|can mua|goi y|cho (?:minh|toi|em) xem)\b')
+_PRODUCT_REQUEST_TERMS = r'tim|muon (?:mua|xem)|can mua|goi y|cho (?:minh|toi|em) xem'
+_PRODUCT_REQUEST = re.compile(rf'\b(?:{_PRODUCT_REQUEST_TERMS}|co (?:hang )?khong|con hang(?: khong)?|shop co|co ban)\b')
+_PRODUCT_AFTER_POLICY = re.compile(rf'\b(?:roi|sau do|dong thoi|con)\s+(?P<product>(?:{_PRODUCT_REQUEST_TERMS})\b.*)')
 _PRODUCT_NOUNS = frozenset({
     "áo", "quần", "giày", "dép", "phụ kiện", "balo", "túi", "tất", "vớ", "bóng", "vợt",
 })
@@ -49,10 +53,33 @@ _PRODUCT_TOOLS = frozenset({
 })
 
 
+def _compound_product_query(message: str) -> str | None:
+    """Extract the shopping clauses from a combined product and policy question."""
+    # Keep decimal prices such as 1,3 triệu intact.
+    clauses = [part.strip() for part in re.split(r'[;!?]\s*|,(?!\d)\s*|\s+(?:và|va)\s+', message, flags=re.I) if part.strip()]
+    product_clauses = []
+    has_policy = False
+    for clause in clauses:
+        folded, positions = folded_text_with_positions(clause)
+        cue = _POLICY_CUE.search(folded)
+        if cue or policy_sections(folded):
+            has_policy = True
+            if cue and _PRODUCT_REQUEST.search(folded[:cue.start()]):
+                product_clauses.append(clause[:positions[cue.start()]].rstrip(' ,.;:'))
+            # Only an explicit request after a connector starts a new clause.
+            suffix = _PRODUCT_AFTER_POLICY.search(folded, cue.end()) if cue else None
+            if suffix:
+                product_clauses.append(clause[positions[suffix.start('product')]:])
+        else:
+            product_clauses.append(clause)
+    query = ', '.join(product_clauses)
+    if has_policy and _PRODUCT_REQUEST.search(normalize_text(query)):
+        return query
+    return None
+
+
 def _detect_secondary_tools(primary_tool: str, state: AgentState) -> list[dict]:
     """Whitelist-only: pair a product tool with knowledge (or vice-versa) for compound queries."""
-    from app.services.knowledge_search_service import policy_sections
-
     message = state['message']
     text = normalize_text(message)
     if primary_tool in _PRODUCT_TOOLS and (policy_sections(text) or _POLICY_CUE.search(text)):
@@ -61,24 +88,8 @@ def _detect_secondary_tools(primary_tool: str, state: AgentState) -> list[dict]:
     if primary_tool == "answer_knowledge":
         from app.memory.shopping_request import merged_query
 
-        # Split clauses without treating the comma in a price such as 1,3 triệu as a separator.
-        clauses = [part.strip() for part in re.split(r'[;!?]\s*|,(?!\d)\s*|\s+(?:và|va)\s+', message, flags=re.I) if part.strip()]
-        product_clauses = []
-        has_policy = False
-        for clause in clauses:
-            folded, positions = folded_text_with_positions(clause)
-            cue = _POLICY_CUE.search(folded)
-            if cue or policy_sections(folded):
-                has_policy = True
-                if cue and _PRODUCT_REQUEST.search(folded[:cue.start()]):
-                    prefix = clause[:positions[cue.start()]].rstrip(' ,.;:')
-                    product_clauses.append(prefix)
-            else:
-                product_clauses.append(clause)
-        if not has_policy:
-            return []
-        query = ', '.join(product_clauses)
-        if not _PRODUCT_REQUEST.search(normalize_text(query)):
+        query = _compound_product_query(message)
+        if query is None:
             return []
         parsed = merged_query(query, state.get('session_context') or {})
         if parsed.product_type or parsed.brand or any(re.search(rf'\b{noun}\b', query.lower()) for noun in _PRODUCT_NOUNS):
@@ -249,6 +260,16 @@ async def tool_selector_node(state: AgentState) -> dict:
     args = _build_tool_args(intent, state)
 
     secondary = _detect_secondary_tools(tool, state) if tool != "none" else []
+    output = {"selected_tool": tool, "tool_args": args, "secondary_tools": secondary}
+    if secondary and tool in {"search_products", "recommend_products"}:
+        query = _compound_product_query(state["message"])
+        if query is not None and state.get('shopping_understanding_status') != 'accepted':
+            from app.memory.shopping_request import merged_query
+            parsed = merged_query(query, state.get('session_context') or {})
+            args['query'] = parsed.raw
+            output['parsed_query'] = asdict(parsed)
+            if tool == 'search_products':
+                args['parsed_query'] = output['parsed_query']
     if secondary:
         logger.info(
             f"[{state['session_id']}] tool_selected | tool={tool} intent={intent} "
@@ -257,4 +278,4 @@ async def tool_selector_node(state: AgentState) -> dict:
     else:
         logger.info(f"[{state['session_id']}] tool_selected | tool={tool} intent={intent}")
 
-    return {"selected_tool": tool, "tool_args": args, "secondary_tools": secondary}
+    return output

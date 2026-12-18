@@ -131,7 +131,7 @@ async def test_result_count_question_preserves_the_shopping_request(http_client,
     assert "lượt vừa rồi mình tìm được 1 mẫu phù hợp" in answer["reply"]
     assert "mẫu tương tự" in answer["reply"]
     assert search_api_client.search_products.await_count == calls
-    scope_interpreter.assert_awaited_once()
+    scope_interpreter.assert_not_awaited()
     if stream:
         assert answer["products"] == []
     else:
@@ -141,7 +141,7 @@ async def test_result_count_question_preserves_the_shopping_request(http_client,
     assert filtered["sessionState"]["intent"] == "PRODUCT_SEARCH"
     assert "Trong tầm giá này" in filtered["reply"]
     assert "Tìm áo Argentina" not in filtered["reply"]
-    scope_interpreter.assert_awaited_once()
+    scope_interpreter.assert_not_awaited()
 
 
 async def test_scope_intent_without_a_list_asks_for_context(http_client, products, scope_interpreter):
@@ -258,6 +258,10 @@ async def test_related_request_without_a_source_asks_which_product(http_client, 
     ('Tìm áo Argentina dưới 120k phí ship bao nhiêu?', None, 'Phí giao hàng'),
     ('Cho mình xem áo Argentina size M dưới 120k phí vận chuyển thế nào?', 'M', 'Phí giao hàng'),
     ('Tìm áo Argentina size M dưới 120k cho mình hỏi phí ship bao nhiêu?', 'M', 'Phí giao hàng'),
+    ('Tìm áo Argentina size M dưới 120k có trả tiền khi nhận hàng không?', 'M', 'Phương thức thanh toán'),
+    ('Có trả tiền khi nhận hàng không rồi tìm áo Argentina size M dưới 120k giúp mình?', 'M', 'Phương thức thanh toán'),
+    ('Áo Argentina size M dưới 120k có không, thanh toán COD được không?', 'M', 'Phương thức thanh toán'),
+    ('Tìm áo Argentina size M dưới 120k có đổi size được không?', 'M', 'Đổi size và các phương thức khác'),
 ])
 async def test_combined_policy_and_product_request_keeps_visible_products(http_client, products, monkeypatch, stream, question, size, policy_answer):
     from app.config.settings import settings
@@ -287,6 +291,36 @@ async def test_shipping_question_about_a_named_item_does_not_start_a_search(http
 
 
 @pytest.mark.parametrize('stream', [False, True])
+async def test_payment_question_about_named_item_does_not_start_search(http_client, products, stream):
+    answer = await send(http_client, 'Áo Argentina dưới 120k có trả tiền khi nhận hàng không?', uuid.uuid4().hex, stream=stream)
+    assert 'COD' in answer['reply']
+    search_api_client.search_products.assert_not_awaited()
+
+
+@pytest.mark.parametrize('stream', [False, True])
+@pytest.mark.parametrize('budget', [90, 120])
+async def test_recommendation_and_payment_answer_with_synthesis_enabled(
+    http_client, products, scope_interpreter, monkeypatch, stream, budget,
+):
+    from app.config.settings import settings
+
+    monkeypatch.setattr(settings, 'LLM_SHOPPING_SYNTHESIS_ENABLED', True)
+    session = uuid.uuid4().hex
+    answer = await send(http_client, f'Gợi ý áo Argentina size M dưới {budget}k có trả tiền khi nhận hàng không?', session, stream=stream)
+    assert answer['sessionState']['intent'] == 'RECOMMEND_PRODUCTS'
+    assert answer['reply'].count('Phương thức thanh toán') == 1
+    assert 'COD' in answer['reply']
+    if budget == 120:
+        assert 'Argentina Home Jersey' in answer['reply']
+        if stream:
+            assert [product['slug'] for product in answer['products']] == ['argentina']
+    else:
+        assert 'chưa tìm được' in answer['reply']
+    scope_interpreter.assert_not_awaited()
+    llm_client.chat_complete.assert_not_awaited()
+
+
+@pytest.mark.parametrize('stream', [False, True])
 @pytest.mark.parametrize('llm_enabled', [False, True])
 @pytest.mark.parametrize('question', [
     'Chỉ có 2 mẫu tương tự này thôi à?',
@@ -294,6 +328,9 @@ async def test_shipping_question_about_a_named_item_does_not_start_a_search(http
     'Có đúng 2 mẫu tương tự này thôi không?',
     'Mình thấy có ba lựa chọn này thôi hả?',
     'Co dung 4 doi tuong tu nay thoi khong',
+    'Danh sách mẫu tương tự này đã hết chưa?',
+    'Danh sách sản phẩm này đã hết chưa?',
+    'Danh sách gợi ý này còn nữa không?',
 ])
 async def test_suggestion_list_question_keeps_current_list(
     http_client, monkeypatch, scope_interpreter, stream, llm_enabled, question,

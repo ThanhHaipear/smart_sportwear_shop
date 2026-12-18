@@ -364,11 +364,11 @@ async def test_vague_choice_asks_for_criteria_without_losing_shortlist(http_clie
     await save_result.drain_pending_saves()
 
 
-@pytest.mark.parametrize(('message', 'stock', 'expected'), [
-    ('bạn chọn đại đi', 4, 'Mình chọn Áo chạy bộ dài tay Uni Cloud'),
-    ('Mình giao bạn quyết định, gợi ý giúp mình một mẫu', 0, 'Mình chưa xác nhận được mẫu nào'),
+@pytest.mark.parametrize(('message', 'stock', 'expected', 'uses_model'), [
+    ('bạn chọn đại đi', 4, 'Mình chọn Áo chạy bộ dài tay Uni Cloud', False),
+    ('Mình giao bạn quyết định, gợi ý giúp mình một mẫu', 0, 'Mình chưa xác nhận được mẫu nào', True),
 ])
-async def test_delegated_choice_checks_catalog_and_retains_context(http_client, config, compared_shirts, message, stock, expected):
+async def test_delegated_choice_checks_catalog_and_retains_context(http_client, config, compared_shirts, message, stock, expected, uses_model):
     from app.clients import catalog_api_client
     from app.graph.nodes import save_result
     from app.memory import session_store
@@ -398,7 +398,7 @@ async def test_delegated_choice_checks_catalog_and_retains_context(http_client, 
     assert expected in result['reply']
     assert '200,000đ' not in result['reply']
     assert [(product['slug'], product['price']) for product in result['products']] == ([('uni', 499000)] if stock else [])
-    config.assert_awaited_once()
+    assert config.await_count == int(uses_model)
     catalog.assert_awaited_once_with(['aero', 'uni'])
     compared_shirts.assert_not_awaited()
     after = await session_store.get_context('guest:'+sid)
@@ -458,11 +458,12 @@ async def test_delegated_choice_uses_every_card_and_excludes_hidden_results(http
     assert context['last_product_ids'] == ordered
     catalog.reset_mock()
     config.assert_not_awaited()
-    config.return_value = Completion(text=json.dumps(decision(intent='PRODUCT_SHORTLIST_PICK')))
+    # A clear request to choose must work even when OpenAI is unavailable.
+    monkeypatch.setattr(settings, 'LLM_EXTERNAL_ENABLED', False)
 
     picked = await send('Bạn chọn giúp mình một mẫu')
     catalog.assert_awaited_once_with(ordered)
-    config.assert_awaited_once()
+    config.assert_not_awaited()
     assert 'Mình chọn Áo chạy bộ Four' in picked['reply']
     assert [(product['slug'], product['price']) for product in picked['products']] == [('four', 200000)]
     await save_result.drain_pending_saves()

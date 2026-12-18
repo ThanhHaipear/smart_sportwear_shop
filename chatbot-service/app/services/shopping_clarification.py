@@ -31,9 +31,13 @@ def asks_about_result_extent(message: str) -> bool:
     result_noun = r'\b(?:mau|san pham|lua chon|ket qua|danh sach|doi|chiec)\b'
     quantity = r'(?:\d+|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)'
     limited_count = re.search(rf'\bco (?:dung |chinh xac )?{quantity} {result_noun}.*\bthoi\b', text)
+    list_exhausted = (
+        re.search(r'\b(?:danh sach|ket qua)\b', text)
+        and re.search(r'\b(?:het (?:chua|roi(?: (?:a|ha|sao))?)|con (?:nua|them) khong|da du chua)\b', text)
+    )
     return bool(
         re.search(result_noun, text)
-        and (limited_count or re.search(r'\b(?:(?:chi|moi) (?:co|thay|tim duoc|hien thi|goi y)|toan bo|tat ca)\b', text))
+        and (limited_count or list_exhausted or re.search(r'\b(?:(?:chi|moi) (?:co|thay|tim duoc|hien thi|goi y)|toan bo|tat ca)\b', text))
         and re.search(r'\b(?:nay|do|vua (?:tim|xem|goi y)|danh sach|ket qua|thoi)\b', text)
         and (message.rstrip().endswith('?') or re.search(r'\b(?:thoi|a|ha|sao|khong|chua)[.!?]*$', text))
         and not re.search(r'\b(?:tim|goi y|de xuat|xem) them\b', text)
@@ -53,6 +57,17 @@ def needs_comparison_preference(message, context):
         r'(?:nen chon (?:mau|cai|doi|chiec) nao|'
         r'(?:mau|cai|doi|chiec) nao (?:nen chon|(?:on|tot|hop|phu hop|dang mua) hon|hop voi (?:minh|toi|em)))'
         r'(?: cho (?:minh|toi|em))?(?: (?:nhi|nhe|nha|a|vay))?', text,
+    ))
+
+
+def delegates_shortlist_choice(message: str) -> bool:
+    """Recognize an explicit request to choose without adding preferences."""
+    text = normalize_text(message).strip(' .!?')
+    return bool(re.fullmatch(
+        r'(?:(?:ban|shop) )?'
+        r'(?:chon (?:giup|cho) (?:minh|toi|em) (?:mot|1) (?:mau|cai|doi|chiec)|'
+        r'(?:tu )?chon dai|tu chon)'
+        r'(?: (?:di|nhe|nha|a))?', text,
     ))
 
 

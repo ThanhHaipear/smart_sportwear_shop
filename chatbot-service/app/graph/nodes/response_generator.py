@@ -264,6 +264,8 @@ def _fallback_sku_lookup(result: dict) -> str:
 
 
 def _fallback_knowledge(result: dict) -> str:
+    if result.get('error'):
+        return 'Mình chưa truy cập được thông tin chính sách lúc này. Bạn thử lại sau nhé.'
     answers = result.get("answers") or []
     if not answers:
         return "Tôi chưa tìm thấy thông tin. Bạn có thể liên hệ shop trực tiếp."
@@ -608,7 +610,7 @@ def _fallback_reply(intent, result, secondary_results):
     return "\n\n".join([reply, *extra])
 
 
-async def response_generator_node(state: AgentState) -> dict:
+async def _generate_response(state: AgentState) -> dict:
     from app.services.product_answers import constraint_result, feature_answer, shortlist_pick
     from app.config.settings import settings
     if state.get('execution_blocked') or state.get('errors'):
@@ -650,4 +652,16 @@ async def response_generator_node(state: AgentState) -> dict:
         sink=stream_sink.get()
         if sink is not None and state.get('model_tier')!='template':await sink.put('\n'+confirmation)
     if confirmation:output['tool_result']=prepared
+    return output
+
+
+async def response_generator_node(state: AgentState) -> dict:
+    output = await _generate_response(state)
+    knowledge = (state.get('secondary_results') or {}).get('answer_knowledge')
+    if knowledge and not state.get('execution_blocked'):
+        # Early replies for unavailable products, constraints and features also
+        # need to answer the independently executed policy question.
+        policy_reply = _fallback_knowledge(knowledge)
+        if policy_reply not in output['reply']:
+            output['reply'] += '\n\n' + policy_reply
     return output

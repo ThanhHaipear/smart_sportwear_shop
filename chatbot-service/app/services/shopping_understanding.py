@@ -174,11 +174,22 @@ async def understand(state,rule):
     from app.retrieval.product.facts import safe_text
     from app.services import context_dictionary
     from app.services.greetings import is_greeting,unbound_confirmation
+    from app.services.shopping_clarification import delegates_shortlist_choice
     if rule.get('preference_withdrawn'):return rule
     ctx=state.get('session_context') or {}
     if (settings.RETRIEVAL_INTELLIGENCE_ENABLED and not ctx.get('pending_action') and
         not is_greeting(state['message']) and not unbound_confirmation(state['message'],ctx) and
         rule.get('intent') in {'UNKNOWN','PRODUCT_SEARCH','PRODUCT_DETAIL','RECOMMEND_PRODUCTS','PRODUCT_COMPARE','SHOPPING_CLARIFY'}):
+        if ctx.get('product_list_presented') and delegates_shortlist_choice(state['message']):
+            choice = Interpretation(
+                intent='PRODUCT_SHORTLIST_PICK', confidence=.96, scope='current',
+                product_index=None, keyword=None, changes=Changes(**dict.fromkeys(Changes.model_fields)),
+                clear_fields=[], preferences=[],
+            )
+            try:
+                return {**rule, **apply(state, choice)}
+            except ValueError:
+                return {**rule, 'shopping_understanding_status': 'clarify'}
         entry=context_dictionary.lookup(state['message'],ctx)
         known=context_dictionary.entry_for_message(state['message'])
         if not entry and known and known.kind=='size_up':

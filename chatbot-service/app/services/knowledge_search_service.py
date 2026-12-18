@@ -11,6 +11,11 @@ from app.observability.trace_logger import get_logger
 logger = get_logger(__name__)
 
 _LIMIT = 3
+PAYMENT_METHOD_PATTERN = (
+    r"\b(?:vnpay|momo|zalopay|vietqr|cod)\b|\b(?:phuong thuc|hinh thuc|cach) thanh toan\b"
+    r"|\bthanh toan (?:bang|the nao|nhu the nao)\b"
+    r"|\b(?:tra(?: tien)?|thanh toan) (?:sau )?(?:khi|luc) nhan(?: hang)?\b"
+)
 
 
 def policy_sections(text: str) -> list[tuple[str, str]]:
@@ -41,9 +46,7 @@ def policy_sections(text: str) -> list[tuple[str, str]]:
         sections.append(("return-policy.md", section))
     if re.search(r"\b(?:vietqr|ma qr|chuyen khoan|thanh toan)\b", text) and re.search(r"\b(?:het han|chuyen sai|chuyen muon|sai so tien|sai noi dung)\b", text):
         sections.append(("payment-policy.md", "Thanh toán hết hạn hoặc chuyển sai"))
-    elif re.search(r"\b(?:vnpay|momo|zalopay|vietqr|cod)\b|\b(?:phuong thuc|hinh thuc|cach) thanh toan\b"
-                   r"|\bthanh toan (?:bang|the nao|nhu the nao)\b"
-                   r"|\b(?:tra(?: tien)?|thanh toan) (?:sau )?(?:khi|luc) nhan(?: hang)?\b", text):
+    elif re.search(PAYMENT_METHOD_PATTERN, text):
         sections.append(("payment-policy.md", "Phương thức thanh toán"))
     return sections
 
