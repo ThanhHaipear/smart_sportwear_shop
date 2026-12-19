@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { getApiErrorMessage } from "@/lib/api-errors";
+import { clearSession } from "@/lib/session";
 import { resetPassword } from "@/modules/auth/api";
 
 export function ResetPasswordPageClient({ token }: { token: string }) {
@@ -29,6 +30,9 @@ export function ResetPasswordPageClient({ token }: { token: string }) {
     setLoading(true);
     try {
       await resetPassword(token, password);
+      clearSession();
+      setPassword("");
+      setConfirmPassword("");
       setSuccess("Mật khẩu đã được cập nhật. Bạn có thể đăng nhập lại ngay bây giờ.");
     } catch (err) {
       setError(getApiErrorMessage(err, "Không thể đặt lại mật khẩu."));
@@ -66,10 +70,11 @@ export function ResetPasswordPageClient({ token }: { token: string }) {
               </label>
               <input
                 type="password"
+                autoComplete="new-password"
                 required
                 minLength={8}
                 maxLength={72}
-                pattern="(?=.*[A-Za-z])(?=.*\d).{8,72}"
+                pattern={String.raw`(?=.*[A-Za-z])(?=.*\d).{8,72}`}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="h-12 w-full border border-ivy-hairline px-4 text-[15px] text-ivy-dark outline-none"
@@ -81,6 +86,7 @@ export function ResetPasswordPageClient({ token }: { token: string }) {
               </label>
               <input
                 type="password"
+                autoComplete="new-password"
                 required
                 minLength={8}
                 maxLength={72}
@@ -99,7 +105,7 @@ export function ResetPasswordPageClient({ token }: { token: string }) {
             <div className="flex flex-wrap items-center gap-4">
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || Boolean(success)}
                 className="h-12 rounded-tl-[20px] rounded-br-[20px] bg-ivy-dark px-8 text-[14px] font-semibold uppercase tracking-[0.05em] text-white disabled:opacity-60"
               >
                 {loading ? "Đang cập nhật..." : "Lưu mật khẩu mới"}

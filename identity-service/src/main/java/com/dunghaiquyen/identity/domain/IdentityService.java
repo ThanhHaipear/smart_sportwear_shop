@@ -53,7 +53,8 @@ public class IdentityService {
 
     @Transactional
     public AuthResult login(String email,String password) {
-        User user=repository.userByEmail(email.trim().toLowerCase()).orElseThrow(()->new ApiFailure(HttpStatus.UNAUTHORIZED,"Invalid email or password"));
+        User user=repository.userByEmail(email.trim().toLowerCase()).flatMap(u -> repository.lockUser(u.id()))
+                .orElseThrow(()->new ApiFailure(HttpStatus.UNAUTHORIZED,"Invalid email or password"));
         if(!"LOCAL".equals(user.loginProvider())) throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY,"This account uses Google sign-in");
         if(user.status()!=Status.ACTIVE) throw new ApiFailure(HttpStatus.FORBIDDEN,"Account is not active");
         if(!passwords.matches(password,user.passwordHash())) throw new ApiFailure(HttpStatus.UNAUTHORIZED,"Invalid email or password");
@@ -65,8 +66,14 @@ public class IdentityService {
         UUID signedUser=jwt.parseRefresh(raw).orElseThrow(()->new ApiFailure(HttpStatus.UNAUTHORIZED,"Invalid refresh token"));
         var stored=repository.refresh(raw).orElseThrow(()->new ApiFailure(HttpStatus.UNAUTHORIZED,"Invalid refresh token"));
         if(!signedUser.equals(stored.userId())||stored.expiresAt().isBefore(Instant.now())) throw new ApiFailure(HttpStatus.UNAUTHORIZED,"Invalid refresh token");
-        if(repository.claimRefresh(stored.id())==0){repository.revokeAll(signedUser,"REUSE_DETECTED");throw new ApiFailure(HttpStatus.UNAUTHORIZED,"Refresh token has been revoked");}
-        User user=repository.userById(signedUser).orElseThrow(()->new ApiFailure(HttpStatus.UNAUTHORIZED,"Invalid refresh token"));
+        User user=repository.lockUser(signedUser).orElseThrow(()->new ApiFailure(HttpStatus.UNAUTHORIZED,"Invalid refresh token"));
+        if (repository.claimRefresh(stored.id()) == 0) {
+            String reason = repository.refreshRevocationReason(stored.id());
+            if (!"PASSWORD_RESET".equals(reason) && !"PASSWORD_CHANGED".equals(reason)) {
+                repository.revokeAll(signedUser, "REUSE_DETECTED");
+            }
+            throw new ApiFailure(HttpStatus.UNAUTHORIZED, "Refresh token has been revoked");
+        }
         if(user.status()!=Status.ACTIVE) throw new ApiFailure(HttpStatus.FORBIDDEN,"Account is not active");
         return tokens(user);
     }
@@ -92,17 +99,51 @@ public class IdentityService {
     }
 
     @Transactional
-    public String requestPasswordReset(String email) {
-        return repository.userByEmail(email.trim().toLowerCase()).filter(u->"LOCAL".equals(u.loginProvider())).map(u->{
-            String raw=UUID.randomUUID()+""+UUID.randomUUID(); repository.createReset(u.id(),raw,Instant.now().plus(30,ChronoUnit.MINUTES)); return raw;
-        }).orElse(null);
+    public void requestPasswordReset(String email, PasswordResetDelivery delivery) {
+        delivery.requireAvailable();
+        repository.userByEmail(email.trim().toLowerCase(java.util.Locale.ROOT))
+                .flatMap(u -> repository.lockUser(u.id()))
+                .filter(u -> u.status() == Status.ACTIVE && "LOCAL".equals(u.loginProvider()) && u.passwordHash() != null)
+                .ifPresent(u -> {
+                    String raw = UUID.randomUUID() + "" + UUID.randomUUID();
+                    repository.createReset(u.id(), raw, Instant.now().plus(30, ChronoUnit.MINUTES));
+                    delivery.send(u.email(), raw);
+                });
     }
 
     @Transactional
     public void resetPassword(String raw,String password) {
         var row=repository.reset(raw).orElseThrow(()->new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY,"Invalid or expired reset token"));
+        User user = repository.lockUser(row.userId()).orElseThrow(() -> new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY, "Invalid or expired reset token"));
+        if (user.status() != Status.ACTIVE || !"LOCAL".equals(user.loginProvider())) {
+            throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY, "Invalid or expired reset token");
+        }
         if(row.usedAt()!=null||row.expiresAt().isBefore(Instant.now())||repository.claimReset(row.id())==0) throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY,"Invalid or expired reset token");
-        repository.updatePassword(row.userId(),passwords.encode(password)); repository.revokeAll(row.userId(),"PASSWORD_RESET");
+        replacePassword(user, password, "PASSWORD_RESET");
+    }
+
+    @Transactional
+    public Tokens changePassword(UUID userId, String currentPassword, String newPassword) {
+        User user = repository.lockUser(userId).orElseThrow(() -> new ApiFailure(HttpStatus.UNAUTHORIZED, "Account not found"));
+        if (user.status() != Status.ACTIVE) throw new ApiFailure(HttpStatus.FORBIDDEN, "Tài khoản không hoạt động.");
+        if (!"LOCAL".equals(user.loginProvider()) || user.passwordHash() == null) {
+            throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY, "Tài khoản này sử dụng đăng nhập Google.");
+        }
+        if (currentPassword.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72
+                || !passwords.matches(currentPassword, user.passwordHash())) {
+            throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY, "Mật khẩu hiện tại không chính xác.");
+        }
+        replacePassword(user, newPassword, "PASSWORD_CHANGED");
+        return tokens(user);
+    }
+
+    private void replacePassword(User user, String password, String reason) {
+        if (password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new ApiFailure(HttpStatus.BAD_REQUEST, "Mật khẩu quá dài.");
+        }
+        repository.updatePassword(user.id(), passwords.encode(password));
+        repository.invalidateResets(user.id());
+        repository.revokeAll(user.id(), reason);
     }
 
     private AuthResult authenticated(User user){return new AuthResult(new PublicUser(user.id(),user.fullName(),user.email(),user.phone(),user.role(),user.status(),user.loginProvider()),tokens(user));}

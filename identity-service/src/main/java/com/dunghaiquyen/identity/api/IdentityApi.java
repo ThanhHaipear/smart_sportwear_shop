@@ -43,8 +43,11 @@ public class IdentityApi {
     @PostMapping("/auth/refresh") public Envelope<IdentityService.Tokens> refresh(@Valid @RequestBody Token request){return Envelope.ok("Token refreshed",service.refresh(request.refreshToken()));}
     @PostMapping("/auth/logout") public Envelope<Map<String,Object>> logout(@AuthenticationPrincipal JwtService.Principal principal,@Valid @RequestBody Token request){service.logout(request.refreshToken(),principal.userId());return Envelope.ok("Logout successful",Map.of());}
     @PostMapping("/auth/google") public Envelope<IdentityService.AuthResult> google(@Valid @RequestBody Google request){return Envelope.ok("Login successful",service.google(request.credential()));}
-    @PostMapping("/auth/forgot-password") public Envelope<Map<String,Object>> forgot(@Valid @RequestBody Forgot request){String token=service.requestPasswordReset(request.email());if(token!=null)resetDelivery.send(request.email(),token);return Envelope.ok("If the email exists, a reset instruction has been sent",Map.of());}
+    @PostMapping("/auth/forgot-password") public Envelope<Map<String,Object>> forgot(@Valid @RequestBody Forgot request){service.requestPasswordReset(request.email(),resetDelivery);return Envelope.ok("If the email exists, a reset instruction has been sent",Map.of());}
     @PostMapping("/auth/reset-password") public Envelope<Map<String,Object>> reset(@Valid @RequestBody Reset request){service.resetPassword(request.token(),request.newPassword());return Envelope.ok("Password reset successful",Map.of());}
+    @PostMapping("/auth/change-password") public Envelope<IdentityService.Tokens> changePassword(@AuthenticationPrincipal JwtService.Principal p, @Valid @RequestBody ChangePassword request) {
+        return Envelope.ok("Password changed", service.changePassword(p.userId(), request.currentPassword(), request.newPassword()));
+    }
 
     @GetMapping({"/users/me","/me"}) public Envelope<UserView> me(@AuthenticationPrincipal JwtService.Principal p){return Envelope.ok(UserView.of(repository.userById(p.userId()).orElseThrow()));}
     @PatchMapping({"/users/me","/me"}) public Envelope<UserView> updateMe(@AuthenticationPrincipal JwtService.Principal p,@Valid @RequestBody Profile request){return Envelope.ok(UserView.of(repository.updateProfile(p.userId(),request.fullName(),request.phone())));}
@@ -111,7 +114,8 @@ public class IdentityApi {
     public record Token(@NotBlank String refreshToken){}
     public record Google(@NotBlank String credential){}
     public record Forgot(@NotBlank @Email String email){}
-    public record Reset(@NotBlank String token,@Pattern(regexp="^(?=.*[A-Za-z])(?=.*\\d).{8,72}$") String newPassword){}
+    public record Reset(@NotBlank String token,@NotBlank @Pattern(regexp="^(?=.*[A-Za-z])(?=.*\\d).{8,72}$") String newPassword){}
+    public record ChangePassword(@NotBlank String currentPassword, @NotBlank @Pattern(regexp="^(?=.*[A-Za-z])(?=.*\\d).{8,72}$") String newPassword){}
     public record Profile(@Size(max=150) String fullName,@Pattern(regexp="^[0-9+\\-() ]{8,20}$") String phone){}
     public record AddressBody(@NotBlank String receiverName,@Pattern(regexp="^[0-9+\\-() ]{8,20}$") String phone,@NotBlank String province,String district,@NotBlank String ward,@NotBlank String addressLine,Boolean isDefault){}
     public record AddressPatch(String receiverName,String phone,String province,String district,String ward,String addressLine){}

@@ -30,6 +30,9 @@ public class IdentityRepository {
 
     public Optional<User> userByEmail(String email) { return first(jdbc.query("select u.*,case when exists(select 1 from user_identities i where i.user_id=u.id and i.provider='GOOGLE') then 'GOOGLE' else 'LOCAL' end provider from users u where email=?", this::user, email)); }
     public Optional<User> userById(UUID id) { return first(jdbc.query("select u.*,case when exists(select 1 from user_identities i where i.user_id=u.id and i.provider='GOOGLE') then 'GOOGLE' else 'LOCAL' end provider from users u where id=?", this::user, id)); }
+    public Optional<User> lockUser(UUID id) {
+        return first(jdbc.query("select u.*,case when exists(select 1 from user_identities i where i.user_id=u.id and i.provider='GOOGLE') then 'GOOGLE' else 'LOCAL' end provider from users u where id=? for update", this::user, id));
+    }
     public Optional<User> userByGoogleSubject(String subject) { return first(jdbc.query("select u.*,'GOOGLE' provider from users u join user_identities i on i.user_id=u.id where i.provider='GOOGLE' and i.provider_subject=?", this::user, subject)); }
     public long userCount(String keyword,String role,String status){
         String q=keyword==null?"":keyword.trim();
@@ -86,10 +89,12 @@ public class IdentityRepository {
     public void saveRefresh(UUID userId,String raw,Instant expiresAt) { jdbc.update("insert into refresh_tokens(user_id,token_hash,expires_at) values(?,?,?)",userId,hash(raw),Timestamp.from(expiresAt)); }
     public Optional<RefreshRow> refresh(String raw) { return first(jdbc.query("select id,user_id,expires_at,revoked_at from refresh_tokens where token_hash=?",(r,n)->new RefreshRow(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getTimestamp(3).toInstant(),r.getTimestamp(4)==null?null:r.getTimestamp(4).toInstant()),hash(raw))); }
     public int claimRefresh(UUID id) { return jdbc.update("update refresh_tokens set revoked_at=now(),revocation_reason='ROTATED' where id=? and revoked_at is null",id); }
+    public String refreshRevocationReason(UUID id) { return jdbc.queryForObject("select revocation_reason from refresh_tokens where id=?", String.class, id); }
     public void revokeAll(UUID userId,String reason) { jdbc.update("update refresh_tokens set revoked_at=coalesce(revoked_at,now()),revocation_reason=coalesce(revocation_reason,?) where user_id=? and revoked_at is null",reason,userId); }
     public void logout(String raw,UUID userId) { jdbc.update("update refresh_tokens set revoked_at=now(),revocation_reason='LOGOUT' where token_hash=? and user_id=? and revoked_at is null",hash(raw),userId); }
 
-    public void createReset(UUID userId,String raw,Instant expires) { jdbc.update("update password_reset_tokens set used_at=coalesce(used_at,now()) where user_id=? and used_at is null",userId); jdbc.update("insert into password_reset_tokens(user_id,token_hash,expires_at) values(?,?,?)",userId,hash(raw),Timestamp.from(expires)); }
+    public void invalidateResets(UUID userId) { jdbc.update("update password_reset_tokens set used_at=now() where user_id=? and used_at is null",userId); }
+    public void createReset(UUID userId,String raw,Instant expires) { invalidateResets(userId); jdbc.update("insert into password_reset_tokens(user_id,token_hash,expires_at) values(?,?,?)",userId,hash(raw),Timestamp.from(expires)); }
     public Optional<ResetRow> reset(String raw) { return first(jdbc.query("select id,user_id,expires_at,used_at from password_reset_tokens where token_hash=?",(r,n)->new ResetRow(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getTimestamp(3).toInstant(),r.getTimestamp(4)==null?null:r.getTimestamp(4).toInstant()),hash(raw))); }
     public int claimReset(UUID id) { return jdbc.update("update password_reset_tokens set used_at=now() where id=? and used_at is null and expires_at>now()",id); }
 

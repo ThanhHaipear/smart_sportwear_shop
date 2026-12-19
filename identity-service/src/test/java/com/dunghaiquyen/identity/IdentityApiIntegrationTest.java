@@ -22,6 +22,12 @@ import com.dunghaiquyen.identity.domain.IdentityModels.Role;
 class IdentityApiIntegrationTest {
     @Autowired MockMvc mvc; @Autowired ObjectMapper json; @Autowired JdbcTemplate jdbc; @Autowired JwtService jwt;
 
+    @Test void disabledResetMailReturnsServiceUnavailable() throws Exception {
+        mvc.perform(post("/api/v1/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"unknown@example.com\"}"))
+                .andExpect(status().isServiceUnavailable());
+    }
+
     @Test void registerLoginRefreshRotationAndReuseDetection() throws Exception {
         String register=mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
           {"fullName":"Phase Seven","email":"phase7@example.com","password":"secret123","phone":"0901234567"}

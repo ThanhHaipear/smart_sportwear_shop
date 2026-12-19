@@ -24,3 +24,22 @@ At first cut-over, set `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` to the exact
 5. Enable identity events only after queues/bindings are ready and observe error rate, refresh failures, pool usage and outbox lag.
 
 Rollback: route auth/profile/address traffic to the previous core release, stop the new writer first, and restore the exact legacy JWT secrets. Keep both schemas and token rows for investigation; do not reverse-copy or drop tables during the rollback window.
+
+## Password reset email
+
+Set the following in the Identity service runtime environment (or `.env.phase10.local` for local launchers / Compose `--env-file`):
+
+```dotenv
+IDENTITY_RESET_MAIL_ENABLED=true
+IDENTITY_RESET_MAIL_FROM=<verified sender address>
+IDENTITY_RESET_PUBLIC_URL=https://sportai-shop.vercel.app/dat-lai-mat-khau
+SPRING_MAIL_HOST=smtp.gmail.com
+SPRING_MAIL_PORT=587
+SPRING_MAIL_USERNAME=<sender account>
+SPRING_MAIL_PASSWORD=<app password>
+SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true
+SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true
+SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED=true
+```
+
+Keep SMTP credentials in the private runtime environment. Restart Identity after changing them. The public reset URL must point to the storefront the customer uses. Reset links expire after 30 minutes and can be used once. When mail is disabled or unavailable, the endpoint returns HTTP 503.

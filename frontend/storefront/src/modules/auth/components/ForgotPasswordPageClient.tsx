@@ -46,7 +46,7 @@ export function ForgotPasswordPageClient() {
         {error ? <p role="alert" className="text-[14px] text-[#C62127]">{error}</p> : null}
         {sent ? (
           <p role="status" className="text-[14px] leading-6 text-[#257A4D]">
-            Nếu email này đã được đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu. Hãy kiểm tra cả thư mục spam.
+            Nếu email này thuộc tài khoản đăng nhập bằng mật khẩu, bạn sẽ nhận được liên kết đặt lại mật khẩu. Hãy kiểm tra cả thư mục spam.
           </p>
         ) : null}
         <button

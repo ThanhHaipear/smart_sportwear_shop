@@ -67,6 +67,17 @@ def test_browser_preflight_allows_storefront_auth_requests_without_hitting_upstr
     assert upstream_calls == []
 
 
+def test_change_password_requires_authentication_and_routes_to_identity():
+    calls = []
+    client = gateway(lambda request: calls.append(request) or httpx.Response(200))
+    path = "/api/v1/auth/change-password"
+    assert client.post(path, json={}).status_code == 401
+    assert not calls
+    token = access_token()
+    assert client.post(path, headers={"Authorization": f"Bearer {token}"}, json={}).status_code == 200
+    assert calls[0].url.host == "identity-service"
+
+
 def test_cors_rejects_unconfigured_origins():
     client = gateway(lambda _: httpx.Response(200))
     response = client.options(

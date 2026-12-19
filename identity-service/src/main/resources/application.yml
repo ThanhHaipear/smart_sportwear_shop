@@ -22,6 +22,11 @@ spring:
     password: ${RABBITMQ_PASSWORD:change-me}
     publisher-confirm-type: correlated
     publisher-returns: true
+  mail:
+    properties:
+      mail.smtp.connectiontimeout: 3000
+      mail.smtp.timeout: 3000
+      mail.smtp.writetimeout: 3000
 server:
   port: ${SERVER_PORT:8093}
 management:
@@ -55,7 +60,7 @@ app:
   password-reset:
     mail-enabled: ${IDENTITY_RESET_MAIL_ENABLED:false}
     from: ${IDENTITY_RESET_MAIL_FROM:no-reply@example.invalid}
-    public-url: ${IDENTITY_RESET_PUBLIC_URL:http://localhost:3000/reset-password}
+    public-url: ${IDENTITY_RESET_PUBLIC_URL:http://localhost:3000/dat-lai-mat-khau}
 logging:
   pattern:
     level: "%5p [correlationId:%X{correlationId:-}] [traceparent:%X{traceparent:-}]"

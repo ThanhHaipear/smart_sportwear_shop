@@ -65,4 +65,12 @@ export async function resetPassword(token: string, newPassword: string) {
   });
 }
 
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const result = await apiFetch<AuthResponse["tokens"]>(endpoints.auth.changePassword, {
+    method: "POST",
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  return result.data;
+}
+
 export type { AuthResponse, AuthTokens, AuthUser } from "@/modules/auth/types";

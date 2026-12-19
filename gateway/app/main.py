@@ -108,7 +108,7 @@ class Route:
 
 
 ROUTES = (
-    Route(frozenset({"POST"}), re.compile(r"^/api/v1/auth/(register|login|refresh|logout|google|forgot-password|reset-password)$"), "identity_upstream"),
+    Route(frozenset({"POST"}), re.compile(r"^/api/v1/auth/(register|login|refresh|logout|google|forgot-password|reset-password|change-password)$"), "identity_upstream"),
     Route(frozenset({"GET", "PATCH"}), re.compile(r"^/api/v1/(?:users/)?me$"), "identity_upstream"),
     Route(frozenset({"GET", "POST"}), re.compile(r"^/api/v1/(?:users/)?me/addresses$"), "identity_upstream"),
     Route(frozenset({"PATCH", "DELETE"}), re.compile(r"^/api/v1/(?:users/)?me/addresses/[0-9a-fA-F-]+(?:/default)?$"), "identity_upstream"),
@@ -141,7 +141,7 @@ ROUTES = (
     Route(frozenset({"POST"}), re.compile(r"^/api/v1/products/search-by-image$"), "catalog_upstream"),
 )
 
-PROTECTED_PATHS = re.compile(r"^/api/v1/(orders|payments|notifications|checkout|wishlist|me)(?:/|$)")
+PROTECTED_PATHS = re.compile(r"^/api/v1/(orders|payments|notifications|checkout|wishlist|me|auth/change-password)(?:/|$)")
 ADMIN_PATHS = re.compile(r"^/api/v1/admin(?:/|$)")
 REVIEW_SUBMISSION = re.compile(r"/api/v1/products/[^/]+/reviews")
 REVIEW_ELIGIBILITY = re.compile(r"/api/v1/me/products/[^/]+/review-eligibility")
