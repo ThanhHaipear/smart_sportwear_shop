@@ -78,6 +78,24 @@ def test_change_password_requires_authentication_and_routes_to_identity():
     assert calls[0].url.host == "identity-service"
 
 
+def test_password_reset_allows_smtp_delivery_time_without_slowing_other_routes():
+    calls = []
+    client = gateway(lambda request: calls.append(request) or httpx.Response(200),
+                     gateway_request_timeout_seconds=10, gateway_password_reset_timeout_seconds=50)
+    assert client.post("/api/v1/auth/forgot-password", json={}).status_code == 200
+    assert client.post("/api/v1/auth/login", json={}).status_code == 200
+    assert calls[0].extensions["timeout"] == {"connect": 10, "read": 50, "write": 10, "pool": 10}
+    assert calls[1].extensions["timeout"]["read"] == 10
+
+
+def test_password_reset_timeout_advises_checking_inbox():
+    def upstream(request):
+        raise httpx.ReadTimeout("SMTP delay", request=request)
+    response = gateway(upstream).post("/api/v1/auth/forgot-password", json={})
+    assert response.status_code == 503
+    assert "kiểm tra hộp thư" in response.json()["message"]
+
+
 def test_cors_rejects_unconfigured_origins():
     client = gateway(lambda _: httpx.Response(200))
     response = client.options(

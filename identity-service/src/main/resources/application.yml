@@ -24,6 +24,8 @@ spring:
     publisher-returns: true
   mail:
     properties:
+      # Use the configured sender for Message-ID generation without reverse DNS.
+      mail.from: ${IDENTITY_RESET_MAIL_FROM:no-reply@example.invalid}
       mail.smtp.connectiontimeout: 3000
       mail.smtp.timeout: 3000
       mail.smtp.writetimeout: 3000

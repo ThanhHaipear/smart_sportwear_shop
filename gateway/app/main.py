@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     chatbot_upstream: str = "http://chatbot-service:8002"
     recommendation_upstream: str = "http://recommendation-service:8091"
     gateway_request_timeout_seconds: float = 10.0
+    gateway_password_reset_timeout_seconds: float = 50.0
     gateway_rate_limit_per_minute: int = 120
     gateway_rate_limit_burst: int = 30
     gateway_cors_allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001"
@@ -69,6 +70,7 @@ VISUAL_SEARCH_PATH = "/api/v1/products/search-by-image"
 VISUAL_SEARCH_STATUS_PATH = "/api/v1/visual-search/status"
 ORDER_LOOKUP_PATH = "/api/v1/order-lookup"
 NOTIFICATION_STREAM_PATH = "/api/v1/notifications/me/stream"
+PASSWORD_RESET_REQUEST_PATH = "/api/v1/auth/forgot-password"
 VISUAL_SEARCH_GATEWAY_HEADER = "x-visual-search-gateway-token"
 VISUAL_SEARCH_MAX_BODY = 5_242_880 + 65_536
 
@@ -411,6 +413,11 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                 request_options = {}
                 if request.url.path == NOTIFICATION_STREAM_PATH:
                     request_options["timeout"] = httpx.Timeout(config.gateway_request_timeout_seconds, read=60.0)
+                elif request.url.path == PASSWORD_RESET_REQUEST_PATH:
+                    request_options["timeout"] = httpx.Timeout(
+                        config.gateway_request_timeout_seconds,
+                        read=config.gateway_password_reset_timeout_seconds,
+                    )
                 upstream_request = client.build_request(request.method, target, headers=headers,
                                                         content=await _request_body(request), **request_options)
                 upstream = await client.send(upstream_request, stream=True)
@@ -432,10 +439,13 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
             except HTTPException as error:
                 status_code = error.status_code
                 response = JSONResponse({"status": status_code, "message": error.detail, "correlationId": correlation_id}, status_code=status_code)
-            except (httpx.TimeoutException, httpx.NetworkError):
+            except (httpx.TimeoutException, httpx.NetworkError) as error:
                 metrics.upstream_failures[upstream_setting] += 1
                 status_code = 503
-                response = JSONResponse({"status": 503, "message": "Upstream unavailable", "correlationId": correlation_id}, status_code=503)
+                message = "Upstream unavailable"
+                if request.url.path == PASSWORD_RESET_REQUEST_PATH and isinstance(error, httpx.ReadTimeout):
+                    message = "Dịch vụ gửi email phản hồi chậm. Vui lòng kiểm tra hộp thư và thư mục spam trước khi thử lại."
+                response = JSONResponse({"status": 503, "message": message, "correlationId": correlation_id}, status_code=503)
         response.headers["X-Correlation-ID"] = correlation_id
         response.headers["traceparent"] = traceparent
         if visual_route or order_lookup or request.url.path.startswith("/api/v1/cart"):
