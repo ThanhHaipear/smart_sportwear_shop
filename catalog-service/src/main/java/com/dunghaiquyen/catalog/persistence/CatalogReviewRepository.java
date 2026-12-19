@@ -20,17 +20,19 @@ public class CatalogReviewRepository {
     private static final String REVIEW_FILTER = """
             where (cast(:product as uuid) is null or r.product_id=:product)
               and (cast(:status as varchar) is null or r.status=:status)
+              and (cast(:rating as integer) is null or r.rating=:rating)
             """;
 
-    public long count(UUID product, String status) {
+    public long count(UUID product, String status, Integer rating) {
         return jdbc.sql("select count(*) from product_reviews r " + REVIEW_FILTER)
-                .param("product", product).param("status", status).query(Long.class).single();
+                .param("product", product).param("status", status).param("rating", rating).query(Long.class).single();
     }
 
-    public List<Map<String, Object>> list(UUID product, String status, int limit, int offset) {
+    public List<Map<String, Object>> list(UUID product, String status, Integer rating, int limit, int offset) {
         return jdbc.sql("select r.*, p.name as product_name from product_reviews r join products p on p.id=r.product_id "
                 + REVIEW_FILTER + " order by r.created_at desc, r.id limit :limit offset :offset")
-                .param("product", product).param("status", status).param("limit", limit).param("offset", offset)
+                .param("product", product).param("status", status).param("rating", rating)
+                .param("limit", limit).param("offset", offset)
                 .query((rs, n) -> {
                     Map<String, Object> review = map("id", rs.getObject("id", UUID.class),
                             "productId", rs.getObject("product_id", UUID.class),
@@ -42,6 +44,14 @@ public class CatalogReviewRepository {
                     if (product == null) review.put("userId", rs.getObject("user_ref", UUID.class));
                     return review;
                 }).list();
+    }
+
+    public Map<String, Object> reviewSummary(UUID productId) {
+        return jdbc.sql("""
+                select coalesce(avg(rating),0) average_rating,count(*) review_count
+                  from product_reviews where product_id=:id and status='APPROVED'
+                """).param("id", productId).query((rs, row) -> map(
+                "averageRating", rs.getDouble("average_rating"), "reviewCount", rs.getLong("review_count"))).single();
     }
 
     public Optional<String> findReviewStatus(UUID product, UUID user) {

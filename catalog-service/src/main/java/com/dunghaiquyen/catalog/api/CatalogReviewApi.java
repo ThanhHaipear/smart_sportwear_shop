@@ -1,6 +1,7 @@
 package com.dunghaiquyen.catalog.api;
 
 import com.dunghaiquyen.catalog.persistence.CatalogReviewRepository;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -20,7 +21,19 @@ public class CatalogReviewApi {
     public record CreateReview(Integer rating,String title,String content,UUID orderItemId){}
     public record ReviewStatus(String status){}
     public record ReviewEligibility(boolean eligible, String reviewStatus) {}
-    @GetMapping("/products/{product}/reviews") public ApiResponse<List<Map<String,Object>>> publicReviews(@PathVariable String product,@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int limit){UUID id=repository.productId(product);int p=Math.max(1,page),l=Math.max(1,Math.min(limit,100));long total=repository.count(id,"APPROVED");return ApiResponse.ok(repository.list(id,"APPROVED",l,(p-1)*l),meta(p,l,total));}
+    @GetMapping("/products/{product}/reviews")
+    public ApiResponse<List<Map<String, Object>>> publicReviews(@PathVariable String product,
+            @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="20") int limit,
+            @RequestParam(required=false) Integer rating) {
+        validateRating(rating);
+        UUID id = repository.productId(product);
+        int p = Math.max(1, page), l = Math.max(1, Math.min(limit, 100));
+        Map<String, Object> summary = repository.reviewSummary(id);
+        long total = rating == null ? ((Number) summary.get("reviewCount")).longValue() : repository.count(id, "APPROVED", rating);
+        Map<String, Object> metadata = new HashMap<>(meta(p, l, total));
+        metadata.put("reviewSummary", summary);
+        return ApiResponse.ok(repository.list(id, "APPROVED", rating, l, (p - 1) * l), metadata);
+    }
     @GetMapping("/me/products/{product}/review-eligibility")
     public ApiResponse<ReviewEligibility> eligibility(@RequestHeader("X-User-Id") UUID user, @PathVariable String product) {
         UUID id = repository.productId(product);
@@ -54,7 +67,21 @@ public class CatalogReviewApi {
         if (result == null || !Boolean.TRUE.equals(result.get("eligible"))) return Optional.empty();
         return Optional.of(UUID.fromString(String.valueOf(result.get("orderItemId"))));
     }
-    @GetMapping("/admin/reviews") public ApiResponse<List<Map<String,Object>>> adminReviews(@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int limit,@RequestParam(required=false)String status){int p=Math.max(1,page),l=Math.max(1,Math.min(limit,100));long total=repository.count(null,status);return ApiResponse.ok(repository.list(null,status,l,(p-1)*l),meta(p,l,total));}
+    @GetMapping("/admin/reviews")
+    public ApiResponse<List<Map<String, Object>>> adminReviews(@RequestParam(defaultValue="1") int page,
+            @RequestParam(defaultValue="20") int limit, @RequestParam(required=false) String status,
+            @RequestParam(required=false) Integer rating) {
+        validateRating(rating);
+        int p = Math.max(1, page), l = Math.max(1, Math.min(limit, 100));
+        long total = repository.count(null, status, rating);
+        return ApiResponse.ok(repository.list(null, status, rating, l, (p - 1) * l), meta(p, l, total));
+    }
+
+    private void validateRating(Integer rating) {
+        if (rating != null && (rating < 1 || rating > 5)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rating must be between 1 and 5");
+        }
+    }
     @GetMapping("/admin/reviews/{id}") public ApiResponse<Map<String,Object>> review(@PathVariable UUID id){return ApiResponse.ok(repository.detail(id));}
     @PatchMapping("/admin/reviews/{id}/status") public ApiResponse<Map<String,Object>> reviewStatus(@PathVariable UUID id,@RequestBody ReviewStatus body){return ApiResponse.ok(repository.status(id,body.status()));}
     private Map<String,Object> meta(int page,int limit,long total){return Map.of("page",page,"limit",limit,"total",total,"totalPages",total==0?0:(total+limit-1)/limit);}

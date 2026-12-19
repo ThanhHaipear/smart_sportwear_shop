@@ -10,6 +10,7 @@ import {
 import { NO_IMAGE } from "@/modules/ui/placeholder";
 import type { ProductVariant } from "@/modules/product/types";
 import type { SizeGuideData } from "@/modules/product/presentation";
+import { useReviewSummary } from "@/modules/product/components/ReviewSummaryProvider";
 
 interface ProductDetailInteractiveProps {
   productId: string;
@@ -38,6 +39,7 @@ export function ProductDetailInteractive({
   images,
   sizeGuide,
 }: ProductDetailInteractiveProps) {
+  const summary = useReviewSummary()?.summary;
   const [selectedColor, setSelectedColor] = useState(
     colors.find((color) => color.active)?.label ?? colors[0]?.label ?? "",
   );
@@ -60,8 +62,8 @@ export function ProductDetailInteractive({
       <ProductPurchasePanel
         productId={productId}
         name={name}
-        ratingPercentage={ratingPercentage}
-        reviewCount={reviewCount}
+        ratingPercentage={summary ? summary.averageRating * 20 : ratingPercentage}
+        reviewCount={summary?.reviewCount ?? reviewCount}
         price={price}
         colors={colors}
         sizes={sizes}

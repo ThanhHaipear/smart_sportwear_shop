@@ -4,6 +4,7 @@ import { ProductCard } from "@/modules/product/components/ProductCard";
 import { ProductDescriptionTabs } from "@/modules/product/components/ProductDescriptionTabs";
 import { ProductDetailInteractive } from "@/modules/product/components/ProductDetailInteractive";
 import { ProductReviews } from "@/modules/product/components/ProductReviews";
+import { ReviewSummaryProvider } from "@/modules/product/components/ReviewSummaryProvider";
 import { mapProductDetail, mapProductListItem } from "@/modules/product/mappers";
 import { fetchFrequentlyBoughtTogether, fetchProductDetail } from "@/modules/product/queries";
 import type { ProductDetail } from "@/modules/product/types";
@@ -31,22 +32,24 @@ export async function ProductDetailScreen({
       <ProductViewTracker productId={product.id} />
       <Breadcrumb items={[{ label: "Trang chủ", href: "/" }, { label: product.name }]} />
       <div className="mx-auto max-w-[1368px] px-4 pb-16 md:px-0">
-        <ProductDetailInteractive
-          productId={product.id}
-          name={product.name}
-          ratingPercentage={(product.reviewSummary?.averageRating ?? 0) * 20}
-          reviewCount={product.reviewSummary?.reviewCount ?? 0}
-          price={product.price}
-          colors={product.colors}
-          sizes={product.sizes}
-          variants={rawProduct.variants}
-          images={product.images}
-          sizeGuide={productSizeGuide(rawProduct)}
-        />
-        <div className="mt-12">
-          <ProductDescriptionTabs description={customerDescription(product.description)} details={productDetailRows(rawProduct)} />
-        </div>
-        <ProductReviews key={product.id} productId={product.id} summary={product.reviewSummary} />
+        <ReviewSummaryProvider key={product.id} initialSummary={product.reviewSummary}>
+          <ProductDetailInteractive
+            productId={product.id}
+            name={product.name}
+            ratingPercentage={(product.reviewSummary?.averageRating ?? 0) * 20}
+            reviewCount={product.reviewSummary?.reviewCount ?? 0}
+            price={product.price}
+            colors={product.colors}
+            sizes={product.sizes}
+            variants={rawProduct.variants}
+            images={product.images}
+            sizeGuide={productSizeGuide(rawProduct)}
+          />
+          <div className="mt-12">
+            <ProductDescriptionTabs description={customerDescription(product.description)} details={productDetailRows(rawProduct)} />
+          </div>
+          <ProductReviews productId={product.id} summary={product.reviewSummary} />
+        </ReviewSummaryProvider>
         <RecommendationSection
           title="Thường mua cùng nhau"
           sourceProductIds={[product.id]}

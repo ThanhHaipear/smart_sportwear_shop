@@ -6,6 +6,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { endpoints } from "@/lib/endpoints";
 import { getAccessTokenSubject, onSessionChange } from "@/lib/session";
 import type { ReviewSummary } from "@/modules/product/types";
+import { useReviewSummary } from "@/modules/product/components/ReviewSummaryProvider";
 
 type ReviewStatus = "PENDING" | "APPROVED" | "REJECTED";
 type Eligibility = { eligible: boolean; reviewStatus: ReviewStatus | null };
@@ -26,24 +27,71 @@ const statusMessages: Record<ReviewStatus, string> = {
 const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeZone: "Asia/Ho_Chi_Minh" });
 const fieldClass = "w-full rounded-lg border border-ivy-hairline px-3 py-2 text-ivy-dark";
 const buttonClass = "rounded-lg border border-ivy-dark px-4 py-2 font-medium disabled:opacity-50";
+const REVIEW_REFRESH_INTERVAL_MS = 5_000;
+
+function subscribeToReviewRefresh(refresh: () => void) {
+  const refreshIfVisible = () => {
+    if (document.visibilityState === "visible") refresh();
+  };
+  const timer = window.setInterval(refreshIfVisible, REVIEW_REFRESH_INTERVAL_MS);
+  document.addEventListener("visibilitychange", refreshIfVisible);
+  window.addEventListener("focus", refreshIfVisible);
+  return () => {
+    window.clearInterval(timer);
+    document.removeEventListener("visibilitychange", refreshIfVisible);
+    window.removeEventListener("focus", refreshIfVisible);
+  };
+}
 
 export function ProductReviews({ productId, summary }: { productId: string; summary?: ReviewSummary }) {
   const customer = useSyncExternalStore(onSessionChange, getAccessTokenSubject, () => null);
+  const reviewSummary = useReviewSummary();
+  const setSummary = reviewSummary?.setSummary;
+  const currentSummary = reviewSummary?.summary ?? summary;
   const reviewsPath = `${endpoints.product(productId)}/reviews`;
   const [page, setPage] = useState(1);
+  const [rating, setRating] = useState<number | "">("");
   const [list, setList] = useState<{ page: number; reviews: Review[]; totalPages: number }>();
   const [listError, setListError] = useState(false);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch<Review[]>(reviewsPath, { query: { page, limit: 5 }, cache: "no-store", signal: controller.signal })
-      .then(({ data, meta }) => {
-        if (!controller.signal.aborted) setList({ page, reviews: data, totalPages: Number(meta?.totalPages ?? 0) });
-      })
-      .catch(() => { if (!controller.signal.aborted) setListError(true); });
-    return () => controller.abort();
-  }, [reviewsPath, page, retry]);
+    let loading = false;
+    let hasLoaded = false;
+    async function refresh() {
+      if (loading || controller.signal.aborted) return;
+      loading = true;
+      try {
+        const { data, meta } = await apiFetch<Review[]>(reviewsPath, {
+          query: { page, limit: 5, rating }, cache: "no-store", signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        const totalPages = Number(meta?.totalPages ?? 0);
+        const summary = meta?.reviewSummary as ReviewSummary | undefined;
+        if (summary && typeof summary.averageRating === "number" && typeof summary.reviewCount === "number") {
+          setSummary?.(summary);
+        }
+        if (page > Math.max(1, totalPages)) {
+          setPage(Math.max(1, totalPages));
+          return;
+        }
+        setList({ page, reviews: data, totalPages });
+        setListError(false);
+        hasLoaded = true;
+      } catch {
+        if (!controller.signal.aborted && !hasLoaded) setListError(true);
+      } finally {
+        loading = false;
+      }
+    }
+    void refresh();
+    const unsubscribe = subscribeToReviewRefresh(() => void refresh());
+    return () => {
+      unsubscribe();
+      controller.abort();
+    };
+  }, [reviewsPath, page, rating, retry, setSummary]);
 
   function changePage(next: number) {
     setListError(false);
@@ -54,9 +102,9 @@ export function ProductReviews({ productId, summary }: { productId: string; summ
   return (
     <section id="danh-gia" aria-labelledby="product-reviews-title" className="mt-12 scroll-mt-28 border-t border-ivy-hairline pt-8 text-ivy-dark">
       <h2 id="product-reviews-title" className="text-2xl font-semibold">Đánh giá sản phẩm</h2>
-      {Boolean(summary?.reviewCount) && (
+      {Boolean(currentSummary?.reviewCount) && (
         <p className="mt-2 text-ivy-text">
-          {summary?.averageRating.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}/5 sao · {summary?.reviewCount} đánh giá
+          {currentSummary?.averageRating.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}/5 sao · {currentSummary?.reviewCount} đánh giá
         </p>
       )}
       <div className="mt-5 rounded-lg border border-ivy-hairline p-4">
@@ -65,13 +113,23 @@ export function ProductReviews({ productId, summary }: { productId: string; summ
         )}
       </div>
       <div className="mt-5">
+        <label className="mb-4 flex flex-wrap items-center gap-3">
+          <span>Số sao</span>
+          <select className={`${fieldClass} max-w-40`} value={rating} onChange={(event) => {
+            setRating(event.target.value === "" ? "" : Number(event.target.value));
+            changePage(1);
+          }}>
+            <option value="">Tất cả</option>
+            {[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value} sao</option>)}
+          </select>
+        </label>
         {listError ? (
           <p role="alert">Không thể tải đánh giá. <button type="button" className="underline" onClick={() => {
             setListError(false);
             setRetry((value) => value + 1);
           }}>Thử lại</button></p>
         ) : list?.page !== page ? <p role="status">Đang tải đánh giá…</p> : list.reviews.length === 0 ? (
-          <p>Chưa có đánh giá được duyệt.</p>
+          <p>{rating ? `Chưa có đánh giá ${rating} sao được duyệt.` : "Chưa có đánh giá được duyệt."}</p>
         ) : (
           <ul className="divide-y divide-ivy-hairline">
             {list.reviews.map((review) => (
@@ -105,14 +163,38 @@ function ReviewForm({ productId, reviewsPath }: { productId: string; reviewsPath
   const [check, setCheck] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const hasReview = Boolean(eligibility?.reviewStatus);
 
   useEffect(() => {
+    if (submitting) return;
     const controller = new AbortController();
-    apiFetch<Eligibility>(`/api/v1/me/products/${productId}/review-eligibility`, { cache: "no-store", signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted) setEligibility(data); })
-      .catch(() => { if (!controller.signal.aborted) setCheckError(true); });
-    return () => controller.abort();
-  }, [productId, check]);
+    let loading = false;
+    let hasLoaded = hasReview;
+    async function refresh() {
+      if (loading || controller.signal.aborted) return;
+      loading = true;
+      try {
+        const { data } = await apiFetch<Eligibility>(`/api/v1/me/products/${productId}/review-eligibility`, {
+          cache: "no-store", signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setEligibility(data);
+          setCheckError(false);
+          hasLoaded = true;
+        }
+      } catch {
+        if (!controller.signal.aborted && !hasLoaded) setCheckError(true);
+      } finally {
+        loading = false;
+      }
+    }
+    void refresh();
+    const unsubscribe = hasReview ? subscribeToReviewRefresh(() => void refresh()) : undefined;
+    return () => {
+      unsubscribe?.();
+      controller.abort();
+    };
+  }, [productId, check, hasReview, submitting]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

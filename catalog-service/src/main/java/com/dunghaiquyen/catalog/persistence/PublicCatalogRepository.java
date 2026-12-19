@@ -24,11 +24,13 @@ public class PublicCatalogRepository {
     private final JdbcClient jdbc;
     private final ObjectMapper json;
     private final InventoryLedger ledger;
+    private final CatalogReviewRepository reviews;
 
-    public PublicCatalogRepository(JdbcClient jdbc, ObjectMapper json, InventoryLedger ledger) {
+    public PublicCatalogRepository(JdbcClient jdbc, ObjectMapper json, InventoryLedger ledger, CatalogReviewRepository reviews) {
         this.jdbc = jdbc;
         this.json = json;
         this.ledger = ledger;
+        this.reviews = reviews;
     }
 
     public List<Map<String, Object>> categories() {
@@ -288,7 +290,7 @@ public class PublicCatalogRepository {
             UUID id = (UUID) value.get("id");
             value.put("images", images(id));
             value.put("variants", variants(id,activeOnly));
-            value.put("reviewSummary", reviewSummary(id));
+            value.put("reviewSummary", reviews.reviewSummary(id));
             value.put("relatedProducts", List.of());
         });
         return product;
@@ -533,14 +535,6 @@ public class PublicCatalogRepository {
                 "id", uuid(rs, "id"), "sku", rs.getString("sku"), "size", rs.getString("size_label"),
                 "color", rs.getString("color_label"), "price", rs.getBigDecimal("price"),
                 "availableQuantity", rs.getInt("available_quantity"), "status", rs.getString("status"));
-    }
-
-    private Map<String, Object> reviewSummary(UUID productId) {
-        return jdbc.sql("""
-                select coalesce(avg(rating),0) average_rating,count(*) review_count
-                  from product_reviews where product_id=:id and status='APPROVED'
-                """).param("id", productId).query((rs, row) -> map(
-                "averageRating", rs.getDouble("average_rating"), "reviewCount", rs.getLong("review_count"))).single();
     }
 
     private Map<String, Object> category(ResultSet rs) throws SQLException {

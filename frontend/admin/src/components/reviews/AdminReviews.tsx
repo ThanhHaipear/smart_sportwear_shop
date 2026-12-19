@@ -26,6 +26,7 @@ const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeSt
 
 export function AdminReviews() {
   const [status, setStatus] = useState<ReviewStatus | "">("PENDING");
+  const [rating, setRating] = useState<number | "">("");
   const [page, setPage] = useState(1);
   const [list, setList] = useState<{ reviews: Review[]; totalPages: number }>();
   const [loadError, setLoadError] = useState(false);
@@ -36,7 +37,7 @@ export function AdminReviews() {
   useEffect(() => {
     const controller = new AbortController();
     browserApiRequestEnvelope<Review[]>(root, {
-      query: { status, page, limit: 20 },
+      query: { status, rating, page, limit: 20 },
       cache: "no-store",
       signal: controller.signal,
     }).then(({ data, meta }) => {
@@ -45,7 +46,7 @@ export function AdminReviews() {
       if (!controller.signal.aborted) setLoadError(true);
     });
     return () => controller.abort();
-  }, [status, page, reload]);
+  }, [status, rating, page, reload]);
 
   function clearList() {
     setList(undefined);
@@ -73,18 +74,32 @@ export function AdminReviews() {
 
   return (
     <section className="card panel" aria-label="Quản lý đánh giá">
-      <label>
-        Trạng thái{" "}
-        <select className="admin-btn secondary" value={status} disabled={Boolean(saving)} onChange={(event) => {
-          clearList();
-          setMessage(undefined);
-          setPage(1);
-          setStatus(event.target.value as ReviewStatus | "");
-        }}>
-          <option value="">Tất cả</option>
-          {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </label>
+      <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+        <label>
+          Trạng thái{" "}
+          <select className="admin-btn secondary" value={status} disabled={Boolean(saving)} onChange={(event) => {
+            clearList();
+            setMessage(undefined);
+            setPage(1);
+            setStatus(event.target.value as ReviewStatus | "");
+          }}>
+            <option value="">Tất cả</option>
+            {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label>
+          Số sao{" "}
+          <select className="admin-btn secondary" value={rating} disabled={Boolean(saving)} onChange={(event) => {
+            clearList();
+            setMessage(undefined);
+            setPage(1);
+            setRating(event.target.value === "" ? "" : Number(event.target.value));
+          }}>
+            <option value="">Tất cả</option>
+            {[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value} sao</option>)}
+          </select>
+        </label>
+      </div>
       {message && <p role={message.error ? "alert" : "status"}>{message.text}</p>}
       {loadError ? (
         <p role="alert">Không thể tải đánh giá. <button type="button" className="admin-btn secondary" onClick={() => {
