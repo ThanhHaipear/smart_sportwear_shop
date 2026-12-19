@@ -1,10 +1,11 @@
 import { CATALOG_CATEGORY_NAV_ITEMS } from "@/modules/category/catalogTaxonomy";
 import type { Category } from "@/modules/category/types";
-import { HEADER_NAV_ITEMS } from "@/modules/content/data/layout";
+import { HEADER_NAV_ITEMS, SHOW_COLLECTIONS } from "@/modules/content/data/layout";
 import type { NavCategoryMenu } from "@/modules/content/types";
 
 const NON_CATEGORY_ITEMS = HEADER_NAV_ITEMS.filter(
-  (item) => item.variant !== "category" && item.variant !== "plain",
+  (item) => item.variant !== "category" && item.variant !== "plain"
+    && (SHOW_COLLECTIONS || item.variant !== "collection"),
 );
 
 /**

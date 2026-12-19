@@ -8,6 +8,7 @@ import { HomeTeamSelector } from "@/components/marketing/HomeTeamSelector";
 import { HomeUspStrip } from "@/components/marketing/HomeUspStrip";
 import { HomeVisualSearchBanner } from "@/components/marketing/HomeVisualSearchBanner";
 import { fetchCollections } from "@/modules/category/queries";
+import { SHOW_COLLECTIONS } from "@/modules/content/data/layout";
 import { ProductRail } from "@/modules/product/components/ProductRail";
 import { mapProductListItem } from "@/modules/product/mappers";
 import {
@@ -78,7 +79,7 @@ export function HomeScreen() {
         <Suspense fallback={null}><FlashSaleContent /></Suspense>
         <HomeCategoryGrid />
         <HomeTeamSelector />
-        <Suspense fallback={null}><CollectionsContent /></Suspense>
+        {SHOW_COLLECTIONS && <Suspense fallback={null}><CollectionsContent /></Suspense>}
         <Suspense fallback={null}><NewProductsContent /></Suspense>
       </div>
       <HomeVisualSearchBanner />

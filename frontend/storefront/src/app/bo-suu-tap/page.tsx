@@ -1,9 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Breadcrumb } from "@/components/shared/Breadcrumb";
 import { fetchCollections } from "@/modules/category/queries";
 import type { CollectionSummary } from "@/modules/category/types";
 import type { Metadata } from "next";
+import { SHOW_COLLECTIONS } from "@/modules/content/data/layout";
 
 export const metadata: Metadata = {
   title: "Bộ sưu tập | Điểm Đến Thể Thao",
@@ -11,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CollectionListPage() {
+  if (!SHOW_COLLECTIONS) redirect("/");
   const collections: CollectionSummary[] = await fetchCollections();
 
   return (

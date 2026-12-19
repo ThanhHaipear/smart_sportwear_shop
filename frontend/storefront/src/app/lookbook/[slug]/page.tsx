@@ -1,17 +1,19 @@
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Breadcrumb } from "@/components/shared/Breadcrumb";
 import { fetchCollectionDetail } from "@/modules/category/queries";
 import type { CollectionDetail } from "@/modules/category/types";
 import { ProductCard } from "@/modules/product/components/ProductCard";
 import { mapProductListItem } from "@/modules/product/mappers";
+import { SHOW_COLLECTIONS } from "@/modules/content/data/layout";
 
 export default async function LookbookPage({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  if (!SHOW_COLLECTIONS) redirect("/");
   const { slug } = await params;
   const collection: CollectionDetail | null = await fetchCollectionDetail(slug);
   if (!collection) notFound();

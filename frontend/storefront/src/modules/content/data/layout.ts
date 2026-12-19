@@ -5,6 +5,8 @@ import type {
   HeaderNavItem,
 } from "@/modules/content/types";
 
+export const SHOW_COLLECTIONS = false;
+
 export const CUSTOMER_SERVICE_LINKS: CustomerServiceLink[] = [
   { label: "Hotline", href: "tel:02438341002" },
   { label: "Liên hệ", href: "/lien-he" },

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Footprints, Package, PersonStanding, Shirt, Sparkles, Trophy } from "lucide-react";
+import { SHOW_COLLECTIONS } from "@/modules/content/data/layout";
 
 const CATEGORIES = [
   { label: "Áo thể thao", href: "/danh-muc/ao-the-thao", icon: Shirt },
@@ -19,8 +20,8 @@ export function HomeCategoryGrid() {
         </h2>
       </div>
 
-      <div className="grid grid-cols-3 gap-4 md:grid-cols-6 md:gap-6">
-        {CATEGORIES.map(({ label, href, icon: Icon }) => (
+      <div className={`grid grid-cols-3 gap-4 md:gap-6 ${SHOW_COLLECTIONS ? "md:grid-cols-6" : "md:grid-cols-5"}`}>
+        {CATEGORIES.filter(({ href }) => SHOW_COLLECTIONS || href !== "/bo-suu-tap").map(({ label, href, icon: Icon }) => (
           <Link
             key={href}
             href={href}
