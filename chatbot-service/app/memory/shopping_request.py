@@ -2,6 +2,7 @@
 from dataclasses import asdict,fields,replace
 import re
 from app.retrieval.product.parser.query_parser import ParsedQuery,parse_query,normalize_text
+from app.memory.filter_updates import explicit_releases, update_search_filters
 
 
 def footwear_size_reply(message, ctx):
@@ -20,13 +21,18 @@ def refinement(message,ctx):
     previous=(ctx or {}).get('shopping_request') or {}
     if not previous.get('parsed'):return False
     if footwear_size_reply(message, ctx):return True
-    p=parse_query(message);text=normalize_text(message)
+    releases, remainder = explicit_releases(message)
+    p=parse_query(remainder);text=normalize_text(message)
     if ctx.get('last_intent')=='SHOPPING_CLARIFY' and re.fullmatch(r'(?:ao|quan|giay)(?: (?:nhe|a|nha))?[.!?]*',text):return True
     if (ctx.get('last_intent') == 'SHOPPING_CLARIFY' and previous.get('category_prompt')
         and p.sport_type_hint and not p.product_type and not p.brand):
         return True
     if len(message)>180 or p.product_type or p.brand or p.sport_type_hint:return False
     if re.search(r'\b(?:don hang|gio|doi tra|doi size|cao|nang|vua|so sanh|mau dau|mau nay|mau do|cai dau)\b',text):return False
+    if releases:
+        # A release while inspecting one product is a detail question, except
+        # for search-wide constraints such as a budget.
+        return ctx.get('last_intent') != 'PRODUCT_DETAIL' or bool(releases - {'color_family', 'size'})
     if not (p.size or p.color_family or p.price_min is not None or p.price_max is not None or p.excluded_colors or p.excluded_brands):return False
     if (
         ctx.get('last_intent') in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS'}
@@ -45,8 +51,10 @@ def refinement(message,ctx):
 
 def merged_query(message,ctx):
     message = footwear_size_reply(message, ctx) or message
-    new=parse_query(message)
-    if not refinement(message,ctx):return new
+    releases, remainder = explicit_releases(message)
+    new=parse_query(remainder)
+    if not refinement(message,ctx):
+        return replace(new, raw=message, normalized=normalize_text(message)) if releases else new
     category = ctx['shopping_request'].get('category_prompt')
     if category and ctx.get('last_intent') == 'SHOPPING_CLARIFY' and not new.product_type:
         return parse_query(f'{category} {message}')
@@ -61,6 +69,13 @@ def merged_query(message,ctx):
     if new.color_family:
         changes['excluded_colors']=[v for v in changes['excluded_colors'] if v!=new.color_family]
     elif old.color_family in new.excluded_colors:changes.update(color=None,color_family=None)
+    explicitly_set = set(changes)
+    if new.color_family is None:
+        explicitly_set -= {'color_family', 'color'}
+    releases -= explicitly_set
+    update_search_filters(changes, {}, releases)
+    if 'color_family' in releases:
+        changes['excluded_colors'] = new.excluded_colors
     changes.update(raw=(old.raw+'; '+message)[-4000:],normalized=normalize_text(old.raw+'; '+message)[-4000:])
     if ctx.get('last_intent')=='SHOPPING_CLARIFY':
         changes.update(keyword=new.keyword,semantic_text=new.semantic_text)

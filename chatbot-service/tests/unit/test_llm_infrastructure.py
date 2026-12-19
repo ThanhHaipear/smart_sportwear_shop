@@ -75,14 +75,34 @@ async def test_all_operations_share_attempt_budget(monkeypatch):
     assert call.await_count==1
 
 
-async def test_timeout_cancels_provider_and_caps_total_budget(monkeypatch):
+async def test_zero_attempt_cap_allows_more_than_three_calls_in_one_message(monkeypatch):
+    call = AsyncMock(return_value=Completion('ok'))
+
+    class Fake:
+        complete = call
+
+        async def stream(self, *args, **kwargs):
+            yield StreamChunk(text='ok', finished=True)
+
+    monkeypatch.setattr(engine, 'build_provider', lambda *_: Fake())
+    cfg = config(LLM_MAX_ATTEMPTS=0)
+    with request_budget(cfg) as budget:
+        for _ in range(4):
+            assert await engine.complete(cfg, MESSAGES)
+        assert [chunk async for chunk in engine.stream(cfg, MESSAGES)] == ['ok']
+        assert budget.attempts == 5
+    assert call.await_count == 4
+
+
+@pytest.mark.parametrize('attempt_limit', [0, 3])
+async def test_timeout_cancels_provider_and_caps_total_budget(monkeypatch, attempt_limit):
     closed=[]
     class Slow:
         async def complete(self,*args,**kwargs):
             try:await asyncio.sleep(1)
             finally:closed.append(True)
     monkeypatch.setattr(engine,'build_provider',lambda *_:Slow())
-    cfg=config(LLM_REQUEST_BUDGET_SECONDS=.04,LLM_ATTEMPT_TIMEOUT_SECONDS=1,LLM_RETRIES_PER_MODEL=2)
+    cfg=config(LLM_MAX_ATTEMPTS=attempt_limit,LLM_REQUEST_BUDGET_SECONDS=.04,LLM_ATTEMPT_TIMEOUT_SECONDS=1,LLM_RETRIES_PER_MODEL=2)
     before=time.monotonic()
     assert await engine.complete(cfg,MESSAGES) is None
     assert time.monotonic()-before<.5 and closed

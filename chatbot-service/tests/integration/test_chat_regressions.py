@@ -223,6 +223,192 @@ async def test_context_detail_and_color_followup_without_llm(http_client,product
     assert 'không có hàng khả dụng' in color['reply']  # no black/M variant
 
 
+@pytest.mark.parametrize('stream', [False, True])
+@pytest.mark.parametrize('first_detail', ['Mẫu đó còn size M không?', 'cho hoi mau do con size M khong?'])
+async def test_variant_question_does_not_store_unavailable_color(http_client, products, first_detail, stream):
+    sid = uuid.uuid4().hex
+    await send(http_client, 'tim ao Argentina', sid, stream=stream)
+    detail = await send(http_client, first_detail, sid, stream=stream)
+    assert detail['sessionState']['intent'] == 'PRODUCT_DETAIL'
+    assert 'còn 4' in detail['reply'] and 'màu RED' not in detail['reply']
+    absent_color = await send(http_client, 'con mau do khong?', sid, stream=stream)
+    assert 'màu RED' in absent_color['reply'] and 'không có hàng khả dụng' in absent_color['reply']
+    next_size = await send(http_client, 'thế size L?', sid, stream=stream)
+    assert 'size L: còn 2' in next_size['reply']
+
+
+@pytest.mark.parametrize('release', [
+    'Màu nào cũng được, mẫu đầu tiên còn size M không?',
+    'mau sac khong thanh van de, cai dau tien con size M khong?',
+])
+@pytest.mark.parametrize('stream', [False, True])
+async def test_release_variant_constraint_keeps_product_and_counts_all_colors(http_client, products, release, stream):
+    products['variants'].append({**products['variants'][0], 'id': 'black-m', 'sku': 'ARG-BLACK-M',
+                                 'color': 'Đen', 'availableQuantity': 7})
+    sid = uuid.uuid4().hex
+    await send(http_client, 'Tìm áo Argentina', sid, stream=stream)
+    narrowed = await send(http_client, 'Mẫu này còn size M màu trắng không?', sid, stream=stream)
+    assert 'còn 4' in narrowed['reply']
+    broadened = await send(http_client, release, sid, stream=stream)
+    assert 'size M: còn 11' in broadened['reply'] and 'Trắng, Đen' in broadened['reply']
+    followup = await send(http_client, 'Cái đầu tiên size M giá bao nhiêu?', sid, stream=stream)
+    assert 'size M: còn 11' in followup['reply']
+
+
+async def test_release_budget_uses_same_search_without_loosening_size(http_client, products):
+    sid = uuid.uuid4().hex
+    await send(http_client, 'Tìm áo Argentina size M dưới 120k', sid)
+    answer = await send(http_client, 'Không cần giới hạn ngân sách nữa', sid)
+    assert answer['sessionState']['intent'] == 'PRODUCT_SEARCH'
+    filters = search_api_client.search_products.await_args.kwargs['filters']
+    assert filters['maxPrice'] is None and filters['size'] == 'M'
+    assert answer['toolCalls'][0]['result']['items'][0]['availableSizes'] == ['M']
+
+
+@pytest.mark.parametrize('stream', [False, True])
+async def test_cold_resume_restores_selected_product_and_checks_fresh_catalog(http_client, products, monkeypatch, stream):
+    from app.db import chat_history_repository
+    from app.graph.nodes.save_result import drain_pending_saves
+    from app.memory import store_factory
+    from app.memory.in_memory_store import InMemorySessionStore
+
+    checkpoints = {}
+
+    async def persist(session_id, user_id, context, started_at):
+        checkpoints[(session_id, user_id)] = context
+
+    async def restore(session_id, user_id):
+        return checkpoints.get((session_id, user_id), {})
+
+    monkeypatch.setattr(chat_history_repository, 'save_shopping_context', persist)
+    monkeypatch.setattr(chat_history_repository, 'load_shopping_context', restore)
+    monkeypatch.setattr(chat_history_repository, 'load_last_messages', AsyncMock(return_value=[]))
+    sid = uuid.uuid4().hex
+    await send(http_client, 'Tìm áo Argentina size M', sid, stream=stream)
+    await drain_pending_saves()
+    assert checkpoints[('guest:' + sid, None)]['selected_product_id'] == products['productId']
+    assert 'pending_action' not in checkpoints[('guest:' + sid, None)]
+    assert 'chat_history' not in checkpoints[('guest:' + sid, None)]
+    monkeypatch.setattr(store_factory, '_active_store', InMemorySessionStore())
+    products['variants'][0]['availableQuantity'] = 6
+    resumed = await send(http_client, 'Cái đầu tiên còn size M không?', sid, stream=stream)
+    assert resumed['sessionState']['intent'] == 'PRODUCT_DETAIL' and 'còn 6' in resumed['reply']
+    unrelated = await send(http_client, 'Cái đầu tiên còn size M không?', uuid.uuid4().hex, stream=stream)
+    assert products['name'] not in unrelated['reply']
+    await drain_pending_saves()
+
+
+async def test_purchase_purpose_outlives_recent_messages_and_resets_with_category(http_client, products, scope_interpreter):
+    import json
+    from app.memory import session_store
+    from app.providers.base_provider import Completion
+    from app.services.shopping_understanding import Changes
+
+    sid = uuid.uuid4().hex
+    goal = 'mua tặng em trai mới tập chạy bộ'
+    decision = {'intent': 'PRODUCT_DETAIL', 'confidence': .95, 'scope': 'current', 'product_index': 0,
+                'keyword': None, 'changes': dict.fromkeys(Changes.model_fields), 'clear_fields': [],
+                'preferences': [], 'goal': goal}
+    scope_interpreter.return_value = Completion(text=json.dumps(decision))
+    await send(http_client, 'Tìm áo Argentina size M', sid)
+    await send(http_client, f'mau do con size M khong? Mình {goal}.', sid)
+    context = await session_store.get_context('guest:' + sid)
+    assert context['shopping_goal'] == goal
+    for question in ('Chào shop', 'Phí ship bao nhiêu?', 'Có đổi size không?', 'Chào bạn', 'Phí giao hàng thế nào?'):
+        await send(http_client, question, sid)
+    context = await session_store.get_context('guest:' + sid)
+    assert not any(goal in turn['content'] for turn in context['chat_history'])
+    scope_interpreter.return_value = Completion(text=json.dumps({**decision, 'goal': None}))
+    await send(http_client, 'mau do con size M khong?', sid)
+    payload = json.loads(scope_interpreter.await_args.args[1][-1]['content'])
+    assert payload['shopping_goal'] == goal
+    await send(http_client, 'tooi muon mua ggiay', sid)
+    context = await session_store.get_context('guest:' + sid)
+    assert context['shopping_goal'] == '' and context['shopping_topic_turns'] == 1
+
+
+@pytest.mark.parametrize('message,before_search', [
+    ('Tìm giúp mình áo đấu Argentina còn hàng.', True),
+    ('Kiếm áo đấu Argentina có sẵn size M nhé.', True),
+    ('tim ao dau Argentina co san size M', True),
+    ('tim ao dau Argentina', False),
+])
+@pytest.mark.parametrize('stream', [False, True])
+async def test_extracts_product_identity_without_relaxing_stock(http_client, products, scope_interpreter, message, before_search, stream):
+    import json
+    from app.providers.base_provider import Completion
+    from app.services.shopping_understanding import Changes
+
+    products['variants'][1]['availableQuantity'] = 0
+    scope_interpreter.return_value = Completion(text=json.dumps({
+        'intent': 'PRODUCT_SEARCH', 'confidence': .95, 'scope': 'new', 'product_index': None,
+        'keyword': 'Argentina', 'changes': dict.fromkeys(Changes.model_fields),
+        'clear_fields': [], 'preferences': [], 'product_references': None,
+    }))
+
+    async def search_by_identity(query, **kwargs):
+        items = [{'productId': 'product-jersey'}] if query == 'Argentina' else []
+        return {'items': items, 'total': len(items)}
+
+    search_api_client.search_products.side_effect = search_by_identity
+    answer = await send(http_client, message, uuid.uuid4().hex, stream=stream)
+    assert answer['sessionState']['intent'] == 'PRODUCT_SEARCH'
+    assert search_api_client.search_products.await_args.args[0] == 'Argentina'
+    scope_interpreter.assert_awaited_once()
+    payload = json.loads(scope_interpreter.await_args.args[1][-1]['content'])
+    actual_queries = [call.args[0] for call in search_api_client.search_products.await_args_list]
+    if before_search:
+        assert payload['task'] == 'extract_search_identity_before_search'
+        assert actual_queries == ['Argentina']
+    else:
+        assert payload['task'] == 'extract_search_identity_after_no_match'
+        assert actual_queries == ['ao dau Argentina', 'Argentina']
+    result = answer['products'] if stream else answer['toolCalls'][0]['result']['items']
+    assert len(result) == 1 and result[0]['name'] == products['name']
+    if stream:
+        assert result[0]['price'] == 100_000 and 'còn 4' in answer['reply']
+    else:
+        assert result[0]['availableSizes'] == ['M']
+
+
+@pytest.mark.parametrize('stream', [False, True])
+@pytest.mark.parametrize('llm_enabled', [False, True])
+async def test_release_color_carries_into_next_search(http_client, products, scope_interpreter, monkeypatch, stream, llm_enabled):
+    import json
+    from app.config.settings import settings
+    from app.memory import session_store
+    from app.providers.base_provider import Completion
+    from app.services.shopping_understanding import Changes
+
+    monkeypatch.setattr(settings, 'LLM_EXTERNAL_ENABLED', llm_enabled)
+    products['variants'].append({**products['variants'][0], 'id': 'black-m', 'sku': 'ARG-BLACK-M',
+                                 'color': 'Đen', 'availableQuantity': 7})
+    sid = uuid.uuid4().hex
+    await send(http_client, 'Tìm áo Argentina size M màu trắng', sid, stream=stream)
+    decisions = {'intent': 'PRODUCT_DETAIL', 'confidence': .95, 'scope': 'current', 'product_index': 0,
+                 'keyword': None, 'changes': {**dict.fromkeys(Changes.model_fields), 'size': 'M'},
+                 'clear_fields': ['color_family'], 'preferences': []}
+    scope_interpreter.return_value = Completion(text=json.dumps(decisions))
+    broadened = await send(http_client, 'Từ giờ bỏ bộ lọc màu, mẫu đó còn size M không?', sid, stream=stream)
+    assert 'size M: còn 11' in broadened['reply']
+    saved = await session_store.get_context('guest:' + sid)
+    assert saved['shopping_request']['parsed']['color_family'] is None
+
+    search_api_client.search_products.reset_mock()
+    change_size = {**decisions, 'intent': 'PRODUCT_SEARCH', 'product_index': None, 'clear_fields': [],
+                   'changes': {**decisions['changes'], 'size': 'L'}}
+
+    async def interpret_before_search(*args, **kwargs):
+        search_api_client.search_products.assert_not_awaited()
+        return Completion(text=json.dumps(change_size))
+
+    scope_interpreter.side_effect = interpret_before_search
+    next_size = await send(http_client, 'Đổi sang size L', sid, stream=stream)
+    assert 'size L' in next_size['reply'] and '150,000' in next_size['reply']
+    assert 'chưa thấy' not in next_size['reply']
+    assert scope_interpreter.await_count == (2 if llm_enabled else 0)
+
+
 async def test_add_context_variant_quantity_is_sent_to_backend(http_client,monkeypatch,products):
     post=AsyncMock(return_value={"data":{"id":"cart-test","items":[{"variantId":"white-m"}],"subtotal":200000}})
     monkeypatch.setattr(backend_api_client,'post',post)

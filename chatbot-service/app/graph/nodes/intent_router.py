@@ -209,6 +209,13 @@ async def _rule_intent_router_node(state: AgentState) -> dict:
         if vague_need(state['message']):return {'intent':CLARIFY_INTENT,'intent_confidence':.95}
     if settings.RETRIEVAL_INTELLIGENCE_ENABLED and intent not in private and comparative and ctx.get('last_intent')=='PRODUCT_COMPARE' and len(ctx.get('last_products_summary') or [])>=2:
         return {'intent':'PRODUCT_COMPARE','intent_confidence':0.95}
+    if intent in {'UNKNOWN', 'PRODUCT_DETAIL', 'PRODUCT_SEARCH'} and ctx.get('selected_product_id'):
+        from app.memory.filter_updates import explicit_releases
+        from app.memory.context_resolver import resolve_product_reference
+        releases, _ = explicit_releases(state['message'])
+        if (releases and releases <= {'size', 'color_family'}
+            and (ctx.get('last_intent') == 'PRODUCT_DETAIL' or resolve_product_reference(state['message'], ctx))):
+            return {'intent':'PRODUCT_DETAIL','intent_confidence':.96}
     if intent not in {'CAPABILITIES','SIZE_ADVISOR','KNOWLEDGE_QA','ORDER_STATUS','CANCEL_ORDER','ADD_TO_CART','REJECT_ACTION','SKU_LOOKUP'} and refinement(state['message'],ctx):
         return {'intent':'PRODUCT_SEARCH','intent_confidence':0.94}
     # Short size/color follow-ups refer to the selected product, not a new search.

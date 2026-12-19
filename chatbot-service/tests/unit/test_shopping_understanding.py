@@ -128,6 +128,109 @@ async def test_detail_index_is_mapped_to_server_owned_id(config):
     assert args=={'product_id':'private-id-b','size_hint':'L','color_hint':None}
 
 
+async def test_ambiguous_unaccented_reference_calls_openai_but_clear_reference_does_not(config):
+    value = decision(intent='PRODUCT_DETAIL', product_index=0)
+    value['changes']['size'] = 'M'
+    config.return_value = Completion(text=json.dumps(value))
+    for text in ('Mẫu đó còn size M không?', 'Cái đầu tiên còn size M không?'):
+        s = state(text)
+        await intent_router_node(s)
+    config.assert_not_awaited()
+
+    s = state('mau do con size M khong?')
+    output = await intent_router_node(s)
+    config.assert_awaited_once()
+    assert output['shopping_understanding_status'] == 'accepted'
+    assert _build_tool_args('PRODUCT_DETAIL', {**s, **output}) == {
+        'product_id': 'private-id-a', 'size_hint': 'M', 'color_hint': None,
+    }
+
+
+@pytest.mark.parametrize('goal,accepted', [
+    ('tặng em trai mới tập chạy bộ', True),
+    ('tặng đồng nghiệp tập tennis', False),
+])
+async def test_model_can_use_recent_shopping_purpose_but_cannot_invent_it(config, goal, accepted):
+    s = state('Mình muốn thoáng hơn một chút')
+    s['session_context']['last_intent'] = 'PRODUCT_COMPARE'
+    s['chat_history'] = [
+        {'role': 'user', 'content': 'Mua để tặng em trai mới tập chạy bộ.'},
+        {'role': 'assistant', 'content': 'Bạn muốn ưu tiên kiểu gì?'},
+        {'role': 'user', 'content': 'Email của tôi là qa-customer@example.com'},
+        {'role': 'assistant', 'content': 'Địa chỉ giao hàng của bạn?'},
+    ]
+    config.return_value = Completion(text=json.dumps(decision(intent='PRODUCT_COMPARE', goal=goal)))
+    result = await service.understand(s, {'intent': 'UNKNOWN', 'intent_confidence': .5})
+    assert result['shopping_understanding_status'] == ('accepted' if accepted else 'clarify')
+    payload = json.loads(config.await_args.args[1][-1]['content'])
+    assert payload['recent_customer_messages'] == ['Mua để tặng em trai mới tập chạy bộ.']
+    assert 'qa-customer@example.com' not in json.dumps(payload)
+    if accepted:
+        assert result['shopping_understanding']['goal'] == goal
+
+
+async def test_model_clears_variant_filter_for_indirect_wording(config):
+    s = state('Tông thế nào mình cũng linh hoạt, xem giúp cái đầu tiên còn size M chứ?')
+    s['session_context']['selected_variant_hints'] = {'size': 'M', 'color': 'trắng'}
+    config.return_value = Completion(text=json.dumps(decision(
+        intent='PRODUCT_DETAIL', product_index=0, clear_fields=['color_family'],
+    )))
+    result = await service.understand(s, {'intent': 'PRODUCT_DETAIL', 'intent_confidence': .95})
+    assert result['shopping_understanding_status'] == 'accepted'
+    assert _build_tool_args('PRODUCT_DETAIL', {**s, **result}) == {
+        'product_id': 'private-id-a', 'size_hint': 'M', 'color_hint': None,
+    }
+
+
+def test_recent_history_excludes_text_from_previous_shopping_topic():
+    from app.memory.conversation_context import recent_shopping_messages
+
+    s = state('Mình đang xem mẫu khác')
+    s['session_context']['shopping_topic_turns'] = 1
+    s['chat_history'] = [
+        {'role': 'user', 'content': 'Mua để tặng em trai mới tập chạy bộ.'},
+        {'role': 'assistant', 'content': 'Bạn thích loại giày nào?'},
+        {'role': 'user', 'content': 'Cho mình xem áo Argentina.'},
+        {'role': 'assistant', 'content': 'Mình tìm được một mẫu.'},
+    ]
+    assert recent_shopping_messages(s) == ['Cho mình xem áo Argentina.']
+
+
+@pytest.mark.parametrize('product_references,accepted', [
+    (['Storm Runner', 'City Pace'], True), (['Storm Runner', 'Rogue Unknown'], False),
+    (['Storm Runner', 'Runner'], False),
+])
+async def test_new_comparison_accepts_only_names_from_current_question(config, product_references, accepted):
+    value = decision(intent='PRODUCT_COMPARE', scope='new', product_references=product_references)
+    config.return_value = Completion(text=json.dumps(value))
+    s = state('So sánh giúp mình. Storm Runner, City Pace. Mình mua để đi làm.')
+    s['session_context'] = {}
+    output = await intent_router_node(s)
+    config.assert_awaited_once()
+    assert output['shopping_understanding_status'] == ('accepted' if accepted else 'clarify')
+    if accepted:
+        args = _build_tool_args('PRODUCT_COMPARE', {**s, **output})
+        assert args['product_references'] == product_references
+        assert not args.get('shortlist_ids')
+
+
+async def test_partial_comparison_can_recover_validated_names_once(config, monkeypatch):
+    from app.tools import compare_products_tool
+
+    refs = ['Storm Runner', 'City Pace']
+    config.return_value = Completion(text=json.dumps(decision(intent='PRODUCT_COMPARE', scope='new', product_references=refs)))
+    comparison = AsyncMock(side_effect=[
+        {'comparisonStatus': 'partial', 'missingReferences': ['City Pace để mặc đi làm']},
+        {'comparisonStatus': 'complete', 'items': [{'name': name} for name in refs]},
+    ])
+    monkeypatch.setattr(compare_products_tool, 'compare', comparison)
+    result = await compare_products_tool.run({'message': 'So sánh Storm Runner với City Pace để mặc đi làm'})
+    assert result['comparisonStatus'] == 'complete'
+    assert comparison.await_args.kwargs['product_references'] == refs
+    assert comparison.await_count == 2
+    config.assert_awaited_once()
+
+
 @pytest.mark.parametrize('message',['Tìm áo chạy bộ size M dưới 600k','Hủy đơn TEST-0001','Thêm áo vào giỏ','Xin chào','Mình cao 170cm nặng 65kg'])
 async def test_clear_or_private_intents_keep_rule_route_without_model(config,message):
     await intent_router_node(state(message));config.assert_not_called()
@@ -300,6 +403,70 @@ def compared_shirts(monkeypatch):
     monkeypatch.setattr(save_result, '_db_save', AsyncMock())
     monkeypatch.setattr(settings, 'LLM_SHOPPING_SYNTHESIS_ENABLED', False)
     return search_api
+
+
+@pytest.mark.parametrize('model_returns_json', [True, False])
+async def test_advice_comparison_calls_model_before_search_and_has_safe_fallback(
+    http_client, config, compared_shirts, model_returns_json,
+):
+    async def interpret_before_search(*args, **kwargs):
+        compared_shirts.assert_not_awaited()
+        if model_returns_json:
+            return Completion(text=json.dumps(decision(
+                intent='PRODUCT_COMPARE', scope='new', product_references=['Aero Navy', 'Uni Cloud'],
+                goal='chạy sáng sớm',
+            )))
+        return None
+
+    config.side_effect = interpret_before_search
+    message = 'So sánh Aero Navy với Uni Cloud để chạy sáng sớm' if model_returns_json else (
+        'So sánh Aero Navy với Uni Cloud. Nếu trời nóng thì mẫu nào phù hợp?'
+    )
+    r = await http_client.post('/chat/stream', json={
+        'sessionId': 'synthetic-compare-before-search-' + str(model_returns_json), 'message': message,
+    })
+    events = (json.loads(line[6:]) for line in r.text.splitlines() if line.startswith('data: '))
+    result = next(event for event in events if event.get('done'))
+    assert result['sessionState']['intent'] == 'PRODUCT_COMPARE'
+    assert {item['slug'] for item in result['products']} == {'aero', 'uni'}
+    assert 'mình nghiêng về Áo chạy bộ Aero Navy' in result['reply']
+    if model_returns_json:
+        assert 'chạy sáng sớm' in result['reply'] and 'giá khởi điểm thấp nhất' in result['reply']
+    assert compared_shirts.await_count == 2
+    config.assert_awaited_once()
+
+
+async def test_comparison_goal_enables_sse_synthesis_and_appends_grounded_advice(
+    http_client, config, compared_shirts, monkeypatch,
+):
+    from app.services import llm_client
+
+    goal = 'chạy sáng sớm'
+    config.return_value = Completion(text=json.dumps(decision(
+        intent='PRODUCT_COMPARE', scope='new', product_references=['Aero Navy', 'Uni Cloud'], goal=goal,
+    )))
+    monkeypatch.setattr(settings, 'LLM_SHOPPING_SYNTHESIS_ENABLED', True)
+    calls = []
+
+    async def synthesize(messages, *, tier):
+        assert goal in messages[-1]['content']
+        calls.append(tier)
+        yield json.dumps({'products': [
+            {'name':'Áo chạy bộ Aero Navy','size':'M','color':'Xanh navy','price':429000,'available':True,'features':[]},
+            {'name':'Áo chạy bộ dài tay Uni Cloud','size':'M','color':'Trắng','price':499000,'available':True,'features':[]},
+        ]})
+
+    monkeypatch.setattr(llm_client, 'stream_once', synthesize)
+    r = await http_client.post('/chat/stream', json={
+        'sessionId':'synthetic-compare-goal-synthesis','message':'So sánh Aero Navy với Uni Cloud để chạy sáng sớm',
+    })
+    events = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith('data: ')]
+    result = next(event for event in events if event.get('done'))
+    assert calls == ['fast']
+    assert {item['slug'] for item in result['products']} == {'aero', 'uni'}
+    assert 'mình nghiêng về Áo chạy bộ Aero Navy' in result['reply']
+    assert result['reply'].count('giá khởi điểm thấp nhất') == 1
+    assert ''.join(event.get('delta', '') for event in events) == result['reply']
 
 
 async def test_preference_only_openai_search_uses_existing_comparison(http_client, config, compared_shirts):

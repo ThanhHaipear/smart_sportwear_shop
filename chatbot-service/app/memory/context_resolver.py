@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from app.retrieval.product.parser.query_parser import COLORS, normalize_text, parse_query
 
 # Ordinal references: phrase → 0-based index into last_product_ids
 _ORDINAL_MAP: list[tuple[str, int]] = [
@@ -15,6 +16,8 @@ _THIS_REFS = frozenset({
     "mẫu này", "cái này", "sản phẩm này",
     "mẫu đó", "cái đó", "giày đó", "áo đó", "quần đó", "áo này", "giày này", "quần này",
 })
+_FOLDED_REFERENCES = {normalize_text(ref) for ref in _THIS_REFS}
+_COLOR_REFERENCE_COLLISIONS = _FOLDED_REFERENCES & {term for terms, _ in COLORS for term in terms}
 
 _SIZE_RE = re.compile(r"\bsize\s+([smlxXSML]{1,3}|\d{2,3})\b", re.IGNORECASE)
 
@@ -47,7 +50,6 @@ def resolve_product_reference(message: str, ctx: dict, *, allow_implicit_selecti
         summary.append({'id':selected,'name':ctx['selected_product_name']})
 
     # An explicit unique model name wins over an incidental proximal phrase.
-    from app.retrieval.product.parser.query_parser import normalize_text
     generic=set('ao quan giay chay bo nam nu the thao dai tay unisex tap gio giu nhiet bong da futsal tank khoac'.split())
     named=[]
     for item in summary:
@@ -60,17 +62,20 @@ def resolve_product_reference(message: str, ctx: dict, *, allow_implicit_selecti
     if len(set(named))>1:return None
 
     # 1. Ordinal reference (longest match wins — list is ordered longest-first per group)
+    folded = normalize_text(message)
     for phrase, idx in _ORDINAL_MAP:
-        if phrase in lower:
+        if re.search(rf'\b{re.escape(normalize_text(phrase))}\b', folded):
             if idx < len(last_ids):
                 return last_ids[idx]
             return None  # ordinal out of range → don't fall through
 
     # 2. Proximal reference
     if allow_implicit_selection:
-        for ref in _THIS_REFS:
-            if ref in lower:
+        for ref in _FOLDED_REFERENCES - _COLOR_REFERENCE_COLLISIONS:
+            if re.search(rf'\b{re.escape(ref)}\b', folded):
                 return selected or (last_ids[0] if len(last_ids) == 1 else None)
+        if any(re.search(rf'\b{re.escape(ref)}\b', lower) for ref in _THIS_REFS) or ambiguous_color_reference(message):
+            return selected or (last_ids[0] if len(last_ids) == 1 else None)
 
     # 3. Name match (require at least 4 chars to avoid single-word false positives)
     for item in summary:
@@ -98,14 +103,28 @@ def resolve_related_product(message: str, context: dict) -> str | None:
     return resolve_product_reference(message, context) or context.get('selected_product_id')
 
 
-def parse_variant_hints(message: str) -> dict[str, str]:
+def ambiguous_color_reference(message: str) -> re.Match[str] | None:
+    """Find an unaccented noun phrase that can refer to a model or a color."""
+    for phrase in _COLOR_REFERENCE_COLLISIONS:
+        expression = r'\s+'.join(map(re.escape, phrase.split()))
+        for match in re.finditer(rf'\b{expression}\b', message, re.I):
+            # When the phrase is the object of an availability question, it
+            # describes the attribute rather than naming the preceding product.
+            if not re.search(r'\b(?:co|con)\s*$', normalize_text(message[:match.start()])):
+                return match
+    return None
+
+
+def parse_variant_hints(message: str, *, product_context: bool = False) -> dict[str, str]:
     """
     Extract size and/or color hints from natural language.
     Returns dict with keys "size" and/or "color".
     """
     hints: dict[str, str] = {}
 
-    from app.retrieval.product.parser.query_parser import parse_query
+    ambiguous = ambiguous_color_reference(message) if product_context else None
+    if ambiguous:
+        message = message[:ambiguous.start()] + ' ' + message[ambiguous.end():]
     parsed = parse_query(message)
     if parsed.size:
         hints["size"] = parsed.size
@@ -119,4 +138,24 @@ def parse_variant_hints(message: str) -> dict[str, str]:
     if not hints.get("color") and parsed.color_family:
         hints["color"] = parsed.color_family
 
+    return hints
+
+
+def detail_variant_hints(message: str, context: dict, product_id: str, decision: dict) -> dict:
+    """Apply the same keep, set and clear operations to a selected product."""
+    from app.memory.filter_updates import explicit_releases
+
+    releases, remainder = explicit_releases(message)
+    hints = dict(context.get('selected_variant_hints') or {}) if product_id == context.get('selected_product_id') else {}
+    explicit = parse_variant_hints(remainder, product_context=bool(product_id))
+    changes = decision.get('changes') or {}
+    for field, key in (('size', 'size'), ('color_family', 'color')):
+        if field in releases:
+            hints.pop(key, None)
+        if key in explicit:
+            hints[key] = explicit[key]
+        if field in decision.get('clear_fields', ()):
+            hints.pop(key, None)
+        if changes.get(field) is not None:
+            hints[key] = changes[field]
     return hints

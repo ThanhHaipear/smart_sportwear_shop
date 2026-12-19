@@ -13,6 +13,8 @@ def references(message,context=None):
     quoted=re.findall(r'["“]([^"”]+)["”]',message)
     if len(quoted)>=2:return quoted if len(quoted)<=3 else []
     text=re.sub(r'^.*?\b(?:so sánh|so sanh|compare)\s*','',message,flags=re.I)
+    # Keep decimal/model versions and the abbreviation vs. inside the clause.
+    text=re.split(r'(?<!\bvs)\.(?=\s)|[!?;\n]',text,maxsplit=1,flags=re.I)[0]
     # Advice/criteria after the names are not additional product references.
     text=re.split(r'[,;:]\s*(?:(?:mình|minh|tôi|toi|em|bạn|ban)\s+)?(?:nên|nen|ưu tiên|uu tien|công dụng|cong dung|giá|gia|loại nào|loai nao|mẫu nào|mau nao)',text,maxsplit=1,flags=re.I)[0]
     text=re.split(r'\s+(?:(?:mình|minh|tôi|toi)\s+)?(?:nên chọn|nen chon|cái nào|cai nao)\b',text,maxsplit=1,flags=re.I)[0]
@@ -38,10 +40,10 @@ async def compare_shortlist(shortlist_ids, variant_filters=None):
             'missingReferences': [], 'ambiguousReferences': [], 'clarification': clarification}
 
 
-async def compare(message,context=None,*,shortlist_ids=None,variant_filters=None):
+async def compare(message,context=None,*,shortlist_ids=None,variant_filters=None,product_references=None):
     if shortlist_ids:
         return await compare_shortlist(shortlist_ids, variant_filters)
-    refs=references(message,context)
+    refs=product_references or references(message,context)
     if len(refs)<2:return {'items':[],'comparisonStatus':'clarify','clarification':'Bạn muốn so sánh những mẫu nào? Hãy cho biết 2 hoặc 3 tên mẫu riêng biệt.','missingReferences':[]}
     constraints=[parse_query(ref) for ref in refs]
     if any(0<sum(getattr(p,field) is not None for p in constraints)<len(refs) for field in ('size','price_min','price_max')):

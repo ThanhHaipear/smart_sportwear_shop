@@ -97,12 +97,20 @@ def question_subject(message):
     return subject[:200]
 
 
-def comparison_conclusion(items,question,*,preferences=()):
+def comparison_needs_advice(question, *, goal='', preferences=()):
+    return bool(
+        goal or preferences
+        or re.search(r'\b(?:nen chon|uu tien|phu hop|tot hon|goi y|tu van|danh doi)\b', normalize_text(question))
+        or re.search(r'\b(?:để|de|nếu|neu|khi)\s+[^\W\d_]', question, re.I)
+    )
+
+
+def comparison_conclusion(items,question,*,preferences=(),goal=''):
     text=normalize_text(question)
     if len(items)<2:return ''
     if re.search(r'\b(?:nhe hon|nang hon|trong luong)\b',text):
         return 'Chưa có số đo khối lượng để đối chiếu, nên mình chưa thể kết luận mẫu nào nhẹ hơn. Mô tả “nhẹ” cũng không đủ để so sánh trọng lượng giữa hai mẫu.'
-    if not preferences and not re.search(r'\b(?:nen chon|uu tien|phu hop|tot hon|goi y)\b',text):return ''
+    if not comparison_needs_advice(question, goal=goal, preferences=preferences):return ''
     criteria=[code for code,pattern in (('breathable',r'thoang mat|thoang khi'),('wicking',r'hut mo hoi'),
               ('stretch',r'co gian'),('long_sleeve',r'dai tay'),('warmth',r'giu am')) if re.search(pattern,text)]
     # Explicit criteria from the customer have priority. Structured preferences
@@ -111,7 +119,19 @@ def comparison_conclusion(items,question,*,preferences=()):
     if not criteria:
         if re.search(r'chay bo|troi nong|mua he',text):criteria=['breathable','wicking','lightweight']
         elif re.search(r'troi lanh',text):criteria=['long_sleeve','warmth']
-        else:return 'Bạn ưu tiên nhu cầu nào, chẳng hạn thoáng khí hay dài tay? Mình chưa có đủ tiêu chí để chọn thay bạn.'
+    if not criteria:
+        prices = [item.get('priceMin') for item in items]
+        if all(type(price) in (int, float) and math.isfinite(price) and price >= 0 for price in prices):
+            lowest = min(prices)
+            best = [item for item in items if item['priceMin'] == lowest]
+            if len(best) == 1:
+                name = safe_text(best[0]['name'], 200)
+                if name:
+                    purpose = safe_text(goal, 160)
+                    opening = f'Với nhu cầu “{purpose}”, ' if purpose else 'Với nhu cầu bạn nêu, '
+                    return (f'{opening}mình nghiêng về {name} nếu bạn ưu tiên tiết kiệm. '
+                            f'Mẫu này có giá khởi điểm thấp nhất trong các mẫu còn hàng vừa so sánh ({lowest:,.0f}đ).')
+        return 'Bạn ưu tiên mức giá, kiểu dáng hay màu sắc nào để mình chọn sát hơn với nhu cầu của bạn?'
     scores=[]
     for item in items:
         features=[f for f in criteria if f in (item.get('verifiedFeatures') or [])]

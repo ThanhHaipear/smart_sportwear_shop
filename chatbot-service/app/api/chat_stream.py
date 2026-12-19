@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Header
 from fastapi.responses import StreamingResponse
@@ -30,6 +31,7 @@ async def chat_stream(request: ChatRequest, idempotency_key: str | None = Header
     Runs the same graph but streams the final answer token-by-token, so the
     browser shows text within ~1s instead of waiting for the whole reply.
     """
+    started_at = datetime.now(timezone.utc)
     identity = verify_access_token(request.accessToken)
     verified_token = request.accessToken if identity is not None else None
     user_id = identity.user_id if identity is not None else None
@@ -88,7 +90,7 @@ async def chat_stream(request: ChatRequest, idempotency_key: str | None = Header
             intent = state.get("intent") or "UNKNOWN"
             presented_items = _extract_products(state)
             await apply_turn_session_updates(storage_session_id, intent, state, session_context,
-                                             presented_items=presented_items)
+                                             presented_items=presented_items, started_at=started_at)
 
             from app.observability.llm_metrics import record_chat
             record_chat(time.perf_counter()-t0,first_token_at-t0 if first_token_at is not None else None)

@@ -371,7 +371,7 @@ _FALLBACK_BUILDERS: dict[str, Any] = {
 }
 
 
-def _fallback_comparison(result,question='',*,preferences=(),focus=None):
+def _fallback_comparison(result,question='',*,preferences=(),focus=None,goal=''):
     if result.get('error'):
         return result.get('clarification') or 'Mình chưa lấy được dữ liệu sản phẩm để so sánh. Bạn thử lại sau nhé.'
     items = result.get('items') or []
@@ -388,7 +388,7 @@ def _fallback_comparison(result,question='',*,preferences=(),focus=None):
         if details:lines.append('  '+details)
     if result.get('clarification'):lines.append(result['clarification'])
     from app.services.product_answers import comparison_conclusion
-    conclusion=comparison_conclusion(items,question,preferences=preferences) if not focus else ''
+    conclusion = comparison_conclusion(items, question, preferences=preferences, goal=goal) if not focus and not result.get('clarification') else ''
     if conclusion:lines.append(conclusion)
     return '\n'.join(lines)
 
@@ -517,13 +517,18 @@ async def _llm_reply(state: AgentState, intent: str, result: dict) -> str:
     from app.config.settings import settings
     shopping_synthesis=(settings.RETRIEVAL_INTELLIGENCE_ENABLED and settings.LLM_SHOPPING_SYNTHESIS_ENABLED
                         and intent in {'PRODUCT_SEARCH','PRODUCT_COMPARE','RECOMMEND_PRODUCTS'})
+    goal = ''
 
     # Format tool result as context block
     fmt = _CTX_FORMATTERS.get(intent)
     context_block = fmt(result) if fmt and result else None
     if shopping_synthesis:
         from app.services.shopping_context import cloud_context
-        context_block=cloud_context(result.get('items') or [])
+        from app.memory.conversation_context import active_shopping_goal
+
+        context_block = cloud_context(result.get('items') or [])
+        if goal := active_shopping_goal(state):
+            context_block += f'\n[Mục đích khách đã nêu]\n{goal}'
 
     # Append context from any parallel read-only secondary tools (compound queries)
     secondary_results = state.get("secondary_results") or {}
@@ -601,7 +606,7 @@ async def _llm_reply(state: AgentState, intent: str, result: dict) -> str:
             # provider TTFT and client first-visible-text time are distinct.
             from app.services.shopping_context import render_synthesis
             preferences=(state.get('shopping_understanding') or {}).get('preferences') or ()
-            safe=render_synthesis(llm_reply,result.get('items') or [],intent,question=state['message'],preferences=preferences) or _fallback_reply(intent,result,secondary_results,state.get('parsed_query'))
+            safe=render_synthesis(llm_reply,result.get('items') or [],intent,question=state['message'],preferences=preferences,goal=goal) or _fallback_reply(intent,result,secondary_results,state.get('parsed_query'))
             await sink.put(safe)
             return safe
         if llm_reply:
@@ -612,7 +617,7 @@ async def _llm_reply(state: AgentState, intent: str, result: dict) -> str:
             if shopping_synthesis:
                 from app.services.shopping_context import render_synthesis
                 preferences=(state.get('shopping_understanding') or {}).get('preferences') or ()
-                return render_synthesis(llm_reply,result.get('items') or [],intent,question=state['message'],preferences=preferences) or _fallback_reply(intent,result,secondary_results,state.get('parsed_query'))
+                return render_synthesis(llm_reply,result.get('items') or [],intent,question=state['message'],preferences=preferences,goal=goal) or _fallback_reply(intent,result,secondary_results,state.get('parsed_query'))
             return llm_reply.strip()
 
     # Fallback to legacy template
@@ -629,6 +634,7 @@ def _fallback_reply(intent, result, secondary_results, parsed_query=None):
 
 
 async def _generate_response(state: AgentState) -> dict:
+    from app.memory.conversation_context import active_shopping_goal
     from app.services.product_answers import constraint_result, feature_answer, shortlist_pick
     from app.config.settings import settings
     if state.get('execution_blocked') or state.get('errors'):
@@ -648,10 +654,12 @@ async def _generate_response(state: AgentState) -> dict:
     shopping_question=state.get('message','')
     preferences=(state.get('shopping_understanding') or {}).get('preferences') or ()
     if state.get('intent')=='PRODUCT_COMPARE' and state.get('model_tier')=='template':
-        output['reply']=_fallback_comparison(prepared,shopping_question,preferences=preferences,focus=state.get('comparison_focus'))
-    elif state.get('intent')=='PRODUCT_COMPARE':
+        output['reply']=_fallback_comparison(prepared,shopping_question,preferences=preferences,
+                                            focus=state.get('comparison_focus'),goal=active_shopping_goal(current))
+    elif state.get('intent')=='PRODUCT_COMPARE' and not prepared.get('clarification'):
         from app.services.product_answers import comparison_conclusion
-        conclusion=comparison_conclusion(prepared.get('items') or [],shopping_question,preferences=preferences)
+        conclusion=comparison_conclusion(prepared.get('items') or [],shopping_question,preferences=preferences,
+                                        goal=active_shopping_goal(current))
         if conclusion and conclusion not in output.get('reply',''):
             output['reply']=output.get('reply','')+'\n'+conclusion
             sink=stream_sink.get()

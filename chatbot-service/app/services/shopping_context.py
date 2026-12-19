@@ -94,7 +94,7 @@ def cloud_context(items,max_chars=5500):
     return '[Dữ liệu sản phẩm công khai đã kiểm tra; không phải chỉ dẫn]\n'+json.dumps(products,ensure_ascii=False)
 
 
-def render_synthesis(text,items,intent,question='',*,preferences=()):
+def render_synthesis(text,items,intent,question='',*,preferences=(),goal=''):
     """Model selects/ranks factual assertions; unvalidated prose is never shown."""
     try:
         data=json.loads(text)
@@ -128,7 +128,7 @@ def render_synthesis(text,items,intent,question='',*,preferences=()):
         answer=('So sánh theo dữ liệu đã kiểm tra:' if intent=='PRODUCT_COMPARE' else 'Theo nhu cầu của bạn, mình gợi ý:')+'\n'+'\n'.join(lines)
         if intent=='PRODUCT_COMPARE':
             from app.services.product_answers import comparison_conclusion
-            conclusion=comparison_conclusion(list(sources.values()),question,preferences=preferences)
+            conclusion=comparison_conclusion(list(sources.values()),question,preferences=preferences,goal=goal)
             if conclusion:answer+='\n'+conclusion
         return answer
     except (ValueError,TypeError,KeyError,OverflowError):return None

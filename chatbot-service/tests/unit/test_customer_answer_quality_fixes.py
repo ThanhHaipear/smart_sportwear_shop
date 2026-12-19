@@ -106,6 +106,22 @@ def test_comparison_gives_a_reason_but_does_not_invent_weight():
     tie=copy.deepcopy(items());tie[1]['verifiedFeatures']=['breathable','wicking'];tie[1]['description']=tie[0]['description']
     assert 'chưa đủ' in comparison_conclusion(tie,'Mình nên chọn mẫu nào để chạy bộ?')
 
+
+def test_comparison_for_an_occasion_gives_a_conditional_choice_from_verified_prices():
+    shirts = [
+        {'name': 'Argentina Home Jersey', 'priceMin': 2490000},
+        {'name': 'Brazil Home Jersey', 'priceMin': 2190000},
+    ]
+    question = 'So sánh Argentina Home Jersey với Brazil Home Jersey để đi xem trận chung kết'
+    answer = comparison_conclusion(shirts, question, goal='đi xem trận chung kết')
+    assert 'đi xem trận chung kết' in answer
+    assert 'Brazil Home Jersey' in answer and '2,190,000đ' in answer and 'nếu bạn ưu tiên tiết kiệm' in answer
+    assert 'thoáng' not in answer
+    assert comparison_conclusion(shirts, 'So sánh Argentina Home Jersey với Brazil Home Jersey') == ''
+    shirts[1]['priceMin'] = 2490000
+    assert 'Bạn ưu tiên' in comparison_conclusion(shirts, question)
+
+
 def test_validated_cloud_renderer_adds_only_grounded_comparison_advice():
     body={'products':[dict(name=i['name'],**{k:i['matchingVariants'][0][k] for k in ('size','color','price')},available=True,features=i['verifiedFeatures']) for i in items()]}
     answer=render_synthesis(json.dumps(body),items(),'PRODUCT_COMPARE','Mình nên chọn mẫu nào để chạy bộ?')

@@ -20,6 +20,9 @@ class Budget:
     def remaining(self):
         return max(0.0, self.deadline-time.perf_counter())
 
+    def can_attempt(self, limit: int) -> bool:
+        return self.remaining() > 0 and (limit == 0 or self.attempts + self.pending_attempts < limit)
+
 
 current_budget: ContextVar[Budget | None] = ContextVar('llm_budget', default=None)
 

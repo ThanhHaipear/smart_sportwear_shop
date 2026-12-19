@@ -30,6 +30,11 @@ async def drain_pending_saves() -> None:
         await asyncio.gather(*tuple(_pending_saves), return_exceptions=True)
 
 
+def schedule_shopping_context_save(session_id, user_id, context, started_at) -> None:
+    from app.db.chat_history_repository import save_shopping_context
+    _schedule_save(save_shopping_context(session_id, user_id, context, started_at))
+
+
 async def save_result_node(state: AgentState) -> dict:
     session_id = state["session_id"]
     message    = state.get("message") or ""

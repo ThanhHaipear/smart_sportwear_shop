@@ -45,6 +45,8 @@ def test_unrelated_actions_references_and_new_search_do_not_inherit_draft(messag
  'So sánh Aero Navy với Uni Cloud, mình nên chọn mẫu nào để chạy bộ?',
  'So sánh Aero Navy và Uni Cloud: công dụng, tay áo và giá.',
  'So sánh Aero Navy với Uni Cloud nên chọn cái nào?',
+ 'So sánh Aero Navy với Uni Cloud. Nếu đi xem bóng đá thì nên chọn mẫu nào?',
+ 'so sanh Aero Navy vs. Uni Cloud. Neu mua tang thi lay cai nao?',
 ])
 def test_comparison_excludes_advisory_clauses(question):
  assert references(question)==['Aero Navy','Uni Cloud']

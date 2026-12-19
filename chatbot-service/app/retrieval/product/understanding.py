@@ -3,7 +3,7 @@ import re
 import unicodedata
 from dataclasses import replace
 from app.retrieval.product.parser.query_parser import (
-    normalize_text, _without_terms, _first, COLORS, GENDERS, MAX_RE, MIN_RE, RANGE_RE, SIZE_RE,
+    normalize_text, normalize_color_text, _without_terms, _first, COLORS, GENDERS, MAX_RE, MIN_RE, RANGE_RE, SIZE_RE,
 )
 
 MATERIALS={'cotton':'COTTON','polyester':'POLYESTER','nylon':'NYLON','elastane':'ELASTANE','spandex':'ELASTANE'}
@@ -28,6 +28,11 @@ _QUANTITY_BEFORE_PRODUCT = re.compile(
     re.I,
 )
 _VIETNAMESE_FOOTBALL = re.compile(r"\b(?:đá (?:banh|bóng)|da (?:banh|bong)|bong da)\b", re.I)
+_AVAILABLE_STOCK = re.compile(r"\b(?:(?:còn|con|có|co|sẵn|san) (?:hàng|hang)|(?:còn|con|có|co) (?:sẵn|san)|in stock)\b", re.I)
+
+
+def asks_for_available_stock(text: str) -> bool:
+    return bool(_AVAILABLE_STOCK.search(unicodedata.normalize('NFC', text)))
 
 
 def shopping_content(text):
@@ -47,6 +52,10 @@ def shopping_content(text):
     if opening_removed:
         text = re.sub(r'\s+(?:đi|di)$', '', text, flags=re.I)
     text = _VIETNAMESE_FOOTBALL.sub('bóng đá', text)
+    # Search already checks fresh stock on the matching Catalog variant. Stock
+    # qualifiers should therefore never become mandatory product-name tokens.
+    if not re.search(r'\b(?:(?:khong|chua) (?:co|con|san) (?:hang|san)|not in stock)\b', normalize_text(text)):
+        text = ' '.join(_AVAILABLE_STOCK.sub(' ', text).split()) or text
     return 'giày bóng đá' if normalize_text(text) == 'giay bong da' else text
 
 
@@ -66,7 +75,7 @@ def enhance(parsed, overrides=None):
                for w in (before,after) if w):protected.add(word.casefold())
     # mẫu (model) and màu (color) collapse to the same ASCII spelling.
     # Preserve the known accented distinction before recognizing a color facet.
-    color_text=normalize_text(re.sub(r'\bmẫu\b','model',raw,flags=re.I))
+    color_text=normalize_color_text(raw)
     explicit=re.search(r'\b(?:mau|color)\s+(?!nao\b|nay\b|gi\b)([\w ]+)',color_text)
     explicit_unknown=False
     if explicit:
@@ -79,7 +88,7 @@ def enhance(parsed, overrides=None):
     if not explicit and any(re.search(rf'\b{re.escape(p)}\b',folded) for p in protected):
         # Re-run color recognition with identity tokens masked, so another
         # explicit Vietnamese color remains effective.
-        masked=folded
+        masked=color_text
         for p in protected:masked=re.sub(rf'\b{re.escape(p)}\b',' ',masked)
         family,term=_first(masked,COLORS)
     if not explicit and 'tím' in raw.casefold().split():family,term='PURPLE','tim'
@@ -114,7 +123,7 @@ def enhance(parsed, overrides=None):
         # Price connectors (đến -> den) are not black color requirements.
         # Recognize colors only in the text left after complete numeric facets.
         color_text=_without_terms(raw,remove)
-        masked=normalize_text(color_text)
+        masked=normalize_color_text(color_text)
         for token in protected:masked=re.sub(rf'\b{re.escape(token)}\b',' ',masked)
         family,term=_first(masked,COLORS)
         if 'tím' in color_text.casefold().split():family,term='PURPLE','tim'
@@ -178,8 +187,8 @@ def search_text(parsed):
     if normalize_text(text).startswith('binh nuoc'):
         tail=_without_terms(text,['binh nuoc','the thao'])
         text=tail if normalize_text(tail)!=normalize_text(text) and normalize_text(tail) not in {'binh nuoc','the thao'} else 'Bình nước'
-    # Accent restoration is limited to reviewed category terms; the index is
-    # not folded and product model names are never fuzzily guessed.
+    # Keep the existing aliases for reviewed category names. Search compares
+    # folded text independently and can still prioritize the original spelling.
     aliases={'ao the thao':'áo thể thao','ao chay bo':'áo chạy bộ','giay chay bo':'giày chạy bộ','ao giu nhiet':'áo giữ nhiệt'}
     text=aliases.get(normalize_text(text),text)
     words=text.split()

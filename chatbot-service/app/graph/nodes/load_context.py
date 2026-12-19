@@ -6,6 +6,8 @@ Tách khỏi chat.py để graph tự quản lý context, giống DigiAI load_co
 """
 from __future__ import annotations
 
+import asyncio
+
 from app.graph.state import AgentState
 from app.observability.trace_logger import get_logger
 
@@ -31,14 +33,24 @@ async def load_context_node(state: AgentState) -> dict:
 
     try:
         from app.db import chat_history_repository
-        db_history = await chat_history_repository.load_last_messages(
-            session_id, state.get("user_id"), limit=_MAX_HISTORY
+        db_history, checkpoint = await asyncio.gather(
+            chat_history_repository.load_last_messages(session_id, state.get("user_id"), limit=_MAX_HISTORY),
+            chat_history_repository.load_shopping_context(session_id, state.get("user_id")),
         )
+        restored = {}
         if db_history:
             logger.info(
                 f"[{session_id}] load_context | restored from DB turns={len(db_history) // 2}"
             )
-            return {"chat_history": db_history}
+            restored["chat_history"] = db_history
+        if checkpoint and isinstance(checkpoint, dict):
+            from app.memory.conversation_context import shopping_checkpoint
+            from app.memory import session_store
+
+            context = shopping_checkpoint(checkpoint)
+            await session_store.update_context(session_id, **context)
+            restored['session_context'] = {**(state.get('session_context') or {}), **context}
+        return restored
     except Exception as exc:
         logger.warning(f"[{session_id}] load_context | DB fallback failed: {exc!r}")
 
