@@ -17,8 +17,8 @@ def keyword_query(query: str) -> str:
     # Keep literal short queries and SKUs, including the brand On and numeric model names.
     if len(normalized.split()) <= 2:
         return query.strip()
-    # Match wrappers using folded tokens, but send the original Vietnamese
-    # spelling to PostgreSQL: its existing simple text index retains accents.
+    # Preserve the original spelling so PostgreSQL can prioritize exact lexical
+    # matches while also checking the accent-insensitive index.
     tokens = re.findall(r"[\w-]+", query.casefold())
     pairs = []
     for original in tokens:

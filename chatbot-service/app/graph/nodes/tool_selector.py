@@ -104,7 +104,12 @@ def _build_tool_args(intent: str, state: AgentState) -> dict[str, Any]:
     if intent=='PRODUCT_COMPARE':
         context = state.get('session_context') or {}
         args = {'message':message, 'context':context}
+        if state.get('shopping_understanding_status') == 'rules_fallback':
+            args['understood'] = True
         understanding=state.get('shopping_understanding') or {}
+        if understanding.get('product_references'):
+            args['product_references'] = understanding['product_references']
+            return args
         delegated = understanding.get('intent') == 'PRODUCT_SHORTLIST_PICK'
         shortlist = context.get('last_products_summary') or []
         if not delegated:
@@ -129,6 +134,8 @@ def _build_tool_args(intent: str, state: AgentState) -> dict[str, Any]:
 
     if intent in ("PRODUCT_SEARCH", "KNOWLEDGE_QA"):
         args = {"query": message}
+        if intent == 'PRODUCT_SEARCH' and state.get('shopping_understanding_status') in {'accepted', 'rules_fallback'}:
+            args['understood'] = True
         if intent == "PRODUCT_SEARCH" and state.get("parsed_query"):
             args["parsed_query"] = state["parsed_query"]
             if state.get('shopping_understanding_status')=='accepted':
@@ -148,18 +155,12 @@ def _build_tool_args(intent: str, state: AgentState) -> dict[str, Any]:
         understanding=state.get('shopping_understanding') or {}
         if understanding.get('intent')=='PRODUCT_DETAIL':
             product=ctx['last_products_summary'][understanding['product_index']]
-            hints=dict(ctx.get('selected_variant_hints') or {}) if product['id']==ctx.get('selected_product_id') else {}
-            hints.update(context_resolver.parse_variant_hints(message))
-            changes=understanding['changes']
-            for field,key in (('size','size'),('color_family','color')):
-                if field in understanding['clear_fields']:hints.pop(key,None)
-                if changes.get(field) is not None:hints[key]=changes[field]
+            hints = context_resolver.detail_variant_hints(message, ctx, product['id'], understanding)
             return {'product_id':product['id'],'size_hint':hints.get('size'),'color_hint':hints.get('color')}
         from app.services.product_answers import question_subject
         subject=question_subject(message)
         product_id = context_resolver.resolve_product_reference(message, ctx) or (ctx.get("selected_product_id") if not subject else None) or ""
-        hints = dict(ctx.get("selected_variant_hints") or {}) if product_id == ctx.get("selected_product_id") else {}
-        hints.update(context_resolver.parse_variant_hints(message))
+        hints = context_resolver.detail_variant_hints(message, ctx, product_id, {})
         logger.info(
             f"[{state['session_id']}] product_detail_resolve | "
             f"product_id={product_id!r} size={hints.get('size')} color={hints.get('color')}"

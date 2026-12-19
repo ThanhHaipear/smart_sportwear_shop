@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Header
 from app.schemas.chat import ChatRequest, ChatResponse, SessionState, ToolCallRecord
@@ -49,7 +50,10 @@ def _extract_products(state: dict) -> list[dict]:
     return products[:6]
 
 
-async def _update_normal_session(session_id: str, intent: str, result: dict, previous_context: dict | None = None, *, clear_products: bool = False) -> None:
+async def _update_normal_session(
+    session_id: str, intent: str, result: dict, previous_context: dict | None = None,
+    *, clear_products: bool = False, cleared_variant_fields: frozenset[str] = frozenset(),
+) -> None:
     """Persist product context to session after a normal (non-blocked) turn."""
     ctx_update: dict = {"last_intent": intent}
     if clear_products or intent in {"PRODUCT_SEARCH", "SKU_LOOKUP", "RECOMMEND_PRODUCTS", "PRODUCT_COMPARE"}:
@@ -114,6 +118,26 @@ async def _update_normal_session(session_id: str, intent: str, result: dict, pre
                 "color": result.get("colorHint"),
             }.items() if v
         }
+        if hints:
+            from app.retrieval.product.parser.query_parser import normalize_text
+            from app.services.product_search_service import _color_matches
+
+            def available(selection):
+                return any(
+                    variant.get('available', 0) > 0
+                    and (not selection.get('size') or normalize_text(variant.get('size') or '') == normalize_text(selection['size']))
+                    and (not selection.get('color') or _color_matches(variant.get('color') or '', selection['color']))
+                    for variant in result.get('variants') or []
+                )
+
+            if not available(hints):
+                # A failed check is not a selected variant. Retain only the
+                # previous hints if fresh Catalog data still supports them.
+                prior_hints = {
+                    key: value for key, value in (previous.get('selected_variant_hints') or {}).items()
+                    if key not in cleared_variant_fields
+                }
+                hints = prior_hints if product_id == previous.get('selected_product_id') and available(prior_hints) else {}
         ctx_update.update({
             "selected_product_id": result.get("productId"),
             "selected_product_name": result.get("name"),
@@ -130,6 +154,7 @@ async def apply_turn_session_updates(
     session_context: dict,
     *,
     presented_items: list[dict] | None = None,
+    started_at: datetime | None = None,
 ) -> str:
     """Persist per-turn session context (pending action, product context).
 
@@ -137,6 +162,7 @@ async def apply_turn_session_updates(
     multi-turn follow-ups ("cái đầu tiên", confirmations) work the same way.
     Returns the pending_event string for logging.
     """
+    session_context = state.get('session_context') or session_context
     result = state.get("tool_result") or {}
     blocked = state.get("execution_blocked", False)
     tool_name = state.get("selected_tool", "none")
@@ -144,6 +170,8 @@ async def apply_turn_session_updates(
         state.get('comparison_focus') and (state.get('errors') or result.get('error'))
     )
     delegated_choice = (state.get('shopping_understanding') or {}).get('intent') == 'PRODUCT_SHORTLIST_PICK'
+    decision = state.get('shopping_understanding') or {}
+    new_topic = bool(decision.get('scope') == 'new' or state.get('category_clarification'))
     pending_event = ""
     try:
         if intent in ("CONFIRM_ACTION", "REJECT_ACTION", "EXPIRED_CONFIRMATION"):
@@ -198,8 +226,32 @@ async def apply_turn_session_updates(
                     presented_items = _extract_products(state)
             if presented_items is not None and session_intent in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS', 'PRODUCT_COMPARE'}:
                 session_result = {**session_result, 'items': [item for item in presented_items if item.get('productId')]}
+            cleared_variant_fields = frozenset()
+            cleared_search_fields = set()
+            if session_intent == 'PRODUCT_DETAIL':
+                from app.memory.filter_updates import explicit_releases
+                releases, _ = explicit_releases(state['message'])
+                cleared = releases.union(decision.get('clear_fields') or [])
+                cleared_search_fields = {
+                    field for field, hint in (('size', 'sizeHint'), ('color_family', 'colorHint'))
+                    if field in cleared and not session_result.get(hint)
+                }
+                cleared_variant_fields = frozenset(
+                    key for field, key in (('size', 'size'), ('color_family', 'color')) if field in cleared_search_fields
+                )
             await _update_normal_session(storage_session_id, session_intent, session_result, previous_context=session_context,
-                                         clear_products=bool(state.get('category_clarification')))
+                                         clear_products=bool(state.get('category_clarification')),
+                                         cleared_variant_fields=cleared_variant_fields)
+            if cleared_search_fields and session_result.get('found'):
+                from app.memory.filter_updates import update_search_filters
+
+                current = await session_store.get_context(storage_session_id)
+                request = current.get('shopping_request') or {}
+                owners = request.get('product_ids', session_context.get('last_product_ids') or [])
+                if request.get('parsed') and session_result.get('productId') in owners:
+                    parsed = dict(request['parsed'])
+                    update_search_filters(parsed, {}, cleared_search_fields)
+                    await session_store.update_context(storage_session_id, shopping_request={**request, 'parsed': parsed})
             if intent=='SIZE_ADVISOR':
                 from app.services.size_advisor_service import _parse_height_cm,_parse_weight_kg
                 previous=dict(session_context.get('size_measurements') or {}) if session_context.get('last_intent')=='SIZE_ADVISOR' else {}
@@ -207,11 +259,41 @@ async def apply_turn_session_updates(
                     if value is not None:previous[key]=value
                 await session_store.update_context(storage_session_id,size_measurements=previous)
             if session_intent in {'PRODUCT_SEARCH','RECOMMEND_PRODUCTS','SHOPPING_CLARIFY'} and not state.get('preference_withdrawn'):
-                from app.memory.shopping_request import snapshot
+                from app.memory.shopping_request import refinement, snapshot
                 request=snapshot(request_state)
                 if request:
                     request['product_ids']=list(dict.fromkeys(i['productId'] for i in (session_result.get('items') or []) if i.get('productId')))
                     await session_store.update_context(storage_session_id,shopping_request=request)
+                    if decision.get('scope') is None and not refinement(state['message'], session_context):
+                        old_parsed = (session_context.get('shopping_request') or {}).get('parsed') or {}
+                        new_parsed = request['parsed']
+                        new_topic |= any(
+                            old_parsed.get(field) and new_parsed.get(field) and old_parsed[field] != new_parsed[field]
+                            for field in ('product_type', 'sport_type_hint')
+                        )
+
+        topic_turns = session_context.get('shopping_topic_turns')
+        context_patch = {}
+        if new_topic:
+            context_patch.update(shopping_topic_turns=1, shopping_goal='')
+        elif type(topic_turns) is int and topic_turns < 5:
+            context_patch['shopping_topic_turns'] = topic_turns + 1
+        if decision.get('goal'):
+            context_patch['shopping_goal'] = decision['goal']
+        if context_patch:
+            await session_store.update_context(storage_session_id, **context_patch)
+
+        if started_at is not None:
+            from app.graph.nodes.save_result import schedule_shopping_context_save
+            from app.memory.conversation_context import shopping_checkpoint
+
+            previous = shopping_checkpoint(session_context)
+            current = shopping_checkpoint(await session_store.get_context(storage_session_id))
+            if current != previous and any(
+                ctx['last_product_ids'] or ctx['shopping_request'] or ctx['shopping_goal']
+                for ctx in (previous, current)
+            ):
+                schedule_shopping_context_save(storage_session_id, state.get('user_id'), current, started_at)
 
     except Exception as _sess_err:
         logger.warning(f"[{storage_session_id}] session_update failed — {_sess_err!r}")
@@ -221,6 +303,7 @@ async def apply_turn_session_updates(
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest, idempotency_key: str | None = Header(default=None,alias='Idempotency-Key',min_length=16,max_length=128,pattern=r'^[A-Za-z0-9_-]+$')) -> ChatResponse:
     t_start = time.perf_counter()
+    started_at = datetime.now(timezone.utc)
     identity = verify_access_token(request.accessToken)
     verified_token = request.accessToken if identity is not None else None
     user_id = identity.user_id if identity is not None else None
@@ -267,7 +350,7 @@ async def chat(request: ChatRequest, idempotency_key: str | None = Header(defaul
 
     # ── Phase 9: session update based on turn outcome ──────────────────────
     pending_event = await apply_turn_session_updates(
-        storage_session_id, intent, state, session_context
+        storage_session_id, intent, state, session_context, started_at=started_at,
     )
 
     # chat_history is now saved inside the graph by save_result_node

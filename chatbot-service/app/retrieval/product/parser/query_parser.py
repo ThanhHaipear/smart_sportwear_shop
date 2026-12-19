@@ -107,6 +107,11 @@ def normalize_display(value: str) -> str:
     return " ".join(value.casefold().split())
 
 
+def normalize_color_text(value: str) -> str:
+    # Preserve the distinction between the noun mẫu and the attribute màu.
+    return normalize_text(re.sub(r"\bmẫu\b", "model", unicodedata.normalize("NFC", value), flags=re.I))
+
+
 def _first(text: str, mapping: tuple) -> tuple[str | None, str | None]:
     padded = f" {text} "
     for aliases, value in mapping:
@@ -173,7 +178,7 @@ def _parse_query_uncached(
     sport, sport_term = _first(match_text, SPORTS)
     gender, gender_term = _first(match_text, GENDERS)
     surface, surface_term = _first(match_text, SURFACES)
-    color_family, color_term = _first(match_text, COLORS)
+    color_family, color_term = _first(normalize_color_text(query), COLORS)
     if re.search(r"(?<!\w)tím(?!\w)", normalized):
         color_family, color_term = "PURPLE", None
     if re.search(r"(?<!\w)đỏ(?!\w)", normalized):

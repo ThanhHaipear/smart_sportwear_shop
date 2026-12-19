@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     LLM_ATTEMPT_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=60)
     LLM_TTFT_TIMEOUT_SECONDS: float = Field(default=3, gt=0, le=30)
     LLM_STREAM_IDLE_TIMEOUT_SECONDS: float = Field(default=3, gt=0, le=30)
-    LLM_MAX_ATTEMPTS: int = Field(default=3, ge=1, le=6)
+    LLM_MAX_ATTEMPTS: int = Field(default=3, ge=0, le=6)  # 0 disables only the attempt-count cap.
     LLM_RETRIES_PER_MODEL: int = Field(default=1, ge=0, le=2)
     LLM_RETRY_BACKOFF_SECONDS: float = Field(default=0.15, ge=0, le=2)
     LLM_MAX_OUTPUT_TOKENS: int = Field(default=600, ge=32, le=4096)

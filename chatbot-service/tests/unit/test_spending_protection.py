@@ -308,7 +308,8 @@ async def test_legacy_embedding_cannot_bypass_shared_protection(monkeypatch):
 async def test_actual_graph_sse_duplicate_and_rate_fallback_preserve_cards(http_client,monkeypatch):
     from app.tools.registry import registry
     from app.graph.nodes import save_result
-    cfg=config(LLM_PROTECTION_MAX_INPUT_TOKENS=32768,LLM_PROTECTION_GUEST_RPM=1)
+    from app.services.shopping_understanding import Changes
+    cfg=config(LLM_PROTECTION_MAX_INPUT_TOKENS=32768,LLM_PROTECTION_GUEST_RPM=1,LLM_MAX_OUTPUT_TOKENS=384)
     for key,value in cfg.model_dump().items():
         if key.startswith(('LLM_','MODEL_','OPENAI_')):monkeypatch.setattr(settings,key,value)
     monkeypatch.setattr(settings,'RETRIEVAL_INTELLIGENCE_ENABLED',True)
@@ -317,14 +318,21 @@ async def test_actual_graph_sse_duplicate_and_rate_fallback_preserve_cards(http_
     item=dict(productId='synthetic-item',slug='synthetic-item',name='Áo Echo',priceMin=400000,priceMax=400000,
         totalAvailable=1,verifiedFeatures=['breathable'],description='Thoáng khí.',
         matchingVariants=[dict(size='M',color='Đen',price=400000,available=1)])
-    definition,_=registry.get('recommend_products')
-    monkeypatch.setitem(registry._tools,'recommend_products',(definition,AsyncMock(return_value={'items':[item]})))
+    for name in ('search_products', 'recommend_products'):
+        definition,_=registry.get(name)
+        monkeypatch.setitem(registry._tools,name,(definition,AsyncMock(return_value={'items':[item]})))
     monkeypatch.setattr(save_result,'_db_save',AsyncMock())
     calls=[]
     answer=json.dumps({'products':[dict(name='Áo Echo',size='M',color='Đen',price=400000,available=True,features=['breathable'])]},ensure_ascii=False)
     class Good:
+        async def complete(self,*args,**kwargs):
+            calls.append('understand')
+            return Completion(json.dumps({'intent':'PRODUCT_SEARCH','confidence':.95,'scope':'new',
+                'keyword':None,'product_index':None,'changes':dict.fromkeys(Changes.model_fields),
+                'clear_fields':[],'preferences':[],'product_references':None,'goal':None}),usage=Usage(180,100))
+
         async def stream(self,*args,**kwargs):
-            calls.append(True)
+            calls.append('synthesize')
             yield StreamChunk(text=answer)
             yield StreamChunk(usage=Usage(100,30),finished=True)
     monkeypatch.setattr(fallback_router,'build_provider',lambda *_:Good())
@@ -338,7 +346,7 @@ async def test_actual_graph_sse_duplicate_and_rate_fallback_preserve_cards(http_
         assert '400,000đ' in done['reply'] and done['products'][0]['slug']=='synthetic-item'
         assert all('{"products"' not in event.get('delta','') for event in events)
     await save_result.drain_pending_saves()
-    assert len(calls)==1 and settings.LLM_PROTECTION_DAILY_USD==initial_cap
+    assert calls==['understand','synthesize'] and settings.LLM_PROTECTION_DAILY_USD==initial_cap
 
 
 async def test_parallel_local_attempt_slots_do_not_exceed_request_attempt_cap(monkeypatch):

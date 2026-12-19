@@ -28,7 +28,7 @@ def classify(error):
 
 
 async def admit_attempt(config,target,messages,max_tokens,tools,budget):
-    if not budget.remaining() or budget.attempts+budget.pending_attempts>=config.LLM_MAX_ATTEMPTS:
+    if not budget.can_attempt(config.LLM_MAX_ATTEMPTS):
         return False
     budget.pending_attempts+=1
     try:
@@ -46,7 +46,7 @@ async def complete(config,messages,*,tier='fast',operation='generation',temperat
     with request_budget(config) as budget:
         for index,target in enumerate(targets(config,tier)):
             for retry in range(config.LLM_RETRIES_PER_MODEL+1):
-                if not budget.remaining() or budget.attempts>=config.LLM_MAX_ATTEMPTS:
+                if not budget.can_attempt(config.LLM_MAX_ATTEMPTS):
                     llm_metrics.record(config,None,operation,'budget_exhausted',0)
                     return None
                 reservation=await admit_attempt(config,target,clean,min(max_tokens,config.LLM_MAX_OUTPUT_TOKENS),tools,budget)
@@ -91,7 +91,7 @@ async def stream(config,messages,*,tier='fast',temperature=.4,max_tokens=600):
     with request_budget(config) as budget:
         for index,target in enumerate(targets(config,tier)):
             for retry in range(config.LLM_RETRIES_PER_MODEL+1):
-                if not budget.remaining() or budget.attempts>=config.LLM_MAX_ATTEMPTS:
+                if not budget.can_attempt(config.LLM_MAX_ATTEMPTS):
                     llm_metrics.record(config,None,'stream','budget_exhausted',0)
                     return
                 reservation=await admit_attempt(config,target,clean,min(max_tokens,config.LLM_MAX_OUTPUT_TOKENS),None,budget)

@@ -1,12 +1,11 @@
 from app.routing.model_router import generation_tier, targets
 from app.observability.llm_metrics import routes
 from app.config.settings import settings
-import re
-from app.retrieval.product.parser.query_parser import normalize_text
 
 
 async def model_router_node(state):
-    from app.services.product_answers import requested_features, constraint_result
+    from app.memory.conversation_context import active_shopping_goal
+    from app.services.product_answers import comparison_needs_advice, requested_features, constraint_result
     prepared=None
     confirmation='';unmet=False
     if settings.RETRIEVAL_INTELLIGENCE_ENABLED and not (state.get('execution_blocked') or state.get('errors')):
@@ -23,12 +22,21 @@ async def model_router_node(state):
             # Evaluate one configured fast model first. Business facts still
             # come from the existing tools, never from model tool selection.
             tier='fast'
+    if state.get('shopping_understanding_status') == 'rules_fallback':
+        from app.routing.request_budget import current_budget
+        budget = current_budget.get()
+        if budget and budget.attempts:
+            tier = 'template'
     if state.get('intent')=='UNKNOWN' and state.get('selected_tool')=='none':
         tier='template'
     if state.get('intent') in {'PRODUCT_SEARCH','PRODUCT_DETAIL','RECOMMEND_PRODUCTS','PRODUCT_COMPARE'} and requested_features(state.get('message','')):
         tier='template'
-    if state.get('intent')=='PRODUCT_COMPARE' and (state.get('comparison_focus') or not re.search(r'\b(?:nen chon|goi y|tu van|phu hop|uu tien|danh doi|tot hon)\b',normalize_text(state.get('message','')))):
-        tier='template'
+    if state.get('intent') == 'PRODUCT_COMPARE':
+        preferences = (state.get('shopping_understanding') or {}).get('preferences') or ()
+        if state.get('comparison_focus') or not comparison_needs_advice(
+            state.get('message', ''), goal=active_shopping_goal(state), preferences=preferences,
+        ):
+            tier = 'template'
     if (state.get('shopping_understanding') or {}).get('intent') == 'PRODUCT_SHORTLIST_PICK':
         tier = 'template'
     if (state.get('secondary_results') or {}).get('answer_knowledge'):
