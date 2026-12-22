@@ -38,6 +38,12 @@ const refundStatusLabels: Record<string, string> = {
   CANCELLED: "Yêu cầu hoàn tiền đã hủy",
 };
 
+const cancellationTitles: Record<string, string> = {
+  STAFF: "Cửa hàng đã hủy đơn",
+  CUSTOMER: "Bạn đã hủy đơn",
+  SYSTEM: "Hệ thống đã hủy đơn",
+};
+
 function OrderItemThumbnail({ item }: { item: OrderItem }) {
   const src = catalogImageUrl(item.thumbnail || NO_IMAGE);
   return (
@@ -295,6 +301,30 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
               </div>
             </div>
           </div>
+
+          {order.orderStatus === "CANCELLED" ? (
+            <section className="mt-6 border border-[#E9B4B4] bg-[#FFF7F7] p-5 text-left">
+              <h2 className="text-[17px] font-semibold text-ivy-dark">
+                {cancellationTitles[order.cancellationRequestedBy ?? ""] ?? "Đơn hàng đã hủy"}
+              </h2>
+              <dl className="mt-3 space-y-2 text-[14px] text-ivy-text">
+                <div>
+                  <dt className="font-medium text-ivy-dark">Lý do hủy</dt>
+                  <dd className="mt-1 whitespace-pre-wrap break-words">
+                    {order.cancellationRequestedBy === "SYSTEM" && order.cancellationReason === "PAYMENT_EXPIRED"
+                      ? "Đã hết thời hạn thanh toán."
+                      : order.cancellationReason?.trim() || "Chưa có lý do hủy được ghi nhận."}
+                  </dd>
+                </div>
+                {order.cancellationRequestedAt ? (
+                  <div>
+                    <dt className="font-medium text-ivy-dark">Thời gian hủy</dt>
+                    <dd className="mt-1">{new Date(order.cancellationRequestedAt).toLocaleString("vi-VN")}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            </section>
+          ) : null}
 
           {activeRefund ? (
             <section className="mt-6 border border-[#D8C49A] bg-[#FFFBEF] p-5 text-left">
