@@ -26,7 +26,7 @@ function Wait-LocalPort {
     param(
         [Parameter(Mandatory = $true)][int]$Port,
         [Parameter(Mandatory = $true)][string]$Name,
-        [int]$TimeoutSeconds = 120
+        [int]$TimeoutSeconds = 300
     )
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $launcher = $localLaunchers[$Name]
