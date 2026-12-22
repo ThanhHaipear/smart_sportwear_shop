@@ -42,7 +42,7 @@ export async function listAddresses() {
   return result.data;
 }
 
-export async function createAddress(payload: {
+type AddressInput = {
   receiverName: string;
   phone: string;
   province: string;
@@ -51,7 +51,9 @@ export async function createAddress(payload: {
   ward: string;
   addressLine: string;
   isDefault?: boolean;
-}) {
+};
+
+export function normalizeAddress(payload: AddressInput) {
   const address = {
     ...payload,
     receiverName: payload.receiverName.trim(),
@@ -68,10 +70,13 @@ export async function createAddress(payload: {
   if (!address.ward) throw new Error("Vui lòng chọn phường/xã.");
   if (!address.addressLine) throw new Error("Vui lòng nhập địa chỉ chi tiết (số nhà, đường, thôn hoặc buôn).");
   if (address.addressLine.length > 255) throw new Error("Địa chỉ chi tiết không được vượt quá 255 ký tự.");
+  return address;
+}
 
+export async function createAddress(payload: AddressInput) {
   const result = await apiFetch<AddressResponse>(endpoints.addresses.root, {
     method: "POST",
-    body: JSON.stringify(address),
+    body: JSON.stringify(normalizeAddress(payload)),
   });
   return result.data;
 }
