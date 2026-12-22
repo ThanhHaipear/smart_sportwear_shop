@@ -70,6 +70,7 @@ VISUAL_SEARCH_PATH = "/api/v1/products/search-by-image"
 VISUAL_SEARCH_STATUS_PATH = "/api/v1/visual-search/status"
 ORDER_LOOKUP_PATH = "/api/v1/order-lookup"
 NOTIFICATION_STREAM_PATH = "/api/v1/notifications/me/stream"
+ADMIN_ORDER_STREAM_PATH = "/api/v1/admin/orders/stream"
 PASSWORD_RESET_REQUEST_PATH = "/api/v1/auth/forgot-password"
 VISUAL_SEARCH_GATEWAY_HEADER = "x-visual-search-gateway-token"
 VISUAL_SEARCH_MAX_BODY = 5_242_880 + 65_536
@@ -166,7 +167,7 @@ def _allows_admin_action(role: str, method: str, path: str) -> bool:
         return True
     if role not in {"SALES_STAFF", "WAREHOUSE_STAFF"}:
         return False
-    if (method == "GET" and STAFF_ORDER_READ.fullmatch(path)) or (
+    if (method == "GET" and (STAFF_ORDER_READ.fullmatch(path) or path == ADMIN_ORDER_STREAM_PATH)) or (
         method == "PATCH" and STAFF_ORDER_STATUS.fullmatch(path)
     ):
         return True
@@ -411,7 +412,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                 if visual_route and config.visual_search_gateway_token:
                     headers[VISUAL_SEARCH_GATEWAY_HEADER] = config.visual_search_gateway_token
                 request_options = {}
-                if request.url.path == NOTIFICATION_STREAM_PATH:
+                if request.url.path in {NOTIFICATION_STREAM_PATH, ADMIN_ORDER_STREAM_PATH}:
                     request_options["timeout"] = httpx.Timeout(config.gateway_request_timeout_seconds, read=60.0)
                 elif request.url.path == PASSWORD_RESET_REQUEST_PATH:
                     request_options["timeout"] = httpx.Timeout(
@@ -448,7 +449,7 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
                 response = JSONResponse({"status": 503, "message": message, "correlationId": correlation_id}, status_code=503)
         response.headers["X-Correlation-ID"] = correlation_id
         response.headers["traceparent"] = traceparent
-        if visual_route or order_lookup or request.url.path.startswith("/api/v1/cart"):
+        if visual_route or order_lookup or request.url.path.startswith("/api/v1/cart") or request.url.path == ADMIN_ORDER_STREAM_PATH:
             response.headers["Cache-Control"] = "private, no-store"
         duration = time.monotonic() - started
         metrics.requests[(request.method, label, status_code)] += 1

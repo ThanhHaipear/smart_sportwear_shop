@@ -37,11 +37,21 @@ public class OrderNotifications {
                 from orders where id=:orderId and user_ref is not null
                 returning user_ref
                 """).param("orderId", orderId).param("label", label).query(UUID.class).optional()
-                .ifPresent(userId -> TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        streams.orderChanged(userId, orderId);
-                    }
-                }));
+                .ifPresent(userId -> afterCommit(() -> streams.orderChanged(userId, orderId)));
+        operationsChanged();
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void operationsChanged() {
+        afterCommit(streams::operationsOrdersChanged);
+    }
+
+    private static void afterCommit(Runnable action) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                action.run();
+            }
+        });
     }
 }

@@ -49,6 +49,16 @@ class OrderNotificationsTest {
                 .forEach(TransactionSynchronization::afterCommit);
 
         verify(streams).orderChanged(ownerId, orderId);
+        verify(streams).operationsOrdersChanged();
+    }
+
+    @Test
+    void operationsOnlyChangesArePublishedAfterCommit() {
+        notifications.operationsChanged();
+        verifyNoInteractions(streams);
+
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+        verify(streams).operationsOrdersChanged();
     }
 
     @Test

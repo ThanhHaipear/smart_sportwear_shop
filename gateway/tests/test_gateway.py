@@ -399,6 +399,33 @@ def test_notification_sse_accepts_eventsource_token_without_forwarding_it():
     assert observed[-1].extensions["timeout"]["read"] == 60.0
 
 
+def test_admin_order_sse_requires_verified_operations_role_and_uses_stream_timeout():
+    role = "ADMIN"
+    status = "ACTIVE"
+    observed = []
+    path = "/api/v1/admin/orders/stream"
+
+    def upstream(request):
+        if request.url.path == "/api/v1/users/me":
+            return httpx.Response(200, json={"data": {"role": role, "status": status}})
+        observed.append(request)
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=b"event: order-changed\ndata: refresh\n\n")
+
+    client = gateway(upstream, gateway_rate_limit_per_minute=20)
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers={"Authorization": "Bearer " + access_token()}).status_code == 403
+    for role in ("ADMIN", "SALES_STAFF", "WAREHOUSE_STAFF"):
+        response = client.get(path, headers={"Authorization": "Bearer " + access_token(role=role)})
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "private, no-store"
+        assert "event: order-changed" in response.text
+        assert observed[-1].headers["x-user-role"] == role
+        assert observed[-1].extensions["timeout"]["read"] == 60.0
+    status = "LOCKED"
+    assert client.get(path, headers={"Authorization": "Bearer " + access_token(role=role)}).status_code == 403
+    assert len(observed) == 3
+
+
 def test_metrics_and_health_surface():
     client = gateway(lambda _: httpx.Response(200))
     assert client.get("/health/live").json()["status"] == "ok"

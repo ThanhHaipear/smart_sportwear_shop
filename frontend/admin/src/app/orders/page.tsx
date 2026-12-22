@@ -40,7 +40,7 @@ async function OrdersContent({ page, keyword, status, role }: { page: number; ke
 
   return (
     <AdminOrdersClient
-      key={`${page}:${keyword}:${status}${role === "ADMIN" ? `:${orderPage.items.map((item) => item.id).join(",")}` : ""}`}
+      key={`${role}:${page}:${keyword}:${status}`}
       role={role}
       initialOrders={orderPage.items}
       pageMeta={orderPage.meta}

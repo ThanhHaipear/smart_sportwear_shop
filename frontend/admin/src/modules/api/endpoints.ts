@@ -23,6 +23,7 @@ export const adminEndpoints = {
   inventoryBatches: "/api/v1/admin/inventory/batches",
   inventoryOnlineSale: (id: string) => `/api/v1/admin/inventory/online-sales/${id}`,
   orders: "/api/v1/admin/orders",
+  orderStream: "/api/v1/admin/orders/stream",
   packingSlipBatch: "/api/v1/admin/orders/packing-slip-batch",
   orderDetail: (id: string) => `/api/v1/admin/orders/${id}`,
   orderStatus: (id: string) => `/api/v1/admin/orders/${id}/status`,

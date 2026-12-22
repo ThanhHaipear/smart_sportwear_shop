@@ -75,6 +75,7 @@ public class OrderWarehouse {
                 update orders set warehouse_handover_requested_at=current_timestamp,warehouse_handover_retry_at=current_timestamp,
                     warehouse_handover_actor=:actor,warehouse_handover_reason=:reason where id=:id
                 """).param("actor", actor).param("reason", reason).param("id", id).update();
+        notifications.operationsChanged();
         return true;
     }
 
@@ -111,6 +112,7 @@ public class OrderWarehouse {
                 if (order.reservation() != null) catalog.confirm(order.reservation(), order.actor());
             } catch (HttpClientErrorException.Conflict rejection) {
                 clearRequest(id);
+                notifications.operationsChanged();
                 log.warn("Catalog rejected warehouse handover for order {}", id);
                 return Outcome.REJECTED;
             } catch (RuntimeException unavailable) {

@@ -1,7 +1,9 @@
 package com.dunghaiquyen.sales.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,6 +29,7 @@ class AdminSalesApiTest {
         var result = new AdminSalesApi(repository).orders(2, 20, "0901234", "PENDING_CONFIRMATION", null, null, null, null, "SALES_STAFF");
 
         assertThat(result.meta()).isEqualTo(Map.of("page", 2, "limit", 20, "total", 23L, "totalPages", 2L, "statusCounts", counts));
+        verify(repository, never()).includeRefunds(anyList());
     }
 
     @Test
@@ -41,6 +44,7 @@ class AdminSalesApiTest {
 
         assertThat(result.meta()).isEqualTo(Map.of("page", 1, "limit", 20, "total", 5L, "totalPages", 1L,
                 "statusCounts", counts, "printableCount", 8L));
+        verify(repository, never()).includeRefunds(anyList());
     }
 
     @Test
@@ -123,6 +127,7 @@ class AdminSalesApiTest {
 
         verify(repository).orderCount("DHQ", "DELIVERED", customerId, null, null, productId);
         verify(repository).orders(20, 0, "DHQ", "DELIVERED", customerId, null, null, productId);
+        verify(repository).includeRefunds(List.of());
         verify(repository).returnCount("RECEIVED");
         verify(repository).returns(10, 0, "RECEIVED");
     }

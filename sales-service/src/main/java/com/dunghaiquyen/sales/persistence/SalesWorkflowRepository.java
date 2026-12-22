@@ -161,6 +161,7 @@ public class SalesWorkflowRepository {
                 .param("order",orderId).param("user",userId).query(UUID.class).optional().orElseThrow(()->new IllegalArgumentException("Pending refund not found"));
         jdbc.sql("update refunds set refund_bank_code=:code,refund_bank_name=:name,refund_account_number=:number,refund_account_name=:account,updated_at=current_timestamp where id=:id")
                 .param("code",destination.bankCode()).param("name",destination.bankName()).param("number",destination.accountNumber()).param("account",destination.accountName()).param("id",id).update();
+        notifications.operationsChanged();
         return refund(id);
     }
 
@@ -257,6 +258,7 @@ public class SalesWorkflowRepository {
         UUID orderId=(UUID)returned.get("order_id"); UUID payment=jdbc.sql("select id from payments where order_id=:id and status in ('PAID','PARTIALLY_REFUNDED') order by paid_at desc nulls last limit 1").param("id",orderId).query(UUID.class).optional().orElseThrow(()->new IllegalStateException("Paid payment not found"));
         UUID id=UUID.randomUUID(); jdbc.sql("insert into refunds(id,return_id,order_id,payment_id,refund_code,amount,provider,status,reason,created_by_ref) values(:id,:returnId,:order,:payment,:code,:amount,'MANUAL','PENDING',:reason,:actor)")
                 .param("id",id).param("returnId",returnId).param("order",orderId).param("payment",payment).param("code",refundCode(id)).param("amount",amount).param("reason",reason).param("actor",actor).update();
+        notifications.operationsChanged();
         return refund(id);
     }
 
@@ -268,6 +270,7 @@ public class SalesWorkflowRepository {
         if(!allowed.getOrDefault(current,List.of()).contains(status))throw new IllegalStateException("Invalid refund transition "+current+" -> "+status);
         jdbc.sql("update refunds set status=:status,refunded_at=case when :status='COMPLETED' then current_timestamp else refunded_at end,updated_at=current_timestamp where id=:id").param("status",status).param("id",id).update();
         if(status.equals("COMPLETED"))completeRefundAggregate(id,actor);
+        notifications.operationsChanged();
         return refund(id);
     }
 
@@ -277,7 +280,10 @@ public class SalesWorkflowRepository {
         if(current.equals("COMPLETED"))return refund(id);
         if(!List.of("PENDING","PROCESSING","FAILED").contains(current))throw new IllegalStateException("Refund cannot be manually confirmed in status "+current);
         jdbc.sql("update refunds set status='COMPLETED',manual_reference=:reference,manual_note=:note,refunded_at=current_timestamp,updated_at=current_timestamp where id=:id and status in ('PENDING','PROCESSING','FAILED')")
-                .param("reference",reference).param("note",note).param("id",id).update(); completeRefundAggregate(id,actor); return refund(id);
+                .param("reference",reference).param("note",note).param("id",id).update();
+        completeRefundAggregate(id,actor);
+        notifications.operationsChanged();
+        return refund(id);
     }
 
     private void completeRefundAggregate(UUID refundId,UUID actor){

@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { formatVariantSize } from "@/modules/ui/variant-size";
-import { Fragment, memo, useEffect, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { X } from "@phosphor-icons/react/X";
 import { catalogImageSrc } from "@/modules/ui/image-url";
@@ -9,7 +9,8 @@ import { NO_IMAGE } from "@/modules/ui/placeholder";
 import Link, { useOperationsHref } from "@/components/ui/OperationsNavigation";
 import { useRouter } from "next/navigation";
 import { ApiRequestError } from "@/modules/api/common";
-import { cancelOrderByStaff, confirmManualRefund, fetchOrderDetail, fetchOrderRefunds, updateOrderStatus } from "@/modules/orders/browser-api";
+import { cancelOrderByStaff, confirmManualRefund, fetchOrderDetail, fetchOrderRefunds, listAdminOrdersPage, updateOrderStatus } from "@/modules/orders/browser-api";
+import { streamOrderChanges } from "@/modules/orders/order-stream";
 import type { OrderRefundResponse } from "@/modules/orders/browser-api";
 import type { OperationsRole } from "@/modules/auth/operations";
 import { orderStatusLabels, paymentStatusLabels, warehouseOrderStatusLabels } from "@/modules/orders/status-labels";
@@ -26,6 +27,20 @@ const orderStatuses = [
   "CANCELLED"
 ] as const;
 type OrderFilter = "all" | "WORK_QUEUE" | (typeof orderStatuses)[number];
+const ORDERS_REFRESH_INTERVAL_MS = 5_000;
+const ORDERS_RECONCILE_INTERVAL_MS = 30_000;
+const ORDERS_RECONNECT_INTERVAL_MS = 5_000;
+
+function preserveOrderThumbnails(order: AdminOrderResponse, previous?: AdminOrderResponse) {
+  if (!previous) return order;
+  return {
+    ...order,
+    items: order.items.map((item) => ({
+      ...item,
+      thumbnail: item.thumbnail || previous.items.find((oldItem) => oldItem.id === item.id)?.thumbnail || null,
+    })),
+  };
+}
 
 function matchesOrderFilter(orderStatus: string, filter: OrderFilter) {
   return filter === "all" || (filter === "WORK_QUEUE" ? ["CONFIRMED", "PACKING"].includes(orderStatus) : orderStatus === filter);
@@ -340,10 +355,10 @@ function SalesOrderDrawer({ order, detail, error, message, loading, saving, note
 export function AdminOrdersClient({
   role,
   initialOrders,
-  pageMeta,
+  pageMeta: initialPageMeta,
   initialKeyword,
   initialStatus,
-  loadError
+  loadError: initialLoadError
 }: {
   role: OperationsRole;
   initialOrders: AdminOrderResponse[];
@@ -355,6 +370,8 @@ export function AdminOrdersClient({
   const router = useRouter();
   const operationsHref = useOperationsHref();
   const [orders, setOrders] = useState(initialOrders);
+  const [pageMeta, setPageMeta] = useState(initialPageMeta);
+  const [loadError, setLoadError] = useState(initialLoadError);
   const [searchTerm, setSearchTerm] = useState(initialKeyword);
   const [statusFilter, setStatusFilter] = useState<OrderFilter>(initialStatus as OrderFilter);
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>(Object.fromEntries(initialOrders.map((item) => [item.id, item.orderStatus])));
@@ -367,8 +384,11 @@ export function AdminOrdersClient({
   const [salesDetailId, setSalesDetailId] = useState<string | null>(null);
   const [salesDetailLoading, setSalesDetailLoading] = useState(false);
   const [salesDetailError, setSalesDetailError] = useState<string | null>(null);
-  const [statusCounts, setStatusCounts] = useState(pageMeta.statusCounts);
-  const [printableCount, setPrintableCount] = useState(pageMeta.printableCount);
+  const [statusCounts, setStatusCounts] = useState(initialPageMeta.statusCounts);
+  const [printableCount, setPrintableCount] = useState(initialPageMeta.printableCount);
+  const ordersRef = useRef(initialOrders);
+  const streamConnectedRef = useRef(false);
+  const refreshOrdersRef = useRef<(() => void) | null>(null);
   const salesDetailRequestRef = useRef(0);
   const orderDetailCacheRef = useRef<Record<string, AdminOrderResponse>>({});
   const sales = role === "SALES_STAFF";
@@ -382,20 +402,46 @@ export function AdminOrdersClient({
     order.orderStatus === "CANCELLED"
     && ["PAID", "PARTIALLY_REFUNDED"].includes(order.paymentStatus)).length : 0;
 
-  useEffect(() => {
-    setOrders(initialOrders);
-    setStatusDrafts(Object.fromEntries(initialOrders.map((item) => [item.id, item.orderStatus])));
-  }, [initialOrders]);
+  useEffect(() => { ordersRef.current = orders; }, [orders]);
 
-  useEffect(() => setStatusCounts(pageMeta.statusCounts), [pageMeta.statusCounts]);
-  useEffect(() => setPrintableCount(pageMeta.printableCount), [pageMeta.printableCount]);
+  const applySnapshot = useCallback((incoming: AdminOrderResponse[], meta: PageMeta) => {
+    const previous = new Map(ordersRef.current.map((order) => [order.id, order]));
+    const snapshot = incoming.map((order) => preserveOrderThumbnails(
+      order, orderDetailCacheRef.current[order.id] ?? previous.get(order.id)));
+    const byId = new Map(snapshot.map((order) => [order.id, order]));
+    ordersRef.current = snapshot;
+    setOrders(snapshot);
+    setPageMeta(meta);
+    setLoadError(null);
+    setStatusCounts(meta.statusCounts);
+    setPrintableCount(meta.printableCount);
+    setStatusDrafts((current) => Object.fromEntries(snapshot.map((order) => [order.id,
+      previous.get(order.id)?.orderStatus === order.orderStatus ? current[order.id] ?? order.orderStatus : order.orderStatus,
+    ])));
+    for (const order of snapshot) {
+      if (orderDetailCacheRef.current[order.id]) orderDetailCacheRef.current[order.id] = order;
+    }
+    // Refresh open detail panels as well as the list without closing them.
+    setOrderDetails((current) => Object.fromEntries(Object.entries(current)
+      .map(([id, detail]) => [id, byId.get(id) ?? detail])));
+    if (role === "ADMIN") {
+      setRefundsByOrder((current) => {
+        const next = { ...current };
+        for (const order of snapshot) {
+          if (order.refunds === undefined) continue;
+          const hasCancelledPayment = order.orderStatus === "CANCELLED"
+            && ["PAID", "PARTIALLY_REFUNDED", "REFUNDED"].includes(order.paymentStatus);
+          if (order.refunds.length || hasCancelledPayment || next[order.id] !== undefined) next[order.id] = order.refunds;
+        }
+        return next;
+      });
+    }
+  }, [role]);
 
   useEffect(() => {
-    if (!warehouse) return;
-    const refreshQueue = () => router.refresh();
-    window.addEventListener("focus", refreshQueue);
-    return () => window.removeEventListener("focus", refreshQueue);
-  }, [warehouse, router]);
+    if (initialLoadError) setLoadError(initialLoadError);
+    else applySnapshot(initialOrders, initialPageMeta);
+  }, [initialOrders, initialPageMeta, initialLoadError, applySnapshot]);
 
   function navigate(nextPage: number, keyword = searchTerm, status = statusFilter) {
     const params = new URLSearchParams();
@@ -407,9 +453,9 @@ export function AdminOrdersClient({
 
   useEffect(() => {
     const lastPage = Math.max(1, pageMeta.totalPages);
-    if (staffQueue && !loadError && pageMeta.page > lastPage) navigate(lastPage, initialKeyword, statusFilter);
+    if (!loadError && pageMeta.page > lastPage) navigate(lastPage, initialKeyword, statusFilter);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [staffQueue, loadError, pageMeta.page, pageMeta.totalPages, initialKeyword, statusFilter]);
+  }, [loadError, pageMeta.page, pageMeta.totalPages, initialKeyword, statusFilter]);
 
   useEffect(() => {
     if (sales || searchTerm === initialKeyword) return;
@@ -419,16 +465,88 @@ export function AdminOrdersClient({
   }, [searchTerm]);
 
   useEffect(() => {
-    if (role !== "ADMIN") return;
-    const cancellationOrders = initialOrders.filter((order) =>
-      order.orderStatus === "CANCELLED"
-      && ["PAID", "PARTIALLY_REFUNDED", "REFUNDED"].includes(order.paymentStatus));
-    if (!cancellationOrders.length) return;
-    void Promise.all(cancellationOrders.map(async (order) => {
-      const refunds = await fetchOrderRefunds(order.id);
-      setRefundsByOrder((current) => ({ ...current, [order.id]: refunds }));
-    })).catch(() => undefined);
-  }, [initialOrders, role]);
+    if (savingId || salesDetailLoading) return;
+    let active = true;
+    let refreshing = false;
+    let refreshAgain = false;
+    let refreshFailed = false;
+    let lastRefreshAt = 0;
+    const refresh = async () => {
+      if (!active || document.visibilityState !== "visible") return;
+      if (refreshing) {
+        // An event received during a request may refer to a later transaction.
+        refreshAgain = true;
+        return;
+      }
+      refreshing = true;
+      try {
+        const page = await listAdminOrdersPage(initialPageMeta.page, initialPageMeta.limit,
+          initialKeyword || undefined, initialStatus === "all" ? undefined : initialStatus);
+        if (!active) return;
+        applySnapshot(page.items, page.meta);
+        if (salesDetailId && !page.items.some((order) => order.id === salesDetailId)) {
+          // The drawer may stay open after an external status change moves the order out of its filter.
+          const detail = await fetchOrderDetail(salesDetailId);
+          if (active) {
+            orderDetailCacheRef.current[salesDetailId] = detail;
+            setOrderDetails((current) => ({ ...current, [salesDetailId]: detail }));
+          }
+        }
+        refreshFailed = false;
+        lastRefreshAt = Date.now();
+      } catch {
+        // Keep the last successful snapshot visible and retry on the next tick.
+        refreshFailed = true;
+      } finally {
+        refreshing = false;
+        if (active && refreshAgain) {
+          refreshAgain = false;
+          void refresh();
+        }
+      }
+    };
+    refreshOrdersRef.current = () => { void refresh(); };
+    void refresh();
+    const timer = window.setInterval(() => {
+      if (!refreshing && (!streamConnectedRef.current || refreshFailed || Date.now() - lastRefreshAt >= ORDERS_RECONCILE_INTERVAL_MS)) void refresh();
+    }, ORDERS_REFRESH_INTERVAL_MS);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      refreshOrdersRef.current = null;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [initialOrders, initialPageMeta.page, initialPageMeta.limit, initialKeyword, initialStatus, savingId,
+    salesDetailId, salesDetailLoading, applySnapshot]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let retryTimer: number | undefined;
+    const connect = async () => {
+      try {
+        await streamOrderChanges(controller.signal, () => {
+          streamConnectedRef.current = true;
+          refreshOrdersRef.current?.();
+        });
+      } catch {
+        // Polling continues while the stream is disconnected.
+      } finally {
+        if (!controller.signal.aborted) {
+          streamConnectedRef.current = false;
+          retryTimer = window.setTimeout(connect, ORDERS_RECONNECT_INTERVAL_MS);
+        }
+      }
+    };
+    void connect();
+    return () => {
+      controller.abort();
+      streamConnectedRef.current = false;
+      window.clearTimeout(retryTimer);
+    };
+  }, []);
 
   async function handleUpdate(id: string, next: string) {
     if (staffQueue && savingId) return;
@@ -456,31 +574,6 @@ export function AdminOrdersClient({
       setSavingId(null);
     }
   }
-
-  const selectedPendingHandover = Boolean(selectedSalesOrder?.warehouseHandoverPending);
-  const pendingHandover = orders.some((order) => order.warehouseHandoverPending) || selectedPendingHandover;
-  useEffect(() => {
-    if (!pendingHandover) return;
-    let active = true;
-    let fetchingDetail = false;
-    const timer = window.setInterval(async () => {
-      router.refresh();
-      if (!salesDetailId || !selectedPendingHandover || fetchingDetail) return;
-      fetchingDetail = true;
-      try {
-        const updated = await fetchOrderDetail(salesDetailId);
-        if (active) {
-          orderDetailCacheRef.current[salesDetailId] = updated;
-          setOrderDetails((current) => ({ ...current, [salesDetailId]: updated }));
-        }
-      } catch {
-        // The next refresh will retry a pending warehouse handover.
-      } finally {
-        fetchingDetail = false;
-      }
-    }, 5_000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [pendingHandover, selectedPendingHandover, salesDetailId, router]);
 
   async function handleStaffCancel(id: string, cancellationReason?: string) {
     if (sales && savingId) return;
@@ -511,11 +604,7 @@ export function AdminOrdersClient({
   }
 
   function applyUpdatedOrder(previous: AdminOrderResponse, updated: AdminOrderResponse) {
-    const cached = orderDetailCacheRef.current[updated.id];
-    const merged = {
-      ...updated,
-      items: updated.items.map((item) => ({ ...item, thumbnail: item.thumbnail || cached?.items.find((oldItem) => oldItem.id === item.id)?.thumbnail || null })),
-    };
+    const merged = preserveOrderThumbnails(updated, orderDetailCacheRef.current[updated.id] ?? previous);
     orderDetailCacheRef.current[updated.id] = merged;
     setOrders((current) => current.map((item) => item.id === updated.id ? merged : item)
       .filter((item) => !staffQueue || matchesOrderFilter(item.orderStatus, statusFilter)));

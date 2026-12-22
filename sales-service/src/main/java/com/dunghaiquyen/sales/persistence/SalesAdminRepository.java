@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -235,6 +236,18 @@ public class SalesAdminRepository {
     @Transactional public Map<String,Object> returnStatus(UUID id,String status,UUID actor){jdbc.sql("update returns set status=:status,handled_by_ref=:actor,updated_at=current_timestamp where id=:id").param("status",status).param("actor",actor).param("id",id).update();return returnDetail(id);}
     public List<Map<String,Object>> refunds(UUID orderId){return jdbc.sql("select * from refunds where order_id=:id order by created_at desc").param("id",orderId).query().listOfRows()
             .stream().map(SalesWorkflowRepository::refundView).toList();}
+    public void includeRefunds(List<Map<String,Object>> orders) {
+        if (orders.isEmpty()) return;
+        List<UUID> orderIds = orders.stream().map(order -> (UUID) order.get("id")).toList();
+        var refundRows = jdbc.sql("select * from refunds where order_id in (:ids) order by created_at desc")
+                .param("ids", orderIds).query().listOfRows();
+        Map<UUID,List<Map<String,Object>>> byOrder = new LinkedHashMap<>();
+        for (var row : refundRows) {
+            byOrder.computeIfAbsent((UUID) row.get("order_id"), id -> new ArrayList<>())
+                    .add(SalesWorkflowRepository.refundView(row));
+        }
+        orders.forEach(order -> order.put("refunds", byOrder.getOrDefault((UUID) order.get("id"), List.of())));
+    }
     public List<Map<String,Object>> settings(){return jdbc.sql("select setting_key key,setting_value value,value_type type,description,is_public from site_settings order by setting_key").query().listOfRows();}
     @Transactional public Map<String,Object> setting(String key,Object value,String type,String description,boolean isPublic,UUID actor){
         jdbc.sql("""

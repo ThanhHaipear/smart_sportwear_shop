@@ -40,7 +40,9 @@ public class AdminSalesApi {
             return ApiResponse.ok(result.items(), pagination);
         }
         long total=repository.orderCount(keyword,status,customerId,dateFrom,dateTo,productId);
-        return ApiResponse.ok(repository.orders(l,(p-1)*l,keyword,status,customerId,dateFrom,dateTo,productId),meta(p,l,total));
+        var items = repository.orders(l,(p-1)*l,keyword,status,customerId,dateFrom,dateTo,productId);
+        if ("ADMIN".equals(role)) repository.includeRefunds(items);
+        return ApiResponse.ok(items,meta(p,l,total));
     }
     @GetMapping("/orders/{id}")
     ApiResponse<Map<String,Object>> order(@PathVariable UUID id, @RequestHeader(value="X-User-Role", required=false) String role){

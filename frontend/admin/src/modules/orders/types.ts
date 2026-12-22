@@ -43,7 +43,27 @@ export type AdminOrderResponse = {
   cancellationReason: string | null;
   cancellationRequestedAt: string | null;
   items: OrderItemResponse[];
+  refunds?: OrderRefundResponse[];
   shippingAddress: ShippingAddressResponse | null;
+  createdAt: string;
+};
+
+export type OrderRefundResponse = {
+  id: string;
+  refundCode: string;
+  amount: number;
+  provider: string;
+  status: string;
+  reason: string | null;
+  gatewayRequestId: string | null;
+  gatewayTransactionNo: string | null;
+  manualReference: string | null;
+  manualNote: string | null;
+  refundBankCode: string | null;
+  refundBankName: string | null;
+  refundAccountNumber: string | null;
+  refundAccountName: string | null;
+  refundedAt: string | null;
   createdAt: string;
 };
 

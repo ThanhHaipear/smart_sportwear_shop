@@ -16,7 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class JdbcSalesRepository implements SalesRepository {
     private final JdbcTemplate jdbc; private final ObjectMapper json;
-    public JdbcSalesRepository(JdbcTemplate jdbc,ObjectMapper json){this.jdbc=jdbc;this.json=json;}
+    private final OrderNotifications notifications;
+    public JdbcSalesRepository(JdbcTemplate jdbc,ObjectMapper json,OrderNotifications notifications){
+        this.jdbc=jdbc;this.json=json;this.notifications=notifications;
+    }
 
     @Override @Transactional public OrderResponse createOrder(OrderAggregate o){
         jdbc.update("insert into orders(id,order_code,user_ref,reservation_ref,address_snapshot_json,subtotal_amount,shipping_fee,discount_amount,total_amount,payment_method,order_status,payment_status,note) values(?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?)",
@@ -28,6 +31,7 @@ public class JdbcSalesRepository implements SalesRepository {
         outbox("sales.order.created.v1","Order",o.id(),Map.of("eventId",UUID.randomUUID(),"eventType","ORDER_CREATED","eventVersion",1,
                 "occurredAt",Instant.now().toString(),"traceId","sales-"+o.id(),"orderId",o.id(),"userRef",o.userId().toString(),
                 "items",o.items().stream().map(OrderLine::variantId).toList()));
+        notifications.operationsChanged();
         return new OrderResponse(o.id(),o.orderCode(),"PENDING_CONFIRMATION",status,o.paymentMethod(),o.total(),o.transactionRef(),o.paymentExpiresAt());
     }
 
@@ -91,6 +95,7 @@ public class JdbcSalesRepository implements SalesRepository {
         jdbc.update("update bank_transactions set payment_id=?,match_status='MATCHED',match_reason='EXACT_REFERENCE_ACCOUNT_AMOUNT_MATCH',reconciled_at=? where id=?",p.paymentId(),ts(at),tx);
         paymentEvent(p.paymentId(),r,"BANK_CREDIT_MATCHED");
         outbox("sales.payment.completed.v1","Payment",p.paymentId(),Map.of("eventId",UUID.randomUUID(),"paymentId",p.paymentId(),"orderId",p.orderId(),"amount",p.amount(),"provider","SEPAY","paidAt",at.toString()));
+        notifications.operationsChanged();
     }
     @Override public void completeRefund(UUID tx,RefundMatch r,SePayRequest request,Instant at){
         jdbc.update("update refunds set status='COMPLETED',refunded_at=?,manual_reference=?,updated_at=? where id=?",ts(at),request.referenceCode(),ts(at),r.refundId());
@@ -101,6 +106,7 @@ public class JdbcSalesRepository implements SalesRepository {
         jdbc.update("update bank_transactions set payment_id=?,refund_id=?,match_status='MATCHED',match_reason='EXACT_REFUND_REFERENCE_ACCOUNT_AMOUNT_MATCH',reconciled_at=? where id=?",r.paymentId(),r.refundId(),ts(at),tx);
         paymentEvent(r.paymentId(),request,"BANK_DEBIT_REFUND_MATCHED");
         outbox("sales.refund.completed.v1","Refund",r.refundId(),Map.of("eventId",UUID.randomUUID(),"refundId",r.refundId(),"orderId",r.orderId(),"amount",r.amount(),"completedAt",at.toString()));
+        notifications.operationsChanged();
     }
     @Override public void rejectTransaction(UUID tx,MatchStatus status,String reason,UUID paymentId,UUID refundId){jdbc.update("update bank_transactions set payment_id=?,refund_id=?,match_status=?,match_reason=? where id=?",paymentId,refundId,status.name(),reason,tx);}
     @Override @Transactional public RefundResponse createRefund(CreateRefundRequest r,UUID actor){
@@ -112,6 +118,7 @@ public class JdbcSalesRepository implements SalesRepository {
         UUID id=UUID.randomUUID();String code="RFD"+String.format("%013d",Math.floorMod(id.getMostSignificantBits(),10_000_000_000_000L));
         jdbc.update("insert into refunds(id,order_id,payment_id,refund_code,amount,provider,status,reason,refund_bank_code,refund_bank_name,refund_account_number,refund_account_name,created_by_ref) values(?,?,?,?,?,'MANUAL','PENDING',?,?,?,?,?,?)",
                 id,r.orderId(),r.paymentId(),code,r.amount(),r.reason(),r.bankCode(),r.bankName(),r.accountNumber(),r.accountName(),actor);
+        notifications.operationsChanged();
         return new RefundResponse(id,code,r.amount(),"PENDING");
     }
     private void paymentEvent(UUID payment,SePayRequest r,String type){jdbc.update("insert into payment_events(payment_id,provider,provider_event_key,event_type,verified,payload_redacted) values(?,'BANK_TRANSFER',?,?,true,?::jsonb) on conflict(provider,provider_event_key) do nothing",payment,sha256("SEPAY|"+r.id()),type,toJson(Map.of("gateway",r.gateway(),"transferType",r.transferType())));}

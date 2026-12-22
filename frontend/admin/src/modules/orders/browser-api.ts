@@ -1,6 +1,7 @@
 import { browserApiRequest, browserApiRequestEnvelope } from "@/modules/api/browser-client";
 import { adminEndpoints } from "@/modules/api/endpoints";
-import type { AdminOrderPage, AdminOrderResponse, PageMeta } from "@/modules/orders/types";
+import type { AdminOrderPage, AdminOrderResponse, OrderRefundResponse, PageMeta } from "@/modules/orders/types";
+export type { OrderRefundResponse } from "@/modules/orders/types";
 
 export async function listAdminOrdersPage(page = 1, limit = 20, keyword?: string, status?: string, customerId?: string, dateFrom?: string, dateTo?: string, productId?: string): Promise<AdminOrderPage> {
   const response = await browserApiRequestEnvelope<AdminOrderResponse[]>(adminEndpoints.orders, {
@@ -11,7 +12,7 @@ export async function listAdminOrdersPage(page = 1, limit = 20, keyword?: string
 
 export async function fetchOrderDetail(id: string) {
   return browserApiRequest<AdminOrderResponse>(adminEndpoints.orderDetail(id), {
-    method: "GET"
+    method: "GET", cache: "no-store"
   });
 }
 
@@ -37,27 +38,8 @@ export async function fetchPackingSlipBatch(orderIds: string[]) {
   });
 }
 
-export type OrderRefundResponse = {
-  id: string;
-  refundCode: string;
-  amount: number;
-  provider: string;
-  status: string;
-  reason: string | null;
-  gatewayRequestId: string | null;
-  gatewayTransactionNo: string | null;
-  manualReference: string | null;
-  manualNote: string | null;
-  refundBankCode: string | null;
-  refundBankName: string | null;
-  refundAccountNumber: string | null;
-  refundAccountName: string | null;
-  refundedAt: string | null;
-  createdAt: string;
-};
-
 export async function fetchOrderRefunds(id: string) {
-  return browserApiRequest<OrderRefundResponse[]>(adminEndpoints.orderRefunds(id), { method: "GET" });
+  return browserApiRequest<OrderRefundResponse[]>(adminEndpoints.orderRefunds(id), { method: "GET", cache: "no-store" });
 }
 
 export async function cancelOrderByStaff(id: string, reason: string) {

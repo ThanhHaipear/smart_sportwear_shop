@@ -14,6 +14,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class NotificationStreamService {
     private static final long TIMEOUT_MS = 15 * 60 * 1000L;
     private final ConcurrentHashMap<UUID, CopyOnWriteArrayList<SseEmitter>> clients = new ConcurrentHashMap<>();
+    private final CopyOnWriteArrayList<SseEmitter> operationsClients = new CopyOnWriteArrayList<>();
 
     public SseEmitter register(UUID user) {
         SseEmitter emitter = new SseEmitter(TIMEOUT_MS);
@@ -38,10 +39,27 @@ public class NotificationStreamService {
         broadcast(user, () -> SseEmitter.event().name("order-changed").data(orderId.toString()));
     }
 
+    public SseEmitter registerOperations() {
+        SseEmitter emitter = new SseEmitter(TIMEOUT_MS);
+        Runnable cleanup = () -> operationsClients.remove(emitter);
+        emitter.onCompletion(cleanup);
+        emitter.onTimeout(cleanup);
+        emitter.onError(error -> cleanup.run());
+        operationsClients.add(emitter);
+        sendOperations(emitter, SseEmitter.event().name("ready").data("ok").reconnectTime(3000));
+        return emitter;
+    }
+
+    public void operationsOrdersChanged() {
+        // Each operations role reloads its own authorized order list; no customer data is broadcast.
+        operationsClients.forEach(emitter -> sendOperations(emitter, SseEmitter.event().name("order-changed").data("refresh")));
+    }
+
     @Scheduled(fixedDelay = 15_000)
     public void heartbeat() {
         clients.forEach((user, active) -> active.forEach(
                 emitter -> send(user, emitter, SseEmitter.event().comment("heartbeat"))));
+        operationsClients.forEach(emitter -> sendOperations(emitter, SseEmitter.event().comment("heartbeat")));
     }
 
     private void broadcast(UUID user, Supplier<SseEmitter.SseEventBuilder> event) {
@@ -54,6 +72,14 @@ public class NotificationStreamService {
             emitter.send(event);
         } catch (IOException | IllegalStateException error) {
             remove(user, emitter);
+        }
+    }
+
+    private void sendOperations(SseEmitter emitter, SseEmitter.SseEventBuilder event) {
+        try {
+            emitter.send(event);
+        } catch (IOException | IllegalStateException error) {
+            operationsClients.remove(emitter);
         }
     }
 
