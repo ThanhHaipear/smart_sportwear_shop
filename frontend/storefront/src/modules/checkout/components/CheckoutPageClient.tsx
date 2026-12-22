@@ -57,6 +57,7 @@ export function CheckoutPageClient() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [creatingAddress, setCreatingAddress] = useState(false);
+  const [addressError, setAddressError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -106,6 +107,7 @@ export function CheckoutPageClient() {
   const handleCreateAddress = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setCreatingAddress(true);
+    setAddressError(null);
     setError(null);
 
     try {
@@ -116,7 +118,7 @@ export function CheckoutPageClient() {
       setAddressForm(EMPTY_ADDRESS_FORM);
       await refreshPreview(address.id);
     } catch (err) {
-      setError(getApiErrorMessage(err, "Không thể tạo địa chỉ mới."));
+      setAddressError(getApiErrorMessage(err, "Không thể tạo địa chỉ mới."));
     } finally {
       setCreatingAddress(false);
     }
@@ -290,16 +292,23 @@ export function CheckoutPageClient() {
                   <h2 className="mb-5 text-[26px] font-semibold uppercase tracking-[0.04em] text-ivy-dark">
                     Thêm địa chỉ mới
                   </h2>
-                  <form className="grid gap-5 md:grid-cols-2" onSubmit={handleCreateAddress}>
+                  <form className="grid gap-5 md:grid-cols-2" onSubmit={handleCreateAddress} noValidate>
                     <input
                       className="h-12 border border-ivy-hairline px-4 text-[15px] outline-none"
                       placeholder="Họ và tên"
+                      required
+                      maxLength={150}
+                      autoComplete="shipping name"
                       value={addressForm.receiverName}
                       onChange={(e) => setAddressForm((current) => ({ ...current, receiverName: e.target.value }))}
                     />
                     <input
                       className="h-12 border border-ivy-hairline px-4 text-[15px] outline-none"
                       placeholder="Số điện thoại"
+                      type="tel"
+                      required
+                      maxLength={20}
+                      autoComplete="shipping tel"
                       value={addressForm.phone}
                       onChange={(e) => setAddressForm((current) => ({ ...current, phone: e.target.value }))}
                     />
@@ -311,10 +320,14 @@ export function CheckoutPageClient() {
                     />
                     <input
                       className="h-12 border border-ivy-hairline px-4 text-[15px] outline-none md:col-span-2"
-                      placeholder="Địa chỉ chi tiết"
+                      placeholder="Địa chỉ chi tiết (số nhà, đường, thôn/buôn)"
+                      required
+                      maxLength={255}
+                      autoComplete="shipping street-address"
                       value={addressForm.addressLine}
                       onChange={(e) => setAddressForm((current) => ({ ...current, addressLine: e.target.value }))}
                     />
+                    {addressError ? <p role="alert" className="text-[14px] text-[#C62127] md:col-span-2">{addressError}</p> : null}
                     <div className="md:col-span-2">
                       <button
                         type="submit"
