@@ -298,7 +298,23 @@ public class SalesWorkflowRepository {
         Map<String,Object> result=camelReturn(row); result.put("items",jdbc.sql("select ri.*,oi.product_name_snapshot,oi.sku_snapshot,trunc(oi.net_line_amount*ri.quantity/oi.quantity,2) max_refund_amount from return_items ri join order_items oi on oi.id=ri.order_item_id where ri.return_id=:id order by ri.created_at,ri.id").param("id",id).query((rs,n)->map("id",rs.getObject("id",UUID.class),"orderItemId",rs.getObject("order_item_id",UUID.class),"productName",rs.getString("product_name_snapshot"),"sku",rs.getString("sku_snapshot"),"quantity",rs.getInt("quantity"),"reason",rs.getString("reason"),"conditionStatus",rs.getString("condition_status"),"resolution",rs.getString("resolution"),"refundAmount",rs.getBigDecimal("refund_amount"),"maxRefundAmount",rs.getBigDecimal("max_refund_amount"))).list()); return result;
     }
     public List<Map<String,Object>> refundsForReturn(UUID id){return jdbc.sql("select id from refunds where return_id=:id order by created_at desc").param("id",id).query(UUID.class).list().stream().map(this::refund).toList();}
-    public Map<String,Object> refund(UUID id){Map<String,Object> r=jdbc.sql("select * from refunds where id=:id").param("id",id).query().listOfRows().stream().findFirst().orElseThrow(()->new IllegalArgumentException("Refund not found"));return map("id",r.get("id"),"returnId",r.get("return_id"),"orderId",r.get("order_id"),"paymentId",r.get("payment_id"),"refundCode",r.get("refund_code"),"amount",r.get("amount"),"provider",r.get("provider"),"status",r.get("status"),"gatewayRequestId",r.get("gateway_request_id"),"gatewayTransactionNo",r.get("gateway_transaction_no"),"manualReference",r.get("manual_reference"),"manualNote",r.get("manual_note"),"refundBankCode",r.get("refund_bank_code"),"refundBankName",r.get("refund_bank_name"),"refundAccountNumber",r.get("refund_account_number"),"refundAccountName",r.get("refund_account_name"),"reason",r.get("reason"),"refundedAt",r.get("refunded_at"),"createdAt",r.get("created_at"),"updatedAt",r.get("updated_at"));}
+    public Map<String,Object> refund(UUID id) {
+        Map<String,Object> row = jdbc.sql("select * from refunds where id=:id").param("id",id).query().listOfRows()
+                .stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Refund not found"));
+        return refundView(row);
+    }
+
+    static Map<String,Object> refundView(Map<String,Object> row) {
+        return map(
+                "id",row.get("id"),"returnId",row.get("return_id"),"orderId",row.get("order_id"),
+                "paymentId",row.get("payment_id"),"refundCode",row.get("refund_code"),"amount",row.get("amount"),
+                "provider",row.get("provider"),"status",row.get("status"),"gatewayRequestId",row.get("gateway_request_id"),
+                "gatewayTransactionNo",row.get("gateway_transaction_no"),"manualReference",row.get("manual_reference"),
+                "manualNote",row.get("manual_note"),"refundBankCode",row.get("refund_bank_code"),
+                "refundBankName",row.get("refund_bank_name"),"refundAccountNumber",row.get("refund_account_number"),
+                "refundAccountName",row.get("refund_account_name"),"reason",row.get("reason"),
+                "refundedAt",row.get("refunded_at"),"createdAt",row.get("created_at"),"updatedAt",row.get("updated_at"));
+    }
     private Map<String,Object> camelReturn(Map<String,Object> r){return new LinkedHashMap<>(map("id",r.get("id"),"orderId",r.get("order_id"),"orderCode",r.get("order_code"),"userId",r.get("user_ref"),"returnCode",r.get("return_code"),"status",r.get("status"),"reason",r.get("reason"),"description",r.get("description"),"requestedAt",r.get("requested_at"),"approvedAt",r.get("approved_at"),"receivedAt",r.get("received_at"),"resolvedAt",r.get("resolved_at"),"createdAt",r.get("created_at"),"updatedAt",r.get("updated_at")));}
     private static String refundCode(UUID id){return String.format("RFD%013d",Math.floorMod(id.getMostSignificantBits()^id.getLeastSignificantBits(),10_000_000_000_000L));}
     private static Map<String,Object> map(Object... values){Map<String,Object> out=new LinkedHashMap<>();for(int i=0;i<values.length;i+=2)out.put(String.valueOf(values[i]),values[i+1]);return out;}

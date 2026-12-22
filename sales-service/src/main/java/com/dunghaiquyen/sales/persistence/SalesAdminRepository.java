@@ -233,7 +233,8 @@ public class SalesAdminRepository {
             .param("all",status==null).param("status",status==null?"":status).param("limit",limit).param("offset",offset).query(UUID.class).list().stream().map(id->workflows.returnDetail(id,null,true)).toList();}
     public Map<String,Object> returnDetail(UUID id){return workflows.returnDetail(id,null,true);}
     @Transactional public Map<String,Object> returnStatus(UUID id,String status,UUID actor){jdbc.sql("update returns set status=:status,handled_by_ref=:actor,updated_at=current_timestamp where id=:id").param("status",status).param("actor",actor).param("id",id).update();return returnDetail(id);}
-    public List<Map<String,Object>> refunds(UUID orderId){return jdbc.sql("select * from refunds where order_id=:id order by created_at desc").param("id",orderId).query().listOfRows();}
+    public List<Map<String,Object>> refunds(UUID orderId){return jdbc.sql("select * from refunds where order_id=:id order by created_at desc").param("id",orderId).query().listOfRows()
+            .stream().map(SalesWorkflowRepository::refundView).toList();}
     public List<Map<String,Object>> settings(){return jdbc.sql("select setting_key key,setting_value value,value_type type,description,is_public from site_settings order by setting_key").query().listOfRows();}
     @Transactional public Map<String,Object> setting(String key,Object value,String type,String description,boolean isPublic,UUID actor){
         jdbc.sql("""

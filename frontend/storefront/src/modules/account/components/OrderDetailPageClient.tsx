@@ -66,10 +66,10 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
   const [cancelling, setCancelling] = useState(false);
   const [paying, setPaying] = useState(false);
   const [showRefundForm, setShowRefundForm] = useState(false);
+  const [refundError, setRefundError] = useState<string | null>(null);
   const [refundForm, setRefundForm] = useState({
     reason: "Khách hàng yêu cầu hủy đơn và hoàn tiền",
-    bankCode: "MB",
-    bankName: "MB Bank",
+    bankName: "",
     accountNumber: "",
     accountName: "",
   });
@@ -123,6 +123,7 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
     // always needs staff approval, regardless of payment method.
     const immediate = order.orderStatus === "PENDING_CONFIRMATION" && !paid;
     if (paid && order.paymentMethod === "VIETQR") {
+      setRefundError(null);
       setShowRefundForm(true);
       return;
     }
@@ -147,21 +148,31 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
 
   const submitRefundDestination = async () => {
     if (!order) return;
+    const bankName = refundForm.bankName.trim();
+    if (!bankName || bankName.length > 100) {
+      setRefundError("Vui lòng chọn hoặc nhập tên ngân hàng (tối đa 100 ký tự).");
+      return;
+    }
+    const selectedBank = REFUND_BANKS.find(([code, name]) =>
+      code.toLowerCase() === bankName.toLowerCase() || name.toLowerCase() === bankName.toLowerCase());
+    const savedBankCode = activeRefund?.refundBankName === bankName ? activeRefund.refundBankCode : null;
     const accountNumber = refundForm.accountNumber.replace(/\s+/g, "");
     if (!/^[0-9]{6,30}$/.test(accountNumber)) {
-      setError("Số tài khoản phải gồm từ 6 đến 30 chữ số.");
+      setRefundError("Số tài khoản phải gồm từ 6 đến 30 chữ số.");
       return;
     }
     if (refundForm.accountName.trim().length < 2) {
-      setError("Vui lòng nhập tên chủ tài khoản nhận hoàn.");
+      setRefundError("Vui lòng nhập tên chủ tài khoản nhận hoàn.");
       return;
     }
     setCancelling(true);
+    setRefundError(null);
     setError(null);
     try {
       const destination = {
-        bankCode: refundForm.bankCode,
-        bankName: refundForm.bankName,
+        // Manually entered banks keep their full name for staff and a non-empty other-bank code.
+        bankCode: selectedBank?.[0] ?? savedBankCode ?? "OTHER",
+        bankName: selectedBank?.[1] ?? bankName,
         accountNumber,
         accountName: refundForm.accountName.trim(),
       };
@@ -173,7 +184,7 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
       setShowRefundForm(false);
       await load(false);
     } catch (err) {
-      setError(getApiErrorMessage(err, "Không thể gửi thông tin hoàn tiền."));
+      setRefundError(getApiErrorMessage(err, "Không thể gửi thông tin hoàn tiền."));
     } finally {
       setCancelling(false);
     }
@@ -201,12 +212,12 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
     ?? refunds[0];
 
   const editRefundDestination = () => {
-    if (activeRefund?.refundAccountNumber) {
+    setRefundError(null);
+    if (activeRefund) {
       setRefundForm({
         reason: activeRefund.reason ?? "Khách hàng yêu cầu hủy đơn và hoàn tiền",
-        bankCode: activeRefund.refundBankCode ?? "MB",
-        bankName: activeRefund.refundBankName ?? "MB Bank",
-        accountNumber: activeRefund.refundAccountNumber,
+        bankName: activeRefund.refundBankName ?? "",
+        accountNumber: activeRefund.refundAccountNumber ?? "",
         accountName: activeRefund.refundAccountName ?? "",
       });
     }
@@ -327,16 +338,18 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
               <div className="mt-5 grid gap-4 md:grid-cols-2">
                 <label className="text-[13px] text-ivy-text">
                   Ngân hàng
-                  <select
-                    value={refundForm.bankCode}
-                    onChange={(event) => {
-                      const selected = REFUND_BANKS.find(([code]) => code === event.target.value) ?? REFUND_BANKS[0];
-                      setRefundForm((current) => ({ ...current, bankCode: selected[0], bankName: selected[1] }));
-                    }}
+                  <input
+                    list="refund-bank-options"
+                    value={refundForm.bankName}
+                    onChange={(event) => setRefundForm((current) => ({ ...current, bankName: event.target.value }))}
+                    placeholder="Chọn hoặc nhập tên ngân hàng"
+                    maxLength={100}
+                    autoComplete="off"
                     className="mt-2 h-11 w-full border border-ivy-hairline bg-white px-3"
-                  >
-                    {REFUND_BANKS.map(([code, name]) => <option value={code} key={code}>{name}</option>)}
-                  </select>
+                  />
+                  <datalist id="refund-bank-options">
+                    {REFUND_BANKS.map(([code, name]) => <option value={name} key={code} label={code} />)}
+                  </datalist>
                 </label>
                 <label className="text-[13px] text-ivy-text">
                   Số tài khoản
@@ -370,6 +383,7 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
                   </label>
                 ) : null}
               </div>
+              {refundError ? <p role="alert" className="mt-4 text-[14px] text-[#C62127]">{refundError}</p> : null}
               <div className="mt-5 flex flex-wrap gap-3">
                 <button
                   type="button"

@@ -150,7 +150,8 @@ public class SalesQueryRepository {
         return jdbc.sql("""
                 select r.* from refunds r join orders o on o.id=r.order_id
                  where r.order_id=:order and o.user_ref=:user order by r.created_at desc
-                """).param("order",orderId).param("user",userId).query().listOfRows();
+                """).param("order",orderId).param("user",userId).query().listOfRows()
+                .stream().map(SalesWorkflowRepository::refundView).toList();
     }
 
     @Transactional public Map<String,Object> invoice(UUID userId,UUID orderId){
