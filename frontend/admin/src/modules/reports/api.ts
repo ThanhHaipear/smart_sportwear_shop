@@ -7,6 +7,10 @@ export type OverviewReportResponse = {
   totalOrders: number;
   pendingOrders: number;
   lowStockCount: number;
+  refundedAmount: number;
+  pendingRefundAmount: number;
+  unpaidDeliveredCodAmount: number;
+  cancelledOrders: number;
 };
 
 export type OrderStatusCount = {
@@ -27,7 +31,7 @@ export type RevenueReportResponse = {
   granularity: RevenueGranularity;
   dateFrom: string;
   dateTo: string;
-  points: Array<{ label: string; date: string; revenue: number; orders: number }>;
+  points: Array<{ label: string; date: string; revenue: number; refundedAmount: number; realizedRevenue: number; orders: number }>;
 };
 
 export type ProductReportResponse = {
@@ -37,6 +41,9 @@ export type ProductReportResponse = {
     productId: string;
     productName: string;
     totalQuantitySold: number;
+    deliveredQuantity: number;
+    returnedQuantity: number;
+    deliveredValue: number;
     totalRevenue: number;
   }>;
   meta: PageMeta;
@@ -50,6 +57,9 @@ export type CustomerReportResponse = {
     customerName: string;
     email: string;
     totalOrders: number;
+    cancelledOrders: number;
+    grossRevenue: number;
+    refundedAmount: number;
     totalRevenue: number;
   }>;
   meta: PageMeta;
@@ -58,9 +68,9 @@ export type CustomerReportResponse = {
 export type ReportFilters = { dateFrom?: string; dateTo?: string };
 export type PageMeta = { page: number; limit: number; total: number; totalPages: number };
 
-export async function getOverviewReport() {
+export async function getOverviewReport(filters: ReportFilters = {}) {
   return apiRequest<OverviewReportResponse>(adminEndpoints.overview, {
-    next: { revalidate: 30 }
+    query: filters, cache: "no-store"
   });
 }
 
@@ -72,18 +82,18 @@ export async function getOrderReport() {
 
 export async function getRevenueReport(granularity: RevenueGranularity = "MONTH", filters: ReportFilters = {}) {
   return apiRequest<RevenueReportResponse>(adminEndpoints.revenueReport, {
-    query: { granularity, ...filters }, next: { revalidate: 30 }
+    query: { granularity, ...filters }, cache: "no-store"
   });
 }
 
 export async function getProductReport(filters: ReportFilters = {}) {
   return apiRequest<ProductReportResponse>(adminEndpoints.topProducts, {
-    query: { page: 1, limit: 10, ...filters }, next: { revalidate: 30 }
+    query: { page: 1, limit: 10, ...filters }, cache: "no-store"
   });
 }
 
 export async function getCustomerReport(filters: ReportFilters = {}) {
   return apiRequest<CustomerReportResponse>(adminEndpoints.customerReport, {
-    query: { page: 1, limit: 10, ...filters }, next: { revalidate: 30 }
+    query: { page: 1, limit: 10, ...filters }, cache: "no-store"
   });
 }

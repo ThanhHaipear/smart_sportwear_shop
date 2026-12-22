@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "@/components/ui/OperationsNavigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { RevenueChart } from "@/components/ui/AdminCharts";
 import { fetchCustomerReport, fetchProductReport, fetchReports } from "@/modules/reports/browser-api";
 import { listAdminOrdersPage } from "@/modules/orders/browser-api";
+import { orderStatusLabels, paymentStatusLabels } from "@/modules/orders/status-labels";
 import type { AdminOrderResponse } from "@/modules/orders/types";
 import type {
   CustomerReportResponse,
@@ -34,9 +35,12 @@ function money(value: number) {
   return `${Math.round(value).toLocaleString("vi-VN")} ₫`;
 }
 
-export function ReportsWorkspace({ overview, initialRevenue, initialCustomers, initialProducts }: Props) {
+export function ReportsWorkspace({ overview: initialOverview, initialRevenue, initialCustomers, initialProducts }: Props) {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [appliedFilters, setAppliedFilters] = useState<ReportFilters>({});
+  const [overview, setOverview] = useState(initialOverview);
+  const lastServerOverview = useRef(initialOverview);
   const [granularity, setGranularity] = useState<RevenueGranularity>(initialRevenue.granularity);
   const [revenue, setRevenue] = useState(initialRevenue);
   const [customers, setCustomers] = useState(initialCustomers);
@@ -57,14 +61,35 @@ export function ReportsWorkspace({ overview, initialRevenue, initialCustomers, i
   const [productOrderTotalPages, setProductOrderTotalPages] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  async function load(nextGranularity = granularity, filters: ReportFilters = { dateFrom, dateTo }) {
+  // The admin layout refreshes server data periodically. Keep active dates,
+  // granularity and pagination when those unfiltered props arrive.
+  useEffect(() => {
+    if (lastServerOverview.current === initialOverview) return;
+    lastServerOverview.current = initialOverview;
+    if (appliedFilters.dateFrom || appliedFilters.dateTo) return;
+    setOverview(initialOverview);
+    setRevenue(current => current.granularity === initialRevenue.granularity ? initialRevenue : current);
+    setCustomers(current => current.meta.page === 1 ? initialCustomers : current);
+    setProducts(current => current.meta.page === 1 ? initialProducts : current);
+  }, [initialOverview, initialRevenue, initialCustomers, initialProducts, appliedFilters.dateFrom, appliedFilters.dateTo]);
+
+  async function load(nextGranularity = granularity, filters: ReportFilters = appliedFilters) {
     setLoading(true);
     setError(null);
     try {
-      const [nextRevenue, nextCustomers, nextProducts] = await fetchReports(filters, nextGranularity);
+      const [nextOverview, nextRevenue, nextCustomers, nextProducts] = await fetchReports(filters, nextGranularity);
+      setOverview(nextOverview);
       setRevenue(nextRevenue);
       setCustomers(nextCustomers);
       setProducts(nextProducts);
+      setGranularity(nextGranularity);
+      setAppliedFilters(filters);
+      setSelectedCustomer(null);
+      setCustomerOrders([]);
+      setOrderSearch("");
+      setOrderResultTotal(0);
+      closeProductOrders();
+      setProductOrderSearch("");
     } catch {
       setError("Không tải được dữ liệu báo cáo. Vui lòng thử lại.");
     } finally {
@@ -74,11 +99,10 @@ export function ReportsWorkspace({ overview, initialRevenue, initialCustomers, i
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    void load();
+    void load(granularity, { dateFrom, dateTo });
   }
 
   function changeGranularity(next: RevenueGranularity) {
-    setGranularity(next);
     void load(next);
   }
 
@@ -92,7 +116,7 @@ export function ReportsWorkspace({ overview, initialRevenue, initialCustomers, i
     setLoading(true);
     setError(null);
     try {
-      setCustomers(await fetchCustomerReport({ dateFrom, dateTo }, page));
+      setCustomers(await fetchCustomerReport(appliedFilters, page));
     } catch {
       setError("Không tải được trang khách hàng.");
     } finally {
@@ -104,7 +128,7 @@ export function ReportsWorkspace({ overview, initialRevenue, initialCustomers, i
     setLoading(true);
     setError(null);
     try {
-      setProducts(await fetchProductReport({ dateFrom, dateTo }, page));
+      setProducts(await fetchProductReport(appliedFilters, page));
     } catch {
       setError("Không tải được trang mặt hàng.");
     } finally {
@@ -118,7 +142,7 @@ export function ReportsWorkspace({ overview, initialRevenue, initialCustomers, i
     setOrderLoading(true);
     setError(null);
     try {
-      const result = await listAdminOrdersPage(1, 20, undefined, undefined, customerId, dateFrom || undefined, dateTo || undefined);
+      const result = await listAdminOrdersPage(1, 20, undefined, undefined, customerId);
       setCustomerOrders(result.items);
       setOrderResultTotal(result.meta.total);
       setOrderPage(result.meta.page);
@@ -139,7 +163,7 @@ export function ReportsWorkspace({ overview, initialRevenue, initialCustomers, i
     setOrderLoading(true);
     setError(null);
     try {
-      const result = await listAdminOrdersPage(1, 20, keyword, undefined, undefined, dateFrom || undefined, dateTo || undefined);
+      const result = await listAdminOrdersPage(1, 20, keyword, undefined, undefined, appliedFilters.dateFrom, appliedFilters.dateTo);
       setCustomerOrders(result.items);
       setOrderResultTotal(result.meta.total);
       setOrderPage(result.meta.page);
@@ -156,7 +180,8 @@ export function ReportsWorkspace({ overview, initialRevenue, initialCustomers, i
     setOrderLoading(true);
     setError(null);
     try {
-      const result = await listAdminOrdersPage(page, 20, selectedCustomer ? undefined : orderSearch.trim(), undefined, selectedCustomer?.id, dateFrom || undefined, dateTo || undefined);
+      const result = await listAdminOrdersPage(page, 20, selectedCustomer ? undefined : orderSearch.trim(), undefined, selectedCustomer?.id,
+        selectedCustomer ? undefined : appliedFilters.dateFrom, selectedCustomer ? undefined : appliedFilters.dateTo);
       setCustomerOrders(result.items);
       setOrderResultTotal(result.meta.total);
       setOrderPage(result.meta.page);
@@ -186,7 +211,8 @@ export function ReportsWorkspace({ overview, initialRevenue, initialCustomers, i
     setOrderLoading(true);
     setError(null);
     try {
-      const result = await listAdminOrdersPage(page, 20, productId ? undefined : keyword, undefined, undefined, dateFrom || undefined, dateTo || undefined, productId);
+      const result = await listAdminOrdersPage(page, 20, productId ? undefined : keyword, productId ? "DELIVERED" : undefined, undefined,
+        productId ? undefined : appliedFilters.dateFrom, productId ? undefined : appliedFilters.dateTo, productId);
       setProductOrders(result.items);
       setProductOrderTotal(result.meta.total);
       setProductOrderPage(result.meta.page);
@@ -216,10 +242,10 @@ export function ReportsWorkspace({ overview, initialRevenue, initialCustomers, i
       </section>
 
       <section className="kpi-grid">
-        <article className="card kpi-card"><div className="kpi-label"><span>Doanh thu gộp</span></div><div className="kpi-value">{money(overview.grossRevenue)}</div></article>
-        <article className="card kpi-card"><div className="kpi-label"><span>Doanh thu thực nhận</span></div><div className="kpi-value">{money(overview.realizedRevenue)}</div></article>
-        <article className="card kpi-card"><div className="kpi-label"><span>Tổng đơn</span></div><div className="kpi-value">{overview.totalOrders.toLocaleString("vi-VN")}</div></article>
-        <article className="card kpi-card"><div className="kpi-label"><span>Đơn chờ xử lý</span></div><div className="kpi-value">{overview.pendingOrders.toLocaleString("vi-VN")}</div></article>
+        <article className="card kpi-card"><div className="kpi-label"><span>Tổng tiền đã thu</span></div><div className="kpi-value">{money(overview.grossRevenue)}</div><p className="panel-copy">Theo ngày thanh toán</p></article>
+        <article className="card kpi-card"><div className="kpi-label"><span>Tiền thực nhận</span></div><div className="kpi-value">{money(overview.realizedRevenue)}</div><p className="panel-copy">Đã hoàn {money(overview.refundedAmount)}</p></article>
+        <article className="card kpi-card"><div className="kpi-label"><span>Tổng đơn đã đặt</span></div><div className="kpi-value">{overview.totalOrders.toLocaleString("vi-VN")}</div><p className="panel-copy">Đã hủy {overview.cancelledOrders.toLocaleString("vi-VN")} đơn</p></article>
+        <article className="card kpi-card"><div className="kpi-label"><span>Đơn đang xử lý</span></div><div className="kpi-value">{overview.pendingOrders.toLocaleString("vi-VN")}</div><p className="panel-copy">Theo ngày đặt đơn</p></article>
       </section>
 
       <section className="card panel">
@@ -229,47 +255,49 @@ export function ReportsWorkspace({ overview, initialRevenue, initialCustomers, i
           <button className="filter-chip active" type="submit" disabled={loading}>{loading ? "Đang tải..." : "Áp dụng"}</button>
           <button className="filter-chip" type="button" disabled={loading} onClick={clearDates}>Xóa ngày</button>
         </form>
+        <p className="panel-copy">{appliedFilters.dateFrom || appliedFilters.dateTo ? `Đang xem ${appliedFilters.dateFrom || "từ đầu"} → ${appliedFilters.dateTo || "hiện tại"}. ` : "Đang xem toàn bộ thời gian. "}Tiền đã thu và đã hoàn tính theo ngày giao dịch, đơn hàng theo ngày đặt, mặt hàng theo ngày giao.</p>
+        <p className="panel-copy">Yêu cầu hoàn tiền đang chờ (theo ngày tạo): <strong>{money(overview.pendingRefundAmount)}</strong> · COD đã giao chưa xác nhận thanh toán: <strong>{money(overview.unpaidDeliveredCodAmount)}</strong></p>
         {error && <p className="action-message report-error">{error}</p>}
       </section>
 
       <section className="card panel">
         <div className="panel-header">
-          <div><h2>Bán hàng theo thời gian</h2><p className="panel-copy">{revenue.dateFrom || "Tất cả"} → {revenue.dateTo || "Hiện tại"}</p></div>
+          <div><h2>Tiền thu và hoàn theo thời gian</h2><p className="panel-copy">{revenue.dateFrom || "Tất cả"} → {revenue.dateTo || "Hiện tại"}</p></div>
           <div className="filters">
             {GRANULARITIES.map((item) => <button key={item.value} type="button" disabled={loading} className={`filter-chip${granularity === item.value ? " active" : ""}`} onClick={() => changeGranularity(item.value)}>{item.label}</button>)}
           </div>
         </div>
-        {revenue.points.length ? <RevenueChart data={revenue.points} /> : <p className="report-empty">Không có dữ liệu doanh thu trong khoảng đã chọn.</p>}
+        {revenue.points.length ? <RevenueChart data={revenue.points} showCashFlow /> : <p className="report-empty">Không có dữ liệu tiền thu hoặc hoàn trong khoảng đã chọn.</p>}
       </section>
 
       <section className="card panel">
-        <div className="panel-header"><div><h2>Bán hàng theo khách hàng</h2><p className="panel-copy">Xếp hạng theo tổng giá trị đơn không bị hủy. Nhấn vào khách hàng để xem các đơn đã mua.</p></div></div>
+        <div className="panel-header"><div><h2>Bán hàng theo khách hàng</h2><p className="panel-copy">Gồm mọi khách có đơn đặt hoặc giao dịch trong kỳ, kể cả đơn đã hủy. Xếp hạng theo tiền thực nhận.</p></div></div>
         <form className="report-order-search" onSubmit={searchOrder}>
           <input aria-label="Tìm theo mã đơn hàng" placeholder="Nhập mã đơn hàng để tìm khách hàng..." value={orderSearch} onChange={(event) => setOrderSearch(event.target.value)} />
           <button className="filter-chip active" type="submit" disabled={orderLoading || !orderSearch.trim()}>{orderLoading ? "Đang tìm..." : "Tìm đơn"}</button>
           {(selectedCustomer || orderSearch.trim() || customerOrders.length > 0) && <button className="filter-chip" type="button" onClick={() => { setSelectedCustomer(null); setCustomerOrders([]); setOrderResultTotal(0); setOrderSearch(""); }}>Đóng kết quả</button>}
         </form>
-        <div className="table-scroll"><table className="data-table"><thead><tr><th>#</th><th>Khách hàng</th><th>Email</th><th>Số đơn</th><th>Doanh thu</th></tr></thead><tbody>
-          {!customers.customers.length && <tr><td colSpan={5} className="report-empty">Không có dữ liệu khách hàng.</td></tr>}
-          {customers.customers.map((item, index) => <tr className="report-customer-row" key={item.customerId} onClick={() => void showCustomerOrders(item.customerId, item.customerName)}><td>{((customers.meta ?? EMPTY_META).page - 1) * (customers.meta ?? EMPTY_META).limit + index + 1}</td><td><button className="report-customer-link" type="button">{item.customerName}</button></td><td>{item.email}</td><td>{item.totalOrders.toLocaleString("vi-VN")}</td><td>{money(item.totalRevenue)}</td></tr>)}
+        <div className="table-scroll"><table className="data-table"><thead><tr><th>#</th><th>Khách hàng</th><th>Email</th><th>Tổng đơn</th><th>Đã hủy</th><th>Đã thu</th><th>Đã hoàn</th><th>Thực nhận</th></tr></thead><tbody>
+          {!customers.customers.length && <tr><td colSpan={8} className="report-empty">Không có dữ liệu khách hàng.</td></tr>}
+          {customers.customers.map((item, index) => <tr className="report-customer-row" key={item.customerId} onClick={() => void showCustomerOrders(item.customerId, item.customerName)}><td>{((customers.meta ?? EMPTY_META).page - 1) * (customers.meta ?? EMPTY_META).limit + index + 1}</td><td><button className="report-customer-link" type="button">{item.customerName}</button></td><td>{item.email}</td><td>{item.totalOrders.toLocaleString("vi-VN")}</td><td>{item.cancelledOrders.toLocaleString("vi-VN")}</td><td>{money(item.grossRevenue)}</td><td>{money(item.refundedAmount)}</td><td>{money(item.totalRevenue)}</td></tr>)}
         </tbody></table></div>
         <ReportPager label="khách hàng" meta={customers.meta ?? EMPTY_META} loading={loading} onPage={loadCustomerPage} />
-        {(selectedCustomer || orderSearch.trim() || customerOrders.length > 0) && <OrderResults title={selectedCustomer ? `Đơn hàng của ${selectedCustomer.name}` : `Kết quả cho mã đơn “${orderSearch.trim()}”`} orders={customerOrders} total={orderResultTotal} page={orderPage} totalPages={orderTotalPages} loading={orderLoading} onPage={loadOrderPage} />}
+        {(selectedCustomer || orderSearch.trim() || customerOrders.length > 0) && <OrderResults title={selectedCustomer ? `Lịch sử đơn hàng của ${selectedCustomer.name} (mọi thời điểm)` : `Kết quả cho mã đơn “${orderSearch.trim()}”`} orders={customerOrders} total={orderResultTotal} page={orderPage} totalPages={orderTotalPages} loading={orderLoading} onPage={loadOrderPage} />}
       </section>
 
       <section className="card panel">
-        <div className="panel-header"><div><h2>Bán hàng theo mặt hàng</h2><p className="panel-copy">Số lượng và doanh thu từ các đơn đã giao. Nhấn vào mặt hàng để xem các đơn đã mua.</p></div></div>
+        <div className="panel-header"><div><h2>Bán hàng theo mặt hàng</h2><p className="panel-copy">Giá trị hàng đã giao sau giảm giá và trả hàng, không bao gồm phí vận chuyển. Giá trị hàng có thể bao gồm đơn COD chưa thu tiền.</p></div></div>
         <form className="report-order-search" onSubmit={searchProductOrder}>
           <input aria-label="Tìm đơn hàng trong báo cáo mặt hàng" placeholder="Nhập mã đơn hàng để xem các sản phẩm đã mua..." value={productOrderSearch} onChange={(event) => setProductOrderSearch(event.target.value)} />
           <button className="filter-chip active" type="submit" disabled={orderLoading || !productOrderSearch.trim()}>{orderLoading ? "Đang tìm..." : "Tìm đơn"}</button>
           {(selectedProduct || productOrderSearch.trim() || productOrders.length > 0) && <button className="filter-chip" type="button" onClick={closeProductOrders}>Đóng kết quả</button>}
         </form>
-        <div className="table-scroll"><table className="data-table"><thead><tr><th>#</th><th>Mặt hàng</th><th>Số lượng bán</th><th>Doanh thu</th></tr></thead><tbody>
-          {!products.bestSelling.length && <tr><td colSpan={4} className="report-empty">Không có dữ liệu mặt hàng.</td></tr>}
-          {products.bestSelling.map((item, index) => <tr className="report-customer-row" key={item.productId} onClick={() => void showProductOrders(item.productId, item.productName)}><td>{((products.meta ?? EMPTY_META).page - 1) * (products.meta ?? EMPTY_META).limit + index + 1}</td><td><button className="report-customer-link" type="button">{item.productName}</button></td><td>{item.totalQuantitySold.toLocaleString("vi-VN")}</td><td>{money(item.totalRevenue)}</td></tr>)}
+        <div className="table-scroll"><table className="data-table"><thead><tr><th>#</th><th>Mặt hàng</th><th>Đã giao</th><th>Đã trả</th><th>Bán ròng</th><th>Giá trị đã giao</th><th>Giá trị sau trả</th></tr></thead><tbody>
+          {!products.bestSelling.length && <tr><td colSpan={7} className="report-empty">Không có dữ liệu mặt hàng.</td></tr>}
+          {products.bestSelling.map((item, index) => <tr className="report-customer-row" key={item.productId} onClick={() => void showProductOrders(item.productId, item.productName)}><td>{((products.meta ?? EMPTY_META).page - 1) * (products.meta ?? EMPTY_META).limit + index + 1}</td><td><button className="report-customer-link" type="button">{item.productName}</button></td><td>{item.deliveredQuantity.toLocaleString("vi-VN")}</td><td>{item.returnedQuantity.toLocaleString("vi-VN")}</td><td>{item.totalQuantitySold.toLocaleString("vi-VN")}</td><td>{money(item.deliveredValue)}</td><td>{money(item.totalRevenue)}</td></tr>)}
         </tbody></table></div>
         <ReportPager label="mặt hàng" meta={products.meta ?? EMPTY_META} loading={loading} onPage={loadProductPage} />
-        {(selectedProduct || productOrderSearch.trim() || productOrders.length > 0) && <OrderResults title={selectedProduct ? `Đơn hàng có mua ${selectedProduct.name}` : `Kết quả cho mã đơn “${productOrderSearch.trim()}”`} orders={productOrders} total={productOrderTotal} page={productOrderPage} totalPages={productOrderTotalPages} loading={orderLoading} onPage={loadProductOrderPage} />}
+        {(selectedProduct || productOrderSearch.trim() || productOrders.length > 0) && <OrderResults title={selectedProduct ? `Đơn đã giao có ${selectedProduct.name} (mọi thời điểm)` : `Kết quả cho mã đơn “${productOrderSearch.trim()}”`} orders={productOrders} total={productOrderTotal} page={productOrderPage} totalPages={productOrderTotalPages} loading={orderLoading} onPage={loadProductOrderPage} />}
       </section>
     </main>
   );
@@ -278,8 +306,8 @@ export function ReportsWorkspace({ overview, initialRevenue, initialCustomers, i
 function OrderResults({ title, orders, total, page, totalPages, loading, onPage }: { title: string; orders: AdminOrderResponse[]; total: number; page: number; totalPages: number; loading: boolean; onPage: (page: number) => Promise<void> }) {
   return <div className="report-order-results">
     <div className="report-order-results-head"><h3>{title}</h3><span>{total.toLocaleString("vi-VN")} đơn hàng</span></div>
-    {loading ? <p className="report-empty">Đang tải đơn hàng...</p> : !orders.length ? <p className="report-empty">Không tìm thấy đơn hàng phù hợp.</p> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Mặt hàng đã mua</th><th>Ngày đặt</th><th>Trạng thái</th><th>Tổng tiền</th></tr></thead><tbody>
-      {orders.map((order) => <tr key={order.id}><td><Link className="report-order-code" href={`/orders?keyword=${encodeURIComponent(order.orderCode)}`}>{order.orderCode}</Link></td><td>{order.customerName}<div className="table-subtle">{order.customerPhone || "—"}</div></td><td>{order.items.map((item) => <div className="report-order-item" key={item.id}>{item.productName} <span>× {item.quantity}</span></div>)}</td><td>{new Date(order.createdAt).toLocaleString("vi-VN")}</td><td>{order.orderStatus}</td><td>{money(order.totalAmount)}</td></tr>)}
+    {loading ? <p className="report-empty">Đang tải đơn hàng...</p> : !orders.length ? <p className="report-empty">Không tìm thấy đơn hàng phù hợp.</p> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Mặt hàng đã mua</th><th>Ngày đặt</th><th>Trạng thái đơn</th><th>Thanh toán</th><th>Giá trị đơn</th></tr></thead><tbody>
+      {orders.map((order) => <tr key={order.id}><td><Link className="report-order-code" href={`/orders?keyword=${encodeURIComponent(order.orderCode)}`}>{order.orderCode}</Link></td><td>{order.customerName}<div className="table-subtle">{order.customerPhone || "—"}</div></td><td>{order.items.map((item) => <div className="report-order-item" key={item.id}>{item.productName} <span>× {item.quantity}</span></div>)}</td><td>{new Date(order.createdAt).toLocaleString("vi-VN")}</td><td>{orderStatusLabels[order.orderStatus] ?? order.orderStatus}</td><td>{paymentStatusLabels[order.paymentStatus] ?? order.paymentStatus}<div className="table-subtle">{order.paymentMethod}</div></td><td>{money(order.totalAmount)}</td></tr>)}
     </tbody></table></div>}
     {totalPages > 1 && <ReportPager label="đơn hàng" meta={{ page, limit: 20, total, totalPages }} loading={loading} onPage={onPage} />}
   </div>;

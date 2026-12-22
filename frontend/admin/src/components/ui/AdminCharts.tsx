@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { RevenuePoint, TopProductPoint } from "@/modules/analytics/api";
 
 function formatVndShort(amount: number): string {
@@ -12,21 +12,24 @@ function formatVndShort(amount: number): string {
   return amount.toLocaleString("vi-VN");
 }
 
-export function RevenueChart({ data }: { data: RevenuePoint[] }) {
+export function RevenueChart({ data, showCashFlow = false }: { data: RevenuePoint[]; showCashFlow?: boolean }) {
   return (
     <ResponsiveContainer width="100%" height={290}>
       <LineChart data={data} margin={{ top: 8, right: 12, left: 6, bottom: 0 }}>
         <CartesianGrid stroke="#e6e9f2" vertical={false} />
         <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={16} />
-        <YAxis tickLine={false} axisLine={false} width={64} tick={{ fontSize: 12, fill: "#475569" }} tickFormatter={(value) => formatVndShort(Number(value))} />
+        <YAxis domain={showCashFlow ? ["auto", "auto"] : [0, "auto"]} tickLine={false} axisLine={false} width={64} tick={{ fontSize: 12, fill: "#475569" }} tickFormatter={(value) => formatVndShort(Number(value))} />
         <Tooltip
-          formatter={(value) => [`${Number(value).toLocaleString("vi-VN")} ₫`, "Doanh thu"]}
+          formatter={(value, name) => [`${Number(value).toLocaleString("vi-VN")} ₫`, name]}
           labelFormatter={(label, payload) => {
             const orders = payload?.[0]?.payload?.orders;
-            return typeof orders === "number" ? `${label} · ${orders.toLocaleString("vi-VN")} đơn` : String(label);
+            return typeof orders === "number" ? `${label} · ${orders.toLocaleString("vi-VN")} đơn đã thu tiền` : String(label);
           }}
         />
-        <Line type="monotone" dataKey="revenue" stroke="#2563eb" strokeWidth={3} dot={{ r: 3, fill: "#ffffff", stroke: "#2563eb" }} />
+        {showCashFlow && <Legend />}
+        <Line type="monotone" dataKey="revenue" name={showCashFlow ? "Đã thu" : "Doanh thu"} stroke="#2563eb" strokeWidth={3} dot={{ r: 3, fill: "#ffffff", stroke: "#2563eb" }} />
+        {showCashFlow && <Line type="monotone" dataKey="refundedAmount" name="Đã hoàn" stroke="#ea580c" strokeWidth={2} dot={{ r: 3 }} />}
+        {showCashFlow && <Line type="monotone" dataKey="realizedRevenue" name="Thực nhận" stroke="#7c3aed" strokeWidth={2} dot={{ r: 3 }} />}
       </LineChart>
     </ResponsiveContainer>
   );

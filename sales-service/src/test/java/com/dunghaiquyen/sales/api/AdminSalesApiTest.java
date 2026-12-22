@@ -104,11 +104,15 @@ class AdminSalesApiTest {
         when(repository.productReport(3, 4, from, to)).thenReturn(Map.of("bestSelling", List.of()));
         AdminSalesApi api = new AdminSalesApi(repository);
 
+        Map<String, Object> overview=Map.of("totalOrders", 1);
+        when(repository.overview(from,to)).thenReturn(overview);
+        assertThat(api.overview(from,to).data()).isSameAs(overview);
         api.customers(2, 5, from, to);
         api.products(3, 4, from, to);
 
         verify(repository).customerReport(2, 5, from, to);
         verify(repository).productReport(3, 4, from, to);
+        verify(repository).overview(from,to);
     }
 
     @Test

@@ -158,45 +158,67 @@ public class SalesAdminRepository {
         warehouse.updateStatus(id, status, reason, actor, handoverConfirmed, role);
         return order(id, "WAREHOUSE_STAFF".equals(role));
     }
-    public Map<String,Object> overview(){return jdbc.sql("""
+    // Use the same dated cash movements for the overview, chart and customer rankings.
+    private String reportCashMovements(LocalDate dateFrom, LocalDate dateTo) {
+        return """
+                with cash_movements as (
+                    select o.user_ref, p.order_id, p.paid_at occurred_at, p.amount received, 0::numeric refunded
+                    from payments p join orders o on o.id=p.order_id
+                    where o.data_source='REAL' and p.paid_at is not null
+                      and p.status in ('PAID','PARTIALLY_REFUNDED','REFUNDED')
+                """+reportDateFilters("p.paid_at",dateFrom,dateTo)+"""
+                    union all
+                    select o.user_ref, r.order_id, r.refunded_at, 0::numeric, r.amount
+                    from refunds r join orders o on o.id=r.order_id
+                    where o.data_source='REAL' and r.status='COMPLETED' and r.refunded_at is not null
+                """+reportDateFilters("r.refunded_at",dateFrom,dateTo)+") ";
+    }
+
+    public Map<String,Object> overview(){return overview(null,null);}
+    public Map<String,Object> overview(LocalDate dateFrom, LocalDate dateTo){
+        String sql=reportCashMovements(dateFrom,dateTo)+"""
             select count(*) orders,
-                   count(*) filter(where order_status not in ('DELIVERED','CANCELLED')) active_orders,
-                   coalesce((select sum(p.amount) from payments p join orders paid_order on paid_order.id=p.order_id
-                              where p.paid_at is not null and p.status in ('PAID','PARTIALLY_REFUNDED','REFUNDED')
-                                and paid_order.data_source='REAL'),0) gross_revenue,
-                   coalesce((select sum(r.amount) from refunds r join orders refunded_order on refunded_order.id=r.order_id
-                              where r.status='COMPLETED' and r.refunded_at is not null
-                                and refunded_order.data_source='REAL'),0) completed_refunds,
-                   count(distinct user_ref) customers
-              from orders where data_source='REAL'
-            """).query((rs,row)->{
+                   count(*) filter(where o.order_status not in ('DELIVERED','CANCELLED')) active_orders,
+                   count(*) filter(where o.order_status='CANCELLED') cancelled_orders,
+                   coalesce((select sum(received) from cash_movements),0) gross_revenue,
+                   coalesce((select sum(refunded) from cash_movements),0) completed_refunds,
+                   coalesce((select sum(r.amount) from refunds r join orders ro on ro.id=r.order_id
+                             where ro.data_source='REAL' and r.status in ('PENDING','PROCESSING')
+            """+reportDateFilters("r.created_at",dateFrom,dateTo)+"""
+                   ),0) pending_refunds,
+                   coalesce((select sum(d.total_amount) from orders d where d.data_source='REAL'
+                     and d.order_status='DELIVERED' and d.payment_method='COD' and d.payment_status='UNPAID'
+            """+reportDateFilters("d.delivered_at",dateFrom,dateTo)+"""
+                   ),0) unpaid_delivered_cod,
+                   count(distinct o.user_ref) customers
+              from orders o where o.data_source='REAL'
+            """+reportDateFilters("o.placed_at",dateFrom,dateTo);
+        return bindDates(jdbc.sql(sql),dateFrom,dateTo).query((rs,row)->{
                 BigDecimal gross=rs.getBigDecimal("gross_revenue");
-                BigDecimal realized=gross.subtract(rs.getBigDecimal("completed_refunds"));
+                BigDecimal refunded=rs.getBigDecimal("completed_refunds");
+                BigDecimal realized=gross.subtract(refunded);
                 long orders=rs.getLong("orders"),activeOrders=rs.getLong("active_orders");
                 return map("orders",orders,"activeOrders",activeOrders,"revenue",gross,"customers",rs.getLong("customers"),
-                        "grossRevenue",gross,"realizedRevenue",realized,"totalOrders",orders,"pendingOrders",activeOrders,"lowStockCount",0);
+                        "grossRevenue",gross,"realizedRevenue",realized,"totalOrders",orders,"pendingOrders",activeOrders,"lowStockCount",0,
+                        "refundedAmount",refunded,"pendingRefundAmount",rs.getBigDecimal("pending_refunds"),
+                        "unpaidDeliveredCodAmount",rs.getBigDecimal("unpaid_delivered_cod"),"cancelledOrders",rs.getLong("cancelled_orders"));
             }).single();}
     public Map<String,Object> orderReport(){return map("items",jdbc.sql("select order_status status,count(*) count from orders group by order_status order by order_status").query().listOfRows());}
     public Map<String,Object> revenueReport(String granularity,LocalDate dateFrom,LocalDate dateTo){
         if(dateFrom!=null&&dateTo!=null&&dateFrom.isAfter(dateTo))throw new IllegalArgumentException("dateFrom must not be after dateTo");
         String unit=switch(granularity){case "DAY"->"day";case "MONTH"->"month";case "YEAR"->"year";default->throw new IllegalArgumentException("Unsupported revenue granularity: "+granularity);};
         String labelFormat=switch(granularity){case "DAY"->"DD/MM/YYYY";case "MONTH"->"MM/YYYY";default->"YYYY";};
-        StringBuilder sql=new StringBuilder("""
-                select to_char(date_trunc('%s',p.paid_at at time zone 'Asia/Ho_Chi_Minh'),'YYYY-MM-DD') date,
-                       to_char(date_trunc('%s',p.paid_at at time zone 'Asia/Ho_Chi_Minh'),'%s') label,
-                       coalesce(sum(p.amount),0) revenue,count(distinct p.order_id) orders,
-                       to_char(min((p.paid_at at time zone 'Asia/Ho_Chi_Minh')::date),'YYYY-MM-DD') period_from,
-                       to_char(max((p.paid_at at time zone 'Asia/Ho_Chi_Minh')::date),'YYYY-MM-DD') period_to
-                  from payments p join orders o on o.id=p.order_id
-                 where p.paid_at is not null and p.status in ('PAID','PARTIALLY_REFUNDED','REFUNDED')
-                   and o.data_source='REAL'
-                """.formatted(unit,unit,labelFormat));
-        if(dateFrom!=null)sql.append(" and (p.paid_at at time zone 'Asia/Ho_Chi_Minh')::date>=:dateFrom");
-        if(dateTo!=null)sql.append(" and (p.paid_at at time zone 'Asia/Ho_Chi_Minh')::date<=:dateTo");
-        sql.append(" group by date_trunc('").append(unit).append("',p.paid_at at time zone 'Asia/Ho_Chi_Minh') order by 1");
-        JdbcClient.StatementSpec statement=jdbc.sql(sql.toString());
-        if(dateFrom!=null)statement=statement.param("dateFrom",dateFrom);
-        if(dateTo!=null)statement=statement.param("dateTo",dateTo);
+        String sql=reportCashMovements(dateFrom,dateTo)+"""
+                select to_char(date_trunc('%s',occurred_at at time zone 'Asia/Ho_Chi_Minh'),'YYYY-MM-DD') date,
+                       to_char(date_trunc('%s',occurred_at at time zone 'Asia/Ho_Chi_Minh'),'%s') label,
+                       sum(received) revenue,sum(refunded) "refundedAmount",sum(received-refunded) "realizedRevenue",
+                       count(distinct order_id) filter(where received>0) orders,
+                       to_char(min((occurred_at at time zone 'Asia/Ho_Chi_Minh')::date),'YYYY-MM-DD') period_from,
+                       to_char(max((occurred_at at time zone 'Asia/Ho_Chi_Minh')::date),'YYYY-MM-DD') period_to
+                  from cash_movements
+                 group by date_trunc('%s',occurred_at at time zone 'Asia/Ho_Chi_Minh') order by 1
+                """.formatted(unit,unit,labelFormat,unit);
+        JdbcClient.StatementSpec statement=bindDates(jdbc.sql(sql),dateFrom,dateTo);
         List<Map<String,Object>> points=statement.query().listOfRows();
         String first=dateFrom==null?(points.isEmpty()?"":String.valueOf(points.getFirst().get("period_from"))):dateFrom.toString();
         String last=dateTo==null?(points.isEmpty()?"":String.valueOf(points.getLast().get("period_to"))):dateTo.toString();
@@ -207,24 +229,44 @@ public class SalesAdminRepository {
         String dateSql=reportDateFilters("o.delivered_at",dateFrom,dateTo);
         long total=bindDates(jdbc.sql("select count(distinct i.product_ref) from order_items i join orders o on o.id=i.order_id where o.order_status='DELIVERED' and o.data_source='REAL'"+dateSql),dateFrom,dateTo).query(Long.class).single();
         JdbcClient.StatementSpec statement=bindDates(jdbc.sql("""
-            select i.product_ref product_id,max(i.product_name_snapshot) product_name,sum(i.quantity) total_quantity_sold,
-                   sum(i.net_line_amount) total_revenue
+            select i.product_ref product_id,max(i.product_name_snapshot) product_name,
+                   sum(i.quantity) delivered_quantity,sum(i.returned_quantity) returned_quantity,
+                   sum(i.quantity-i.returned_quantity) total_quantity_sold,
+                   sum(i.net_line_amount) delivered_value,
+                   sum(i.net_line_amount-trunc(i.net_line_amount*i.returned_quantity/i.quantity,2)) total_revenue
               from order_items i join orders o on o.id=i.order_id
              where o.order_status='DELIVERED' and o.data_source='REAL'
-            """+dateSql+" group by i.product_ref order by total_quantity_sold desc limit :limit offset :offset"),dateFrom,dateTo)
+            """+dateSql+" group by i.product_ref order by total_quantity_sold desc,i.product_ref limit :limit offset :offset"),dateFrom,dateTo)
                 .param("limit",limit).param("offset",(page-1)*limit);
-        List<Map<String,Object>> items=statement.query((rs,row)->map("productId",uuid(rs,"product_id"),"productName",rs.getString("product_name"),"totalQuantitySold",rs.getLong("total_quantity_sold"),"totalRevenue",rs.getBigDecimal("total_revenue"))).list();
+        List<Map<String,Object>> items=statement.query((rs,row)->map("productId",uuid(rs,"product_id"),"productName",rs.getString("product_name"),
+                "deliveredQuantity",rs.getLong("delivered_quantity"),"returnedQuantity",rs.getLong("returned_quantity"),
+                "totalQuantitySold",rs.getLong("total_quantity_sold"),"deliveredValue",rs.getBigDecimal("delivered_value"),"totalRevenue",rs.getBigDecimal("total_revenue"))).list();
         return map("dateFrom",dateFrom==null?null:dateFrom.toString(),"dateTo",dateTo==null?null:dateTo.toString(),"bestSelling",items,"meta",meta(page,limit,total));
     }
     public Map<String,Object> customerReport(int page,int limit,LocalDate dateFrom,LocalDate dateTo){
-        String dateSql=reportDateFilters("o.placed_at",dateFrom,dateTo);
-        String base=" from orders o where o.order_status<>'CANCELLED' and o.data_source='REAL'"+dateSql;
-        long total=bindDates(jdbc.sql("select count(distinct o.user_ref)"+base),dateFrom,dateTo).query(Long.class).single();
-        JdbcClient.StatementSpec statement=bindDates(jdbc.sql("select o.user_ref customer_id,count(*) total_orders,sum(o.total_amount) total_revenue"+base+" group by o.user_ref order by total_revenue desc limit :limit offset :offset"),dateFrom,dateTo)
+        String base=reportCashMovements(dateFrom,dateTo)+"""
+            , order_counts as (
+                select o.user_ref,count(*) total_orders,count(*) filter(where o.order_status='CANCELLED') cancelled_orders
+                from orders o where o.data_source='REAL'
+            """+reportDateFilters("o.placed_at",dateFrom,dateTo)+"""
+                group by o.user_ref
+            ), customer_cash as (
+                select user_ref,sum(received) gross_received,sum(refunded) refunded from cash_movements group by user_ref
+            ), customer_totals as (
+                select coalesce(oc.user_ref,cc.user_ref) customer_id,coalesce(oc.total_orders,0) total_orders,
+                       coalesce(oc.cancelled_orders,0) cancelled_orders,coalesce(cc.gross_received,0) gross_received,
+                       coalesce(cc.refunded,0) refunded,coalesce(cc.gross_received,0)-coalesce(cc.refunded,0) total_revenue
+                from order_counts oc full outer join customer_cash cc on oc.user_ref=cc.user_ref
+            )
+            """;
+        long total=bindDates(jdbc.sql(base+"select count(*) from customer_totals"),dateFrom,dateTo).query(Long.class).single();
+        JdbcClient.StatementSpec statement=bindDates(jdbc.sql(base+"select * from customer_totals order by total_revenue desc,total_orders desc,customer_id limit :limit offset :offset"),dateFrom,dateTo)
                 .param("limit",limit).param("offset",(page-1)*limit);
         List<Map<String,Object>> customers=statement.query((rs,row)->{
             UUID id=uuid(rs,"customer_id");Map<String,Object> profile=user(id);
-            return map("customerId",id,"customerName",first(profile.get("fullName"),null,id),"email",first(profile.get("email"),null,""),"totalOrders",rs.getLong("total_orders"),"totalRevenue",rs.getBigDecimal("total_revenue"));
+            return map("customerId",id,"customerName",first(profile.get("fullName"),null,id),"email",first(profile.get("email"),null,""),
+                    "totalOrders",rs.getLong("total_orders"),"cancelledOrders",rs.getLong("cancelled_orders"),
+                    "grossRevenue",rs.getBigDecimal("gross_received"),"refundedAmount",rs.getBigDecimal("refunded"),"totalRevenue",rs.getBigDecimal("total_revenue"));
         }).list();
         return map("dateFrom",dateFrom==null?null:dateFrom.toString(),"dateTo",dateTo==null?null:dateTo.toString(),"customers",customers,"meta",meta(page,limit,total));
     }

@@ -71,7 +71,10 @@ public class AdminSalesApi {
         return ApiResponse.ok(repository.status(id, body.status(), body.reason(), actor, body.handoverConfirmed(), role));
     }
     @GetMapping("/orders/{id}/refunds") ApiResponse<List<Map<String,Object>>> refunds(@PathVariable UUID id){return ApiResponse.ok(repository.refunds(id));}
-    @GetMapping("/reports/overview") ApiResponse<Map<String,Object>> overview(){return ApiResponse.ok(repository.overview());}
+    @GetMapping("/reports/overview") ApiResponse<Map<String,Object>> overview(
+            @RequestParam(required=false) LocalDate dateFrom,@RequestParam(required=false) LocalDate dateTo){
+        dates(dateFrom,dateTo);return ApiResponse.ok(repository.overview(dateFrom,dateTo));
+    }
     @GetMapping("/reports/orders") ApiResponse<Map<String,Object>> orderReport(){return ApiResponse.ok(repository.orderReport());}
     @GetMapping("/reports/revenue") ApiResponse<Map<String,Object>> revenue(
             @RequestParam(defaultValue="MONTH") RevenueGranularity granularity,
