@@ -58,14 +58,14 @@ async function liveJourney() {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Aero Navy");
     await expect(page.locator("main")).toContainText("429.000đ");
     await expect(log(page)).toContainText("không có hàng khả dụng");
-    const sessionBefore = await page.evaluate(() => localStorage.getItem("sss_chat_session_id:guest"));
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("sss_chat_messages:guest") || "[]").filter((x) => x.role === "user").length)).toBe(5);
+    const sessionBefore = await page.evaluate(() => sessionStorage.getItem("sss_chat_session_id:guest"));
+    await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("sss_chat_messages:guest") || "[]").filter((x) => x.role === "user").length)).toBe(5);
     await page.screenshot({ path: path.join(out, "live-product-chat.png") });
     report.screenshots.push("live-product-chat.png");
     await page.reload({ waitUntil: "domcontentloaded" });
     await openChat(page);
     await expect(log(page)).toContainText("không có hàng khả dụng");
-    assert.equal(await page.evaluate(() => localStorage.getItem("sss_chat_session_id:guest")), sessionBefore);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("sss_chat_session_id:guest")), sessionBefore);
     turns.push(await send(page, "Shop có thể hỗ trợ mình việc gì?", "tìm và lọc sản phẩm"));
     assert.equal(requests.length, 6);
     assert(requests[0].isNewSession);
@@ -142,7 +142,7 @@ try {
       await input.fill("Câu thứ hai"); await input.press("Enter");
       await expect(button).toBeDisabled();
       assert.equal(await page.evaluate(() => window.__chatQA.requests.length), 1);
-      const stored = await page.evaluate(() => localStorage.getItem("sss_chat_messages:guest"));
+      const stored = await page.evaluate(() => sessionStorage.getItem("sss_chat_messages:guest"));
       assert(!stored?.includes("Bản nháp chờ xác nhận"));
       await page.evaluate(() => window.__chatQA.release());
       await expect(log(page)).toContainText("Phản hồi cuối đã xác nhận");
@@ -188,6 +188,38 @@ try {
       await page.evaluate(() => window.__chatQA.release());
       await expect(log(page)).not.toContainText("Phản hồi cuối đã xác nhận");
       report.frontendSimulations.push({ case: "scope change midstream", passed: true, oldRequestAborted: true, oldReplyNotShownInNewScope: true, realAuthenticationTested: false });
+    } finally { await context.close(); }
+  }
+  {
+    const { context, page } = await simulatedPage("guest-reopen");
+    try {
+      const oldQuestion = "Guest chat before closing tab";
+      await page.getByRole("dialog").getByRole("textbox").fill(oldQuestion);
+      await page.getByRole("dialog").getByRole("textbox").press("Enter");
+      await expect(log(page)).toHaveAttribute("aria-busy", "false");
+      await expect.poll(() => page.evaluate(() => sessionStorage.getItem("sss_chat_messages:guest"))).toContain(oldQuestion);
+      const oldSessionId = await page.evaluate(() => sessionStorage.getItem("sss_chat_session_id:guest"));
+      assert(oldSessionId);
+      // Simulate guest data left in localStorage by a previous version.
+      await page.evaluate(({ oldSessionId, oldQuestion }) => {
+        localStorage.setItem("sss_chat_session_id", oldSessionId);
+        localStorage.setItem("sss_chat_session_id:guest", oldSessionId);
+        localStorage.setItem("sss_chat_messages:guest", JSON.stringify([{ role: "user", text: oldQuestion }]));
+      }, { oldSessionId, oldQuestion });
+      await page.close();
+
+      const reopened = await context.newPage();
+      await reopened.goto(base + "/lien-he", { waitUntil: "domcontentloaded" });
+      await openChat(reopened);
+      await expect(log(reopened)).not.toContainText(oldQuestion);
+      await reopened.getByRole("dialog").getByRole("textbox").fill("Guest chat in new tab");
+      await reopened.getByRole("dialog").getByRole("textbox").press("Enter");
+      await expect.poll(() => reopened.evaluate(() => window.__chatQA.requests.length)).toBe(1);
+      const [request] = await reopened.evaluate(() => window.__chatQA.requests);
+      assert(request.isNewSession);
+      assert.notEqual(request.sessionId, oldSessionId);
+      assert.equal(await reopened.evaluate(() => localStorage.getItem("sss_chat_messages:guest")), null);
+      report.frontendSimulations.push({ case: "guest tab reopened", passed: true, newSession: true, oldHistoryDiscarded: true });
     } finally { await context.close(); }
   }
   assert.deepEqual(report.unexpectedPageErrors, []);
