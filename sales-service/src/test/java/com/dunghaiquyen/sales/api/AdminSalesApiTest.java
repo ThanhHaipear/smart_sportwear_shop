@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.dunghaiquyen.sales.persistence.SalesAdminRepository;
+import com.dunghaiquyen.sales.persistence.SalesQueryRepository;
 import com.dunghaiquyen.sales.persistence.SalesWorkflowRepository;
 import java.time.LocalDate;
 import java.util.List;
@@ -71,7 +72,7 @@ class AdminSalesApiTest {
         Map<String, Object> detail = Map.of("id", orderId, "orderStatus", "CANCELLED", "items", List.of());
         when(orders.order(orderId)).thenReturn(detail);
 
-        assertThat(new SalesWorkflowApi(workflows, orders).adminCancel(actor, "SALES_STAFF", orderId, request).data())
+        assertThat(new SalesWorkflowApi(workflows, orders, mock(SalesQueryRepository.class)).adminCancel(actor, "SALES_STAFF", orderId, request).data())
                 .isEqualTo(detail);
         verify(workflows).cancelOrderByStaff(orderId, actor, request, "SALES_STAFF");
     }

@@ -132,6 +132,7 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
         ? "Gửi yêu cầu hủy đơn và hoàn lại toàn bộ tiền?"
         : "Gửi yêu cầu hủy đơn? Cửa hàng sẽ xem xét và xác nhận.")) return;
     setCancelling(true);
+    setError(null);
     try {
       const updated = await cancelOrder(order.id, {
         reason: immediate ? undefined : "Khách hàng yêu cầu hủy đơn",

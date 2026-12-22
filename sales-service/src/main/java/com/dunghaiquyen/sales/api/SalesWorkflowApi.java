@@ -1,6 +1,7 @@
 package com.dunghaiquyen.sales.api;
 
 import com.dunghaiquyen.sales.persistence.SalesAdminRepository;
+import com.dunghaiquyen.sales.persistence.SalesQueryRepository;
 import com.dunghaiquyen.sales.persistence.SalesWorkflowRepository;
 import com.dunghaiquyen.sales.persistence.SalesWorkflowRepository.*;
 import java.util.List;
@@ -14,15 +15,23 @@ import org.springframework.web.bind.annotation.*;
 public class SalesWorkflowApi {
     private final SalesWorkflowRepository repository;
     private final SalesAdminRepository adminOrders;
-    public SalesWorkflowApi(SalesWorkflowRepository repository, SalesAdminRepository adminOrders) {
+    private final SalesQueryRepository customerOrders;
+    public SalesWorkflowApi(SalesWorkflowRepository repository, SalesAdminRepository adminOrders, SalesQueryRepository customerOrders) {
         this.repository = repository;
         this.adminOrders = adminOrders;
+        this.customerOrders = customerOrders;
     }
     public record StatusRequest(String status,List<Resolution> items){}
     public record RefundRequest(String reason){}
     public record ManualConfirmation(String reference,String note){}
 
-    @PostMapping("/orders/{id}/cancel") public ApiResponse<Map<String,Object>> cancel(@RequestHeader("X-User-Id")UUID user,@PathVariable UUID id,@RequestBody(required=false)CancelRequest body){return ApiResponse.ok(repository.cancelOrder(id,user,body));}
+    @PostMapping("/orders/{id}/cancel")
+    public ApiResponse<Map<String,Object>> cancel(@RequestHeader("X-User-Id") UUID user,
+            @PathVariable UUID id, @RequestBody(required=false) CancelRequest body) {
+        repository.cancelOrder(id, user, body);
+        return ApiResponse.ok(customerOrders.order(user, id, false)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found")));
+    }
     @PostMapping("/admin/orders/{id}/cancel")
     public ApiResponse<Map<String,Object>> adminCancel(@RequestHeader("X-User-Id") UUID actor,
             @RequestHeader("X-User-Role") String role, @PathVariable UUID id, @RequestBody(required=false) CancelRequest body) {

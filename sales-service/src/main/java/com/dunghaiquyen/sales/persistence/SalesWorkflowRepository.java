@@ -127,7 +127,7 @@ public class SalesWorkflowRepository {
         jdbc.sql("insert into order_status_history(order_id,from_status,to_status,reason,actor_ref) values(:id,:before,'CANCELLED',:reason,:actor)")
                 .param("id",orderId).param("before",status).param("reason",request==null?null:request.reason()).param("actor",actor).update();
         if(payment.equals("PAID")||payment.equals("PARTIALLY_REFUNDED"))createCancellationRefund(orderId,actor,request);
-        jdbc.sql("insert into integration_outbox(event_type,aggregate_type,aggregate_id,payload) values('sales.order.cancelled.v1','order',:id,jsonb_build_object('orderId',:id,'reason',:reason))")
+        jdbc.sql("insert into integration_outbox(event_type,aggregate_type,aggregate_id,payload) values('sales.order.cancelled.v1','order',:id,jsonb_build_object('orderId',cast(:id as uuid),'reason',cast(:reason as text)))")
                 .param("id",orderId).param("reason",request==null?null:request.reason()).update();
         if (!alreadyShipped) queueInventoryRestore(orderId, orderId, null);
         notifications.statusChanged(orderId, "CANCELLED");
