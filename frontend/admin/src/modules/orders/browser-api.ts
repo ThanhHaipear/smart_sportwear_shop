@@ -16,7 +16,7 @@ export async function fetchOrderDetail(id: string) {
   });
 }
 
-export async function updateOrderStatus(id: string, input: { status: string; reason?: string; handoverConfirmed?: boolean }) {
+export async function updateOrderStatus(id: string, input: { status: string; reason?: string; handoverConfirmed?: boolean; codPaymentConfirmed?: boolean }) {
   return browserApiRequest<AdminOrderResponse>(adminEndpoints.orderStatus(id), {
     method: "PATCH",
     body: JSON.stringify(input)

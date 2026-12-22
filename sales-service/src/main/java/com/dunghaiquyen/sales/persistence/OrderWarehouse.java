@@ -29,7 +29,7 @@ public class OrderWarehouse {
     }
 
     private enum Outcome { COMPLETED, PENDING, REJECTED }
-    private record Order(String status, String paymentStatus, UUID reservation, boolean handedOver, boolean pending,
+    private record Order(String status, String paymentStatus, String paymentMethod, UUID reservation, boolean handedOver, boolean pending,
                          UUID actor, String reason) {}
 
     public void updateStatus(UUID id, String next, String reason, UUID actor, boolean confirmed) {
@@ -37,7 +37,12 @@ public class OrderWarehouse {
     }
 
     public void updateStatus(UUID id, String next, String reason, UUID actor, boolean confirmed, String role) {
+        updateStatus(id,next,reason,actor,confirmed,role,false);
+    }
+
+    public void updateStatus(UUID id, String next, String reason, UUID actor, boolean confirmed, String role, boolean codPaymentConfirmed) {
         if (next == null || !EDITABLE.contains(next)) throw new IllegalArgumentException("Trạng thái đơn hàng không hợp lệ.");
+        if (codPaymentConfirmed && !"DELIVERED".equals(next)) throw new IllegalArgumentException("Chỉ xác nhận tiền COD khi đơn đã giao.");
         if ("SHIPPING".equals(next)) {
             boolean queued = Boolean.TRUE.equals(transactions.execute(transaction -> request(id, reason, actor, confirmed, role)));
             if (queued && process(id) == Outcome.REJECTED) {
@@ -48,14 +53,45 @@ public class OrderWarehouse {
         transactions.executeWithoutResult(transaction -> {
             Order order = lock(id);
             requireStaffTransition(role, order, next);
-            if (next.equals(order.status())) return;
+            if (next.equals(order.status())) {
+                if (codPaymentConfirmed && confirmCodPayment(id, order, actor)) notifications.paymentChanged(id);
+                return;
+            }
             requireOpen(order);
             if (order.pending()) throw new IllegalArgumentException("Kho đang xử lý bàn giao cho đơn này.");
             if ("DELIVERED".equals(next) && !order.handedOver()) {
                 throw new IllegalArgumentException("Xác nhận bàn giao trước khi cập nhật Đã giao.");
             }
+            if (codPaymentConfirmed) confirmCodPayment(id, order, actor);
             writeStatus(id, order.status(), next, reason, actor);
         });
+    }
+
+    private boolean confirmCodPayment(UUID orderId, Order order, UUID actor) {
+        if (!"COD".equals(order.paymentMethod())) throw new IllegalArgumentException("Đơn hàng không thanh toán COD.");
+        if ("PAID".equals(order.paymentStatus())) return false;
+        if (!"UNPAID".equals(order.paymentStatus())) throw new IllegalArgumentException("Trạng thái thanh toán không cho phép xác nhận thu COD.");
+        UUID paymentId=jdbc.sql("""
+                update payments p set status='PAID',paid_at=current_timestamp,updated_at=current_timestamp
+                from orders o where o.id=:id and p.order_id=o.id and p.provider='COD'
+                  and p.status='UNPAID' and p.paid_at is null and p.amount=o.total_amount
+                returning p.id
+                """).param("id",orderId).query(UUID.class).optional()
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khoản COD chưa thanh toán khớp giá trị đơn hàng."));
+        jdbc.sql("update orders set payment_status='PAID',updated_at=current_timestamp where id=:id")
+                .param("id",orderId).update();
+        jdbc.sql("""
+                insert into payment_events(payment_id,provider,provider_event_key,event_type,verified,payload_redacted)
+                values(:payment,'COD',encode(sha256(convert_to('COD:' || cast(:payment as text),'UTF8')),'hex'),
+                    'COD_COLLECTION_CONFIRMED',true,jsonb_build_object('actorRef',cast(:actor as text)))
+                """).param("payment",paymentId).param("actor",actor).update();
+        jdbc.sql("""
+                insert into integration_outbox(event_type,aggregate_type,aggregate_id,payload)
+                select 'sales.payment.completed.v1','Payment',p.id,jsonb_build_object('eventId',gen_random_uuid(),
+                    'paymentId',p.id,'orderId',p.order_id,'amount',p.amount,'provider','COD','paidAt',p.paid_at)
+                from payments p where p.id=:payment
+                """).param("payment",paymentId).update();
+        return true;
     }
 
     private boolean request(UUID id, String reason, UUID actor, boolean confirmed, String role) {
@@ -151,11 +187,11 @@ public class OrderWarehouse {
 
     private Order lock(UUID id) {
         return jdbc.sql("""
-                select order_status,payment_status,reservation_ref,warehouse_handed_over_at is not null,
+                select order_status,payment_status,payment_method,reservation_ref,warehouse_handed_over_at is not null,
                     warehouse_handover_requested_at is not null,warehouse_handover_actor,warehouse_handover_reason
                 from orders where id=:id for update
-                """).param("id", id).query((rs, row) -> new Order(rs.getString(1), rs.getString(2), rs.getObject(3, UUID.class),
-                        rs.getBoolean(4), rs.getBoolean(5), rs.getObject(6, UUID.class), rs.getString(7)))
+                """).param("id", id).query((rs, row) -> new Order(rs.getString(1), rs.getString(2),rs.getString(3), rs.getObject(4, UUID.class),
+                        rs.getBoolean(5), rs.getBoolean(6), rs.getObject(7, UUID.class), rs.getString(8)))
                 .optional().orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng."));
     }
 

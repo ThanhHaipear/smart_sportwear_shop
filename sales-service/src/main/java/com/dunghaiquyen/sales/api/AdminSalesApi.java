@@ -16,7 +16,7 @@ public class AdminSalesApi {
     private final SalesAdminRepository repository;
     public AdminSalesApi(SalesAdminRepository repository){this.repository=repository;}
     public enum RevenueGranularity {DAY,MONTH,YEAR}
-    public record StatusBody(String status,String reason,boolean handoverConfirmed){} public record SettingBody(Object value,String type,String description,Boolean isPublic){} public record OrderIds(List<UUID> orderIds){}
+    public record StatusBody(String status,String reason,boolean handoverConfirmed,boolean codPaymentConfirmed){} public record SettingBody(Object value,String type,String description,Boolean isPublic){} public record OrderIds(List<UUID> orderIds){}
     @GetMapping("/orders") ApiResponse<List<Map<String,Object>>> orders(@RequestParam(defaultValue="1")int page,@RequestParam(defaultValue="20")int limit,
             @RequestParam(required=false)String keyword,@RequestParam(required=false)String status,@RequestParam(required=false)UUID customerId,
             @RequestParam(required=false)LocalDate dateFrom,@RequestParam(required=false)LocalDate dateTo,@RequestParam(required=false)UUID productId,
@@ -68,7 +68,7 @@ public class AdminSalesApi {
     @PatchMapping("/orders/{id}/status")
     ApiResponse<Map<String,Object>> status(@RequestHeader("X-User-Id") UUID actor,
             @RequestHeader("X-User-Role") String role, @PathVariable UUID id, @RequestBody StatusBody body) {
-        return ApiResponse.ok(repository.status(id, body.status(), body.reason(), actor, body.handoverConfirmed(), role));
+        return ApiResponse.ok(repository.status(id, body.status(), body.reason(), actor, body.handoverConfirmed(), role, body.codPaymentConfirmed()));
     }
     @GetMapping("/orders/{id}/refunds") ApiResponse<List<Map<String,Object>>> refunds(@PathVariable UUID id){return ApiResponse.ok(repository.refunds(id));}
     @GetMapping("/reports/overview") ApiResponse<Map<String,Object>> overview(

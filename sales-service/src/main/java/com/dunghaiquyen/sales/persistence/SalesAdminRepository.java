@@ -155,7 +155,10 @@ public class SalesAdminRepository {
         return order(id);
     }
     public Map<String,Object> status(UUID id, String status, String reason, UUID actor, boolean handoverConfirmed, String role) {
-        warehouse.updateStatus(id, status, reason, actor, handoverConfirmed, role);
+        return status(id,status,reason,actor,handoverConfirmed,role,false);
+    }
+    public Map<String,Object> status(UUID id, String status, String reason, UUID actor, boolean handoverConfirmed, String role, boolean codPaymentConfirmed) {
+        warehouse.updateStatus(id, status, reason, actor, handoverConfirmed, role, codPaymentConfirmed);
         return order(id, "WAREHOUSE_STAFF".equals(role));
     }
     // Use the same dated cash movements for the overview, chart and customer rankings.

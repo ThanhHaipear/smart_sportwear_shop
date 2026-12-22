@@ -118,6 +118,8 @@ const OrderRow = memo(function OrderRow({
   const isTerminal = ["DELIVERED", "CANCELLED"].includes(order.orderStatus);
   const warehouse = role === "WAREHOUSE_STAFF";
   const sales = role === "SALES_STAFF";
+  const unpaidCod = order.paymentMethod === "COD" && order.paymentStatus === "UNPAID";
+  const canConfirmCod = !warehouse && unpaidCod && order.orderStatus === "DELIVERED";
   const packing = order.orderStatus === "CONFIRMED" ? ["PACKING"] : order.orderStatus === "PACKING" ? ["SHIPPING"] : [];
   const allowedStatuses = warehouse ? packing : editableOrderStatuses;
   const showStatus = !isTerminal && allowedStatuses.length > 0;
@@ -150,8 +152,9 @@ const OrderRow = memo(function OrderRow({
       <td>
         {sales ? <div className="sales-order-actions">
           {salesNext && <button className="admin-btn" type="button" onClick={() => onSaveStatus(salesNext)} disabled={savingId !== null || order.warehouseHandoverPending}>
-            {savingOrder ? "Đang xử lý…" : order.warehouseHandoverPending ? "Đang bàn giao…" : staffActionLabels[salesNext]}
+            {savingOrder ? "Đang xử lý…" : order.warehouseHandoverPending ? "Đang bàn giao…" : salesNext === "DELIVERED" && unpaidCod ? "Xác nhận đã giao và thu COD" : staffActionLabels[salesNext]}
           </button>}
+          {canConfirmCod && <button className="admin-btn" type="button" onClick={() => onSaveStatus("DELIVERED")} disabled={savingId !== null}>Xác nhận đã thu COD</button>}
           <button className="admin-btn secondary" type="button" onClick={onLoadDetail}>Chi tiết</button>
         </div> : <>
         <div className="order-actions">
@@ -171,8 +174,12 @@ const OrderRow = memo(function OrderRow({
             disabled={savingOrder || (warehouse && savingId !== null) || order.warehouseHandoverPending || nextStatus === order.orderStatus}>
             {savingId === order.id ? "Đang lưu..." : order.warehouseHandoverPending ? "Đang ghi phiếu xuất..."
               : warehouse ? staffActionLabels[nextStatus]
+              : nextStatus === "DELIVERED" && unpaidCod ? "Xác nhận đã giao và thu COD"
               : nextStatus === "SHIPPING" && !order.warehouseHandedOverAt ? "Xác nhận bàn giao" : "Lưu trạng thái"}
           </button> : null}
+          {canConfirmCod && <button className="admin-btn" type="button" onClick={() => onSaveStatus("DELIVERED")} disabled={savingOrder}>
+            {savingOrder ? "Đang xác nhận…" : "Xác nhận đã thu COD"}
+          </button>}
           {canCancel ? (
             <button className="admin-btn" style={{ background: "var(--admin-danger)", color: "white" }} type="button" onClick={onStaffCancel} disabled={order.warehouseHandoverPending || savingOrder}>
               {savingId === `staff-cancel:${order.id}` ? "Đang xử lý..." : "Hủy đơn"}
@@ -306,6 +313,7 @@ function SalesOrderDrawer({ order, detail, error, message, loading, saving, note
   const [selectedStatus, setSelectedStatus] = useState(order.orderStatus);
   const next = nextSalesStatus(order);
   const terminal = ["CANCELLED", "DELIVERED"].includes(order.orderStatus);
+  const unpaidCod = order.paymentMethod === "COD" && order.paymentStatus === "UNPAID";
   const cancellable = !terminal && !order.warehouseHandedOverAt && !order.warehouseHandoverPending && order.orderStatus !== "SHIPPING";
   useEffect(() => { dialogRef.current?.showModal(); }, []);
   useEffect(() => setSelectedStatus(order.orderStatus), [order.orderStatus]);
@@ -330,7 +338,7 @@ function SalesOrderDrawer({ order, detail, error, message, loading, saving, note
         {!terminal && <section className="sales-drawer-section">
           <h3>Cập nhật đơn hàng</h3>
           <label>Ghi chú nội bộ (không bắt buộc)<textarea className="admin-textarea" value={note} onChange={(event) => onNote(event.target.value)} disabled={saving} /></label>
-          {next && <button className="admin-btn" type="button" disabled={saving || order.warehouseHandoverPending} onClick={() => onSave(next)}>{staffActionLabels[next]}</button>}
+          {next && <button className="admin-btn" type="button" disabled={saving || order.warehouseHandoverPending} onClick={() => onSave(next)}>{next === "DELIVERED" && unpaidCod ? "Xác nhận đã giao và thu COD" : staffActionLabels[next]}</button>}
           <details className="sales-status-alternatives">
             <summary>Điều chỉnh trạng thái khác</summary>
             <div className="admin-inline-form wrap">
@@ -340,6 +348,10 @@ function SalesOrderDrawer({ order, detail, error, message, loading, saving, note
               <button type="button" className="admin-btn secondary" disabled={saving || order.warehouseHandoverPending || selectedStatus === order.orderStatus} onClick={() => onSave(selectedStatus)}>Lưu trạng thái</button>
             </div>
           </details>
+        </section>}
+        {order.orderStatus === "DELIVERED" && unpaidCod && <section className="sales-drawer-section">
+          <h3>Thu tiền COD</h3>
+          <button className="admin-btn" type="button" disabled={saving} onClick={() => onSave("DELIVERED")}>Xác nhận đã thu COD</button>
         </section>}
         {cancellable && <details className="sales-drawer-cancel">
           <summary>Hủy đơn hàng</summary>
@@ -551,7 +563,8 @@ export function AdminOrdersClient({
   async function handleUpdate(id: string, next: string) {
     if (staffQueue && savingId) return;
     const currentOrder = orders.find((item) => item.id === id) ?? (sales ? orderDetails[id] : undefined);
-    if (!currentOrder || !next || next === currentOrder.orderStatus) {
+    const confirmCod = next === "DELIVERED" && currentOrder?.paymentMethod === "COD" && currentOrder.paymentStatus === "UNPAID" && role !== "WAREHOUSE_STAFF";
+    if (!currentOrder || !next || (next === currentOrder.orderStatus && !confirmCod)) {
       setMessage("Hãy chọn trạng thái tiếp theo trước khi lưu.");
       return;
     }
@@ -564,10 +577,11 @@ export function AdminOrdersClient({
         const items = fullOrder.items.map((item) => `${item.sku}: ${item.quantity}`).join("\n");
         if (!window.confirm(`Xác nhận đã bàn giao đơn ${currentOrder.orderCode} cho đơn vị giao hàng?\n\n${items}\n\nSau khi xác nhận, kho sẽ ghi phiếu xuất.`)) return;
       }
-      const updated = await updateOrderStatus(id, { status: next, reason: noteDrafts[id]?.trim() || undefined, handoverConfirmed: firstHandover });
+      if (confirmCod && !window.confirm(`Xác nhận đơn ${currentOrder.orderCode} đã giao và đã thu đủ ${currentOrder.totalAmount.toLocaleString("vi-VN")} ₫ tiền COD?`)) return;
+      const updated = await updateOrderStatus(id, { status: next, reason: noteDrafts[id]?.trim() || undefined, handoverConfirmed: firstHandover, codPaymentConfirmed: confirmCod });
       applyUpdatedOrder(currentOrder, updated);
       setMessage(updated.warehouseHandoverPending ? `Kho đang xử lý phiếu xuất cho đơn ${updated.orderCode}.`
-        : firstHandover ? `Đã xác nhận bàn giao đơn ${updated.orderCode}.` : `Đã cập nhật trạng thái đơn ${updated.orderCode}.`);
+        : firstHandover ? `Đã xác nhận bàn giao đơn ${updated.orderCode}.` : confirmCod ? `Đã xác nhận thu COD cho đơn ${updated.orderCode}.` : `Đã cập nhật trạng thái đơn ${updated.orderCode}.`);
     } catch (error) {
       setMessage(extractError(error, "Không cập nhật được trạng thái đơn hàng"));
     } finally {

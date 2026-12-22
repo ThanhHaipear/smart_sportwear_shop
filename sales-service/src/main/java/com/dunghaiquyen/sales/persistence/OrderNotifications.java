@@ -46,6 +46,14 @@ public class OrderNotifications {
         afterCommit(streams::operationsOrdersChanged);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void paymentChanged(UUID orderId) {
+        jdbc.sql("select user_ref from orders where id=:id and user_ref is not null")
+                .param("id",orderId).query(UUID.class).optional()
+                .ifPresent(userId -> afterCommit(() -> streams.orderChanged(userId, orderId)));
+        operationsChanged();
+    }
+
     private static void afterCommit(Runnable action) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
