@@ -15,7 +15,10 @@ async function fetchCart() {
 export function getCart() {
   if (getAccessToken()) return fetchCart();
   if (!guestCartRequest) {
-    guestCartRequest = fetchCart().finally(() => { guestCartRequest = null; });
+    const request = fetchCart().finally(() => {
+      if (guestCartRequest === request) guestCartRequest = null;
+    });
+    guestCartRequest = request;
   }
   return guestCartRequest;
 }
@@ -32,6 +35,7 @@ export async function addCartItem(variantId: string, quantity: number) {
     method: "POST",
     body: JSON.stringify({ variantId, quantity }),
   });
+  guestCartRequest = null;
   return result.data;
 }
 
@@ -40,6 +44,7 @@ export async function updateCartItem(id: string, quantity: number) {
     method: "PATCH",
     body: JSON.stringify({ quantity }),
   });
+  guestCartRequest = null;
   return result.data;
 }
 
@@ -47,6 +52,7 @@ export async function removeCartItem(id: string) {
   const result = await apiFetch<CartResponse>(`${endpoints.cart}/items/${id}`, {
     method: "DELETE",
   });
+  guestCartRequest = null;
   return result.data;
 }
 

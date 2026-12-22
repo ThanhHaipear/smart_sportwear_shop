@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async rewrites() {
+    const gateway = (process.env.SERVER_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8085").replace(/\/$/, "");
+    return [
+      // Keep the guest cart's HttpOnly session cookie first-party, including on a separate storefront host.
+      { source: "/api/v1/cart/:path*", destination: `${gateway}/api/v1/cart/:path*` },
+    ];
+  },
   async redirects() {
     return [
       { source: "/danh-muc/ao", destination: "/danh-muc/ao-the-thao", permanent: true },

@@ -41,8 +41,9 @@ function buildUrl(
   path: string,
   query?: Record<string, QueryValue | QueryValue[]>,
 ): string {
-  const base = getApiBase();
   const pathname = path.startsWith("/") ? path : `/${path}`;
+  const isCartRequest = pathname === endpoints.cart || pathname.startsWith(`${endpoints.cart}/`);
+  const base = isCartRequest && typeof window !== "undefined" ? window.location.origin : getApiBase();
   const url = new URL(`${base}${pathname}`);
   for (const [k, v] of Object.entries(query ?? {})) {
     if (v == null || v === "") continue;
