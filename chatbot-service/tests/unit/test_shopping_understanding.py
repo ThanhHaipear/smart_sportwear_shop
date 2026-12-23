@@ -874,6 +874,88 @@ async def test_cheapest_category_search_uses_effective_prices_and_available_vari
     assert 'giá thấp nhất' in result['reply'] and '100,000đ' not in result['reply']
     assert listing.await_args_list[0].args == ('giay-the-thao', 1)
     assert listing.await_args_list[1].args == ('giay-the-thao', 2)
+    assert all(call.kwargs == {'order': 'asc'} for call in listing.await_args_list)
     ordinary_search.assert_not_awaited()
     config.assert_not_awaited()
+    await save_result.drain_pending_saves()
+
+
+@pytest.mark.parametrize('stream', [False, True])
+async def test_price_ranking_followup_keeps_category_changes_direction_and_accepts_typo(http_client, config, monkeypatch, stream):
+    from app.clients import catalog_api_client, search_api_client
+    from app.graph.nodes import save_result
+    from app.memory import session_store
+
+    def product(pid, variants):
+        return {'id': pid, 'name': f'Giày {pid}', 'slug': f'giay-{pid}', 'status': 'ACTIVE',
+                'category': {'name': 'Giày thể thao'}, 'brand': {'name': 'Test'}, 'images': [],
+                'variants': [{'id': f'{pid}-{i}', 'size': '42', 'price': price, 'color': 'Đen',
+                              'availableQuantity': stock, 'status': 'ACTIVE'}
+                             for i, (price, stock) in enumerate(variants)]}
+
+    details = {'a': product('a', [(100000, 5)]), 'b': product('b', [(200000, 5)]),
+               'c': product('c', [(90000, 0), (350000, 5)])}
+    cards = [{'id': 'a', 'minPrice': 100000, 'maxPrice': 100000, 'availableQuantity': 5},
+             {'id': 'b', 'minPrice': 200000, 'maxPrice': 200000, 'availableQuantity': 5},
+             {'id': 'c', 'minPrice': 90000, 'maxPrice': 350000, 'availableQuantity': 5}]
+
+    async def list_by_price(category, page, *, order):
+        assert category == 'giay-the-thao'
+        ordered = sorted(cards, key=lambda row: row['minPrice'], reverse=order == 'desc')
+        return {'data': [ordered[page-1]], 'meta': {'totalPages': len(ordered)}}
+
+    listing = AsyncMock(side_effect=list_by_price)
+    monkeypatch.setattr(catalog_api_client, 'get_products_by_price', listing)
+    monkeypatch.setattr(catalog_api_client, 'get_public_detail', AsyncMock(side_effect=lambda pid: details[pid]))
+    ordinary_search = AsyncMock(side_effect=AssertionError('Price ranking must use Catalog'))
+    monkeypatch.setattr(search_api_client, 'search_products', ordinary_search)
+    monkeypatch.setattr(save_result, '_db_save', AsyncMock())
+
+    sid = f'synthetic-ranked-shoe-followup-{stream}'
+    async def ask(message):
+        response = await http_client.post('/chat/stream' if stream else '/chat', json={'sessionId': sid, 'message': message})
+        assert response.status_code == 200
+        return response.json() if not stream else next(
+            event for line in response.text.splitlines() if line.startswith('data: ')
+            and (event := json.loads(line[6:])).get('done')
+        )
+
+    first = await ask('tìm đôi giày size 42 rẻ nhất')
+    assert 'Giày a' in first['reply'] and '100,000đ' in first['reply']
+    listing.reset_mock()
+    second = await ask('đôi đắt nhất')
+    assert 'Giày c' in second['reply'] and '350,000đ' in second['reply'] and 'cao nhất' in second['reply']
+    assert all(call.kwargs == {'order': 'desc'} for call in listing.await_args_list)
+    context = await session_store.get_context('guest:' + sid)
+    assert context['shopping_request']['parsed']['size'] == '42'
+    assert context['last_products_summary'][0]['slug'] == 'giay-c'
+    third = await ask('tìm đôi giày đắt nhắt')
+    assert 'Giày c' in third['reply'] and '350,000đ' in third['reply']
+    if stream:
+        assert third['products'][0]['slug'] == 'giay-c'
+    fourth = await ask('rẻ nhất')
+    assert 'Giày a' in fourth['reply'] and '100,000đ' in fourth['reply']
+    ordinary_search.assert_not_awaited()
+    config.assert_not_awaited()
+    await save_result.drain_pending_saves()
+
+
+async def test_price_followup_with_one_product_and_missing_scope_asks_category(http_client, config, compared_shirts):
+    from app.graph.nodes import save_result
+    from app.memory import session_store
+
+    sid = 'synthetic-single-product-price-scope'
+    await session_store.save_context('guest:' + sid, {
+        'last_intent': 'PRODUCT_SEARCH', 'product_list_presented': True,
+        'last_product_ids': ['aero'], 'last_products_summary': [{'id': 'aero', 'name': 'Áo Aero Navy'}],
+    })
+    config.return_value = Completion(text=json.dumps(decision(intent='PRODUCT_SHORTLIST_PICK')))
+    response = await http_client.post('/chat/stream', json={'sessionId': sid, 'message': 'đôi đắt nhất'})
+    result = next(event for line in response.text.splitlines() if line.startswith('data: ')
+                  and (event := json.loads(line[6:])).get('done'))
+    assert result['sessionState']['intent'] == 'SHOPPING_CLARIFY'
+    assert 'giá cao nhất trong loại sản phẩm nào' in result['reply']
+    assert not result['products']
+    config.assert_awaited_once()
+    compared_shirts.assert_not_awaited()
     await save_result.drain_pending_saves()

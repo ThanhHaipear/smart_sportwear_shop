@@ -26,15 +26,24 @@ _CATEGORY_QUESTIONS = {
 
 LOWEST_PRICE_TERMS = ('muc gia thap nhat', 'muc gia re nhat', 'muc gia tot nhat',
                       'gia thap nhat', 'gia re nhat', 'gia tot nhat', 're nhat')
+HIGHEST_PRICE_TERMS = ('muc gia cao nhat', 'muc gia dat nhat', 'gia cao nhat', 'gia dat nhat', 'dat nhat')
+PRICE_RANK_TERMS = (*LOWEST_PRICE_TERMS, *HIGHEST_PRICE_TERMS)
 
 
-def lowest_price_category(message: str) -> str | None:
-    """Resolve the canonical storefront category of an explicit price request."""
+def price_rank_order(message: str) -> str | None:
     text = normalize_text(message)
-    if not any(re.search(rf'\b{term}\b', text) for term in LOWEST_PRICE_TERMS):
-        return None
     if re.search(r'\bkhong (?:can|muon|phai|uu tien)\b', text):
         return None
+    low = any(re.search(rf'\b{term}\b', text) for term in LOWEST_PRICE_TERMS)
+    high = any(re.search(rf'\b{term}\b', text) for term in HIGHEST_PRICE_TERMS)
+    if low == high:
+        return None
+    return 'asc' if low else 'desc'
+
+
+def catalog_category(message: str) -> str | None:
+    """Resolve a single explicit canonical storefront category."""
+    text = normalize_text(message)
     categories = {
         'giay-the-thao': r'\b(?:giay|dep)\b',
         'ao-the-thao': r'\bao\b',
@@ -48,6 +57,10 @@ def lowest_price_category(message: str) -> str | None:
     if len(matches) > 1 and 'phu-kien-the-thao' in matches and re.search(r'\bcau long\b', text):
         matches.remove('phu-kien-the-thao')
     return matches[0] if len(matches) == 1 else None
+
+
+def price_rank_category(message: str) -> str | None:
+    return catalog_category(message) if price_rank_order(message) else None
 
 
 def broad_category_need(message: str) -> str | None:
@@ -120,10 +133,11 @@ def delegates_shortlist_choice(message: str) -> bool:
 def price_only_request(message: str) -> bool:
     """A price-ranking request that does not name a product or category."""
     text = normalize_text(message).strip(' .!?')
+    terms = '|'.join(PRICE_RANK_TERMS)
     return bool(re.fullmatch(
         r'(?:(?:tim|chon|goi y|cho (?:minh|toi|em) xem)(?: (?:giup|cho) (?:minh|toi|em))? )?'
         r'(?:(?:mau|cai|doi|chiec|san pham)(?: nao)? )?'
-        r'(?:re nhat|(?:gia|muc gia) (?:re|thap) nhat|gia tot nhat)'
+        rf'(?:{terms})'
         r'(?: (?:nhe|nha|a|di|vay))?', text,
     ))
 
@@ -147,6 +161,10 @@ def comparison_focus(message, context):
 
 def choices(state):
     ctx=state.get('session_context') or {}
+    if price_only_request(state['message']) and len(ctx.get('last_products_summary') or []) == 1:
+        direction = 'cao nhất' if price_rank_order(state['message']) == 'desc' else 'thấp nhất'
+        return [{'kind': 'category', 'question': f'Bạn muốn tìm mẫu có giá {direction} trong loại sản phẩm nào?',
+                 'options': ['Áo', 'Quần', 'Giày']}]
     category = state.get('category_clarification')
     if category in _CATEGORY_QUESTIONS:
         previous = (ctx.get('shopping_request') or {}).get('category_prompt')

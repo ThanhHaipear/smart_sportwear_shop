@@ -160,14 +160,18 @@ async def _rule_intent_router_node(state: AgentState) -> dict:
         return {'intent':'SIZE_ADVISOR','intent_confidence':.95}
     from app.config.settings import settings
     from app.services.product_answers import requested_features,question_subject,withdraws_preference
-    from app.services.shopping_clarification import INTENT as CLARIFY_INTENT, asks_about_result_extent, broad_category_need, comparison_focus, lowest_price_category, needs_comparison_preference, vague_need, shortlist_preference
+    from app.services.shopping_clarification import INTENT as CLARIFY_INTENT, asks_about_result_extent, broad_category_need, comparison_focus, price_rank_category, needs_comparison_preference, vague_need, shortlist_preference
+    from app.memory.shopping_request import merged_query, price_rank_followup
     # Comparison follow-ups refer to the last compared set, not its first item.
     comparative=bool(re.search(r'\b(?:mau nao|cai nao|mau nhe hon|cai nhe hon)\b',normalize_text(state['message']))
                      and re.search(r'\b(?:hon|nen chon|tot|phu hop)\b',normalize_text(state['message'])))
     private={'CANCEL_ORDER','ADD_TO_CART','ORDER_STATUS','REJECT_ACTION','SKU_LOOKUP','KNOWLEDGE_QA'}
     if not pending and intent not in private|{'CAPABILITIES','SIZE_ADVISOR'}:
-        if settings.RETRIEVAL_INTELLIGENCE_ENABLED and lowest_price_category(state['message']):
-            return {'intent': 'PRODUCT_SEARCH', 'intent_confidence': .96}
+        if settings.RETRIEVAL_INTELLIGENCE_ENABLED and (
+            price_rank_category(state['message']) or price_rank_followup(state['message'], ctx)
+        ):
+            return {'intent': 'PRODUCT_SEARCH', 'intent_confidence': .96,
+                    'parsed_query': asdict(merged_query(state['message'], ctx))}
         category = broad_category_need(state['message'])
         previous_request = ctx.get('shopping_request') or {}
         continuing_category_selection = (

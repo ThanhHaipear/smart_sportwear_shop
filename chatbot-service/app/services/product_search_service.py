@@ -63,10 +63,10 @@ def _to_item(document: dict, filters: dict | None = None) -> ProductSearchItem |
     )
 
 
-async def search_lowest_price(query: str, category_slug: str, parsed_query: dict | None = None) -> ProductSearchResult:
-    """Find the cheapest matching, in-stock variant using current retail prices."""
+async def search_price_rank(query: str, category_slug: str, order: str, parsed_query: dict | None = None) -> ProductSearchResult:
+    """Rank products by their lowest matching in-stock retail price."""
     from app.retrieval.product.parser.query_parser import _without_terms
-    from app.services.shopping_clarification import LOWEST_PRICE_TERMS
+    from app.services.shopping_clarification import PRICE_RANK_TERMS
 
     parsed = parse_query(query)
     if parsed_query:
@@ -74,7 +74,7 @@ async def search_lowest_price(query: str, category_slug: str, parsed_query: dict
         parsed = replace(parsed, **{key: value for key, value in parsed_query.items() if key in names})
     # Ranking words and counting nouns convey the request, not product identity.
     semantic = shopping_content(_without_terms(parsed.semantic_text, [
-        *LOWEST_PRICE_TERMS, 'doi', 'chiec', 'cai', 'mau', 'san pham',
+        *PRICE_RANK_TERMS, 'doi', 'chiec', 'cai', 'mau', 'san pham',
         'hien tai', 'bay gio', 'cua shop', 'trong shop', 'dang ban', 'hien co',
     ]))
     parsed = replace(parsed, semantic_text=semantic, keyword=normalize_text(semantic))
@@ -85,18 +85,24 @@ async def search_lowest_price(query: str, category_slug: str, parsed_query: dict
         return ProductSearchResult(items=[], total=0, appliedFilters=filters,
                                    clarification='; '.join(parsed.unsupported_constraints))
 
+    ascending = order == 'asc'
     best = None
     page = 1
     while True:
-        listing = await catalog_api_client.get_products_by_price(category_slug, page)
+        listing = await catalog_api_client.get_products_by_price(category_slug, page, order=order)
         for card in listing['data']:
             # Catalog is ordered by the lowest effective price across active
             # variants; this is a lower bound even when that variant is sold out.
             lower_bound = card.get('minPrice')
             if lower_bound is None:
                 continue
-            if best is not None and lower_bound >= best.priceMin:
+            if ascending and best is not None and lower_bound >= best.priceMin:
                 return ProductSearchResult(items=[best], total=1, appliedFilters=filters)
+            # Descending card order uses the minimum active variant price. An
+            # out-of-stock cheap variant can hide a more expensive in-stock
+            # product later in the listing, so only the card maximum can prune it.
+            if not ascending and best is not None and card.get('maxPrice') is not None and card['maxPrice'] <= best.priceMin:
+                continue
             if not card.get('availableQuantity'):
                 continue
             detail = await catalog_api_client.get_public_detail(str(card['id']))
@@ -112,9 +118,9 @@ async def search_lowest_price(query: str, category_slug: str, parsed_query: dict
                 'images': [{**image, 'url': image.get('imageUrl')} for image in detail.get('images', [])],
             }
             item = verified_item(document, parsed)
-            if item is not None and (best is None or item.priceMin < best.priceMin):
+            if item is not None and (best is None or (item.priceMin < best.priceMin if ascending else item.priceMin > best.priceMin)):
                 best = item
-                if best.priceMin <= lower_bound:
+                if ascending and best.priceMin <= lower_bound:
                     return ProductSearchResult(items=[best], total=1, appliedFilters=filters)
         if page >= listing['meta']['totalPages'] or not listing['data']:
             break

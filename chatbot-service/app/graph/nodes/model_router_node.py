@@ -12,7 +12,7 @@ async def model_router_node(state):
         prepared,confirmation,unmet=constraint_result(state)
         state={**state,'tool_result':prepared}
     tier='template' if state.get('execution_blocked') or state.get('errors') else generation_tier(state.get('intent') or '',state.get('message') or '')
-    if (state.get('tool_result') or {}).get('priceRank') == 'lowest':
+    if (state.get('tool_result') or {}).get('priceRank') in {'lowest', 'highest'}:
         tier = 'template'
     if settings.RETRIEVAL_INTELLIGENCE_ENABLED and state.get('intent') in {'PRODUCT_COMPARE','RECOMMEND_PRODUCTS','PRODUCT_SEARCH'}:
         result=state.get('tool_result') or {}

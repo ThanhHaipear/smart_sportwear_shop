@@ -22,13 +22,14 @@ async def run(args: dict[str, Any]) -> dict[str, Any]:
     query = args.get("query", "")
     parsed = args.get('parsed_query')
     session_id = args.get('_session_id')
-    category = None
+    category = order = None
     if settings.RETRIEVAL_INTELLIGENCE_ENABLED:
-        from app.services.shopping_clarification import lowest_price_category
-        category = lowest_price_category(query)
-    rank_fields = {'priceRank': 'lowest'} if category else {}
+        from app.services.shopping_clarification import price_rank_category, price_rank_order
+        category = price_rank_category(query)
+        order = price_rank_order(query)
+    rank_fields = {'priceRank': 'lowest' if order == 'asc' else 'highest'} if category else {}
     if category:
-        result = await product_search_service.search_lowest_price(query, category, parsed)
+        result = await product_search_service.search_price_rank(query, category, order, parsed)
     else:
         result = await product_search_service.search(query, parsed_query=parsed, session_id=session_id)
     if result.items or result.clarification or args.get('understood') or not settings.RETRIEVAL_INTELLIGENCE_ENABLED:
@@ -55,7 +56,7 @@ async def run(args: dict[str, Any]) -> dict[str, Any]:
         # verbatim identity extracted from the request is used for the retry.
         revised = {**asdict(original), **(parsed or {}), 'keyword': keyword, 'semantic_text': keyword}
         if category:
-            result = await product_search_service.search_lowest_price(query, category, revised)
+            result = await product_search_service.search_price_rank(query, category, order, revised)
         else:
             result = await product_search_service.search(query, parsed_query=revised, session_id=session_id)
     elif decision.get('intent') == 'SHOPPING_CLARIFY' and not any(filters.get(field) for field in (

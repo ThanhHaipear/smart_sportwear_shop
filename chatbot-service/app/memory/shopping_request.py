@@ -17,9 +17,33 @@ def footwear_size_reply(message, ctx):
     return 'size ' + match[1].replace(',', '.') if match else None
 
 
+def price_rank_followup(message, ctx):
+    from app.config.settings import settings
+    from app.services.shopping_clarification import catalog_category, price_only_request, price_rank_category
+
+    if not settings.RETRIEVAL_INTELLIGENCE_ENABLED:
+        return False
+    ctx = ctx or {}
+    request = ctx.get('shopping_request') or {}
+    previous = request.get('parsed') or {}
+    previous_query = previous.get('raw') or ''
+    if not price_only_request(message) or not catalog_category(previous_query):
+        return False
+    last_intent = ctx.get('last_intent')
+    # A ranked response contains only one result, but the original category
+    # and constraints remain the scope of a second price-ranking request.
+    return last_intent in {'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS', 'SHOPPING_CLARIFY'} or (
+        last_intent == 'PRODUCT_DETAIL' and (
+            bool(price_rank_category(previous_query))
+            or ctx.get('selected_product_id') in (request.get('product_ids') or [])
+        )
+    )
+
+
 def refinement(message,ctx):
     previous=(ctx or {}).get('shopping_request') or {}
     if not previous.get('parsed'):return False
+    if price_rank_followup(message, ctx):return True
     if footwear_size_reply(message, ctx):return True
     releases, remainder = explicit_releases(message)
     p=parse_query(remainder);text=normalize_text(message)
@@ -50,6 +74,18 @@ def refinement(message,ctx):
     return explicit or (not ctx.get('selected_product_id') and bool(re.match(r'^(?:mau|size|co|gia|duoi|tren|khong qua|toi da|ngan sach)\b',text)))
 
 def merged_query(message,ctx):
+    if price_rank_followup(message, ctx):
+        from app.retrieval.product.parser.query_parser import _without_terms
+        from app.services.shopping_clarification import PRICE_RANK_TERMS, price_rank_order
+
+        previous = ctx['shopping_request']['parsed']
+        names = {field.name for field in fields(ParsedQuery)}
+        old = ParsedQuery(**{key: value for key, value in previous.items() if key in names})
+        direction = 'giá cao nhất' if price_rank_order(message) == 'desc' else 'giá thấp nhất'
+        raw = f'{_without_terms(old.raw, list(PRICE_RANK_TERMS))} {direction}'
+        semantic = _without_terms(old.semantic_text or old.keyword or old.raw, list(PRICE_RANK_TERMS))
+        return replace(old, raw=raw, normalized=normalize_text(raw), semantic_text=semantic,
+                       keyword=normalize_text(semantic))
     message = footwear_size_reply(message, ctx) or message
     releases, remainder = explicit_releases(message)
     new=parse_query(remainder)

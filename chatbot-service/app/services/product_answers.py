@@ -63,22 +63,24 @@ def no_product_matches(result: dict, parsed: dict | None = None) -> str:
     return 'Mình chưa tìm được mẫu khớp với nhu cầu của bạn. Bạn muốn thử kiểu khác hoặc cho mình thêm một chút thông tin để tìm tiếp nhé?'
 
 
-def shortlist_pick(result: dict) -> tuple[dict, str]:
+def shortlist_pick(result: dict, *, order: str = 'asc') -> tuple[dict, str]:
     items = result.get('items') or []
     if not items:
         return result, ('Mình chưa xác nhận được mẫu nào trong danh sách vừa xem còn hàng '
                         'theo điều kiện của bạn. Bạn muốn mình tìm thêm mẫu tương tự không?')
 
-    chosen = min(items, key=lambda item: (item['priceMin'], -item['totalAvailable']))
+    descending = order == 'desc'
+    ranking = 'cao nhất' if descending else 'thấp nhất'
+    chosen = min(items, key=lambda item: (-item['priceMin'] if descending else item['priceMin'], -item['totalAvailable']))
     same_price = [item for item in items if item['priceMin'] == chosen['priceMin']]
     if len(items) == 1:
         reason = 'Đây là mẫu duy nhất mình xác nhận còn hàng theo điều kiện của bạn.'
     elif len(same_price) == 1:
-        reason = 'Mẫu này có giá khởi điểm thấp nhất trong các mẫu còn hàng vừa xem.'
+        reason = f'Mẫu này có giá khởi điểm {ranking} trong các mẫu còn hàng vừa xem.'
     elif any(item['totalAvailable'] < chosen['totalAvailable'] for item in same_price):
-        reason = 'Trong nhóm có giá thấp nhất, mẫu này còn nhiều hàng nhất.'
+        reason = f'Trong nhóm có giá {ranking}, mẫu này còn nhiều hàng nhất.'
     else:
-        reason = 'Đây là một trong những mẫu có giá khởi điểm thấp nhất.'
+        reason = f'Đây là một trong những mẫu có giá khởi điểm {ranking}.'
     name = safe_text(chosen['name'], 200)
     reply = f"Mình chọn {name} cho bạn nhé, giá từ {chosen['priceMin']:,.0f}đ. {reason}"
     return {**result, 'items': [chosen], 'total': 1}, reply

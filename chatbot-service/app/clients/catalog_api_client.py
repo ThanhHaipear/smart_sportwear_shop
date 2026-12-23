@@ -94,12 +94,12 @@ async def get_public_detail(product_id: str) -> dict | None:
         raise CatalogApiError("catalog-service is unavailable") from exc
 
 
-async def get_products_by_price(category_slug: str, page: int, limit: int = 20) -> dict:
+async def get_products_by_price(category_slug: str, page: int, limit: int = 20, *, order: str = 'asc') -> dict:
     """Fetch Catalog's authoritative public price ordering for a category."""
     try:
         response = await get_client('catalog').get(
             f"{settings.CATALOG_API_BASE_URL.rstrip('/')}/api/v1/products",
-            params={'categorySlug': category_slug, 'sort': 'price_asc', 'page': page, 'limit': limit},
+            params={'categorySlug': category_slug, 'sort': f'price_{order}', 'page': page, 'limit': limit},
             timeout=settings.CATALOG_API_TIMEOUT_SECONDS,
         )
         response.raise_for_status()

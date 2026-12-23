@@ -275,17 +275,21 @@ async def understand(state,rule,*,recover_comparison=False,recover_search=False)
     from app.retrieval.product.facts import safe_text
     from app.services import context_dictionary
     from app.services.greetings import is_greeting,unbound_confirmation
-    from app.services.shopping_clarification import delegates_shortlist_choice, lowest_price_category, price_only_request
+    from app.services.shopping_clarification import delegates_shortlist_choice, price_rank_category, price_only_request
+    from app.memory.shopping_request import price_rank_followup
     if rule.get('preference_withdrawn') or rule.get('category_clarification'):return rule
     ctx=state.get('session_context') or {}
-    if settings.RETRIEVAL_INTELLIGENCE_ENABLED and rule.get('intent') == 'PRODUCT_SEARCH' and lowest_price_category(state['message']):
+    if settings.RETRIEVAL_INTELLIGENCE_ENABLED and rule.get('intent') == 'PRODUCT_SEARCH' and (
+        price_rank_category(state['message']) or price_rank_followup(state['message'], ctx)
+    ):
         return rule
     if (not (recover_comparison or recover_search) and settings.RETRIEVAL_INTELLIGENCE_ENABLED and not ctx.get('pending_action') and
         not is_greeting(state['message']) and not unbound_confirmation(state['message'],ctx) and
         rule.get('intent') in {'UNKNOWN','PRODUCT_SEARCH','PRODUCT_DETAIL','RECOMMEND_PRODUCTS','PRODUCT_COMPARE','SHOPPING_CLARIFY'}):
         if ctx.get('product_list_presented') and (
             delegates_shortlist_choice(state['message'])
-            or (price_only_request(state['message']) and not rule.get('comparison_focus'))
+            or (price_only_request(state['message']) and not rule.get('comparison_focus')
+                and len(ctx.get('last_products_summary') or []) >= 2)
         ):
             choice = Interpretation(
                 intent='PRODUCT_SHORTLIST_PICK', confidence=.96, scope='current',
@@ -352,7 +356,7 @@ async def understand(state,rule,*,recover_comparison=False,recover_search=False)
         'Nếu có định danh rõ, dùng PRODUCT_SEARCH, scope=new, keyword là định danh được chép từ câu khách. '
         'Không thay bộ lọc. Nếu chỉ có các điều kiện hoặc không rõ định danh thì trả SHOPPING_CLARIFY. '
         'Với task understand_shopping_context, rule_intent chỉ là gợi ý. Đọc câu mới cùng ngữ cảnh rồi chọn ý định và thao tác giữ, đổi hoặc bỏ điều kiện. '
-        'Các từ như mẫu rẻ nhất, giá thấp nhất là tiêu chí chọn theo giá, không phải tên sản phẩm. '
+        'Các từ như mẫu rẻ nhất, giá thấp nhất, mẫu đắt nhất, giá cao nhất là tiêu chí chọn theo giá, không phải tên sản phẩm. '
         'Với task resolve_price_request, nếu chưa có danh sách sản phẩm để chọn, trả SHOPPING_CLARIFY để xác định loại sản phẩm cần tìm. '
         'Khi chưa có ngữ cảnh, SHOPPING_CLARIFY phải dùng scope=new, keyword=null. '
         'product_index là chỉ số trong danh sách cho PRODUCT_DETAIL. '
@@ -388,7 +392,9 @@ async def understand(state,rule,*,recover_comparison=False,recover_search=False)
         if not result:return failed
         value=Interpretation.model_validate_json(result.text)
         if value.confidence<.8:return failed
-        if early_task == 'resolve_price_request' and not ctx.get('product_list_presented'):
+        if early_task == 'resolve_price_request' and (
+            not ctx.get('product_list_presented') or len(ctx.get('last_products_summary') or []) < 2
+        ):
             # The search API ranks by relevance and cannot prove an absolute
             # lowest price without a product scope. Do not search generic words.
             return {**rule, 'intent': 'SHOPPING_CLARIFY', 'intent_confidence': value.confidence,

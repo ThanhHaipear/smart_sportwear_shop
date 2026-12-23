@@ -234,9 +234,10 @@ def _fallback_product_search(result: dict, parsed: dict | None = None) -> str:
     if not items:
         from app.services.product_answers import no_product_matches
         return no_product_matches(result, parsed)
-    if result.get('priceRank') == 'lowest':
+    if result.get('priceRank') in {'lowest', 'highest'}:
         item = items[0]
-        return (f"Mẫu còn hàng có giá thấp nhất phù hợp với yêu cầu của bạn là **{item['name']}**, "
+        ranking = 'thấp nhất' if result['priceRank'] == 'lowest' else 'cao nhất'
+        return (f"Mẫu còn hàng có giá {ranking} phù hợp với yêu cầu của bạn là **{item['name']}**, "
                 f"giá từ **{item['priceMin']:,.0f}đ**. Bạn muốn mình kiểm tra size hoặc màu cụ thể không?")
     footwear = (parsed or {}).get('product_type') == 'FOOTWEAR'
     if footwear and not (parsed or {}).get('size'):
@@ -646,7 +647,15 @@ async def _generate_response(state: AgentState) -> dict:
     current={**state,'tool_result':prepared}
     if unmet:return {'reply':confirmation,'tool_result':prepared}
     if (state.get('shopping_understanding') or {}).get('intent') == 'PRODUCT_SHORTLIST_PICK':
-        selected, reply = shortlist_pick(prepared)
+        from app.services.shopping_clarification import price_rank_order
+        selected, reply = shortlist_pick(prepared, order=price_rank_order(state['message']) or 'asc')
+        known_slugs = {item['id']: item['slug'] for item in ((state.get('session_context') or {}).get('last_products_summary') or [])
+                       if item.get('id') and item.get('slug')}
+        selected['items'] = [
+            {**item, 'slug': known_slugs.get(item.get('productId'), item.get('slug'))}
+            if not item.get('slug') or item.get('slug') == item.get('productId') else item
+            for item in selected.get('items', [])
+        ]
         return {'reply': reply, 'tool_result': selected}
     direct=feature_answer(current)
     if direct is not None:
