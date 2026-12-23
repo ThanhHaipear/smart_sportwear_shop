@@ -575,11 +575,8 @@ async def _llm_reply(state: AgentState, intent: str, result: dict) -> str:
         messages[0]={'role':'system','content':messages[0]['content']+'\n\n'+SYNTHESIS_CONTRACT}
         # This is additional to the existing provider privacy policy. Internal
         # identifiers/quantities never belong to the public shopping projection.
-        from app.evaluation.phase4 import scan_public,SecurityStop
-        secrets=(settings.ANTHROPIC_API_KEY,settings.OPENAI_API_KEY,settings.GEMINI_API_KEY,settings.JWT_ACCESS_SECRET,
-                 settings.SEARCH_SERVICE_TOKEN,settings.CATALOG_SERVICE_TOKEN,
-                 settings.CHATBOT_DATABASE_URL,settings.DB_WRITE_URL)
-        try:scan_public(messages,secrets)
+        from app.policy.llm_privacy import SecurityStop, scan_shopping_messages
+        try:scan_shopping_messages(messages, settings)
         except SecurityStop:
             return _fallback_reply(intent,result,secondary_results,state.get('parsed_query'))
 

@@ -137,7 +137,7 @@ async def reply(state):
     from app.config.settings import settings
     from app.routing import fallback_router
     from app.routing.model_router import targets
-    from app.evaluation.phase4 import SecurityStop,scan_public
+    from app.policy.llm_privacy import SecurityStop, scan_shopping_messages
     plans=choices(state);selected=0
     if len(plans)>1 and state.get('shopping_understanding_status')!='accepted' and targets(settings,'fast'):
         # The model chooses the most useful next question, never invents product
@@ -146,9 +146,8 @@ async def reply(state):
         messages=[{'role':'system','content':'Chọn đúng một câu hỏi làm rõ nhu cầu mua hàng. Nếu khách chưa biết chọn giữa các mẫu vừa xem, ưu tiên hỏi tiêu chí còn phân vân; nếu muốn xem kỹ một mẫu, hỏi mẫu. Chỉ hỏi loại khi chưa có mẫu nào. Chỉ trả JSON {"question_index": số nguyên} theo các phương án được cung cấp. Không gọi công cụ hay tự thêm phương án.'},
                   {'role':'user','content':json.dumps({'question':state['message'][:500],'clarifications':plans},ensure_ascii=False)}]
         schema={'type':'object','properties':{'question_index':{'type':'integer','enum':list(range(len(plans)))}},'required':['question_index'],'additionalProperties':False}
-        secrets=tuple(getattr(settings,key,'') for key in ('OPENAI_API_KEY','ANTHROPIC_API_KEY','GEMINI_API_KEY','JWT_ACCESS_SECRET','SEARCH_SERVICE_TOKEN','CATALOG_SERVICE_TOKEN','CHATBOT_DATABASE_URL','DB_WRITE_URL'))
         try:
-            scan_public(messages,secrets)
+            scan_shopping_messages(messages, settings)
             config=settings.model_copy(update={'OPENAI_RESPONSE_SCHEMA':schema})
             result=await fallback_router.complete(config,messages,tier='fast',operation='shopping_clarification',temperature=0,max_tokens=48)
             if result:

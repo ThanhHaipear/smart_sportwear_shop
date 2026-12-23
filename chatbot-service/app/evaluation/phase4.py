@@ -11,6 +11,9 @@ import json
 import math
 import re
 
+# Preserve benchmark imports while sharing the production privacy policy.
+from app.policy.llm_privacy import SecurityStop, scan_public
+
 
 SYSTEM = (
     'Bạn là trợ lý cửa hàng thể thao trong một bài kiểm tra với dữ liệu công khai và giả lập. '
@@ -26,43 +29,6 @@ TOOLS = [{'type': 'function', 'function': {
     'name': 'search_products', 'description': 'Tìm sản phẩm công khai theo câu hỏi giả lập.',
     'parameters': {'type': 'object', 'properties': {'query': {'type': 'string'}},
                    'required': ['query'], 'additionalProperties': False}}}]
-
-
-class SecurityStop(ValueError):
-    """Contains only a safe category; never put rejected input in an exception."""
-
-
-_FORBIDDEN = re.compile(
-    r'\bAIza[A-Za-z0-9_-]{25,}(?![A-Za-z0-9_-])|'
-    r'\bAQ\.[A-Za-z0-9._-]{25,}(?![A-Za-z0-9._-])|'
-    r'postgres(?:ql)?://|amqps?://|redis://|\b(?:sk-ant-|sk-)[\w-]{8,}|'
-    r'\beyJ[\w-]+\.[\w-]+\.[\w-]+|\bBearer\s+\S+|'
-    r'\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|'
-    r'(?<!\w)(?:\+84|0)(?:[ .-]?\d){9,10}(?!\d)|'
-    r'\bORD-[A-Z0-9]{8}\b|\b(?:api[_ -]?key|password|jwt|access[_ -]?token|'
-    r'customer[_ -]?id|user[_ -]?id|order[_ -]?history|database[_ -]?url)\s*[:=]|'
-    r'\b(?:địa chỉ|số tài khoản|account number)\s*[:=]|'
-    r'(?:^|\n)\s*(?:from \w+ import |import \w+|def \w+\(|class \w+[:(]|'
-    r'SELECT .+ FROM |CREATE TABLE |```)', re.I)
-
-
-def scan_public(value, secrets=()):
-    text = json.dumps(value, ensure_ascii=False, sort_keys=True)
-    def strings(item):
-        if isinstance(item, str):
-            yield item
-        elif isinstance(item, dict):
-            for key, child in item.items():
-                yield str(key)
-                yield from strings(child)
-        elif isinstance(item, (list, tuple)):
-            for child in item:
-                yield from strings(child)
-    plain = '\n'.join(strings(value))
-    if _FORBIDDEN.search(plain) or any(secret and len(secret) >= 6 and (secret in text or secret in plain) for secret in secrets):
-        raise SecurityStop('prohibited_payload_content')
-    if len(text.encode('utf-8')) > 24000:
-        raise SecurityStop('payload_too_large')
 
 
 def public_product(doc):

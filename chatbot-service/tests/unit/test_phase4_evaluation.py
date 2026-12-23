@@ -1,10 +1,12 @@
 import copy
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from app.evaluation.phase4 import (SecurityStop, SpendBudget, assess_answer, build_cases,
                                   messages_for, percentiles, public_product, scan_public)
+from app.policy.llm_privacy import scan_shopping_messages
 
 
 @pytest.fixture
@@ -37,6 +39,18 @@ def test_prohibited_text_stops_without_echo(value):
 def test_dynamic_secret_values_are_not_allowed(cases):
     case=copy.deepcopy(cases[0]);case['question']='credential-value-not-a-standard-pattern'
     with pytest.raises(SecurityStop):messages_for(case,('credential-value-not-a-standard-pattern',))
+
+
+@pytest.mark.parametrize('field', [
+    'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'JWT_ACCESS_SECRET',
+    'SEARCH_SERVICE_TOKEN', 'CATALOG_SERVICE_TOKEN', 'CHATBOT_DATABASE_URL', 'DB_WRITE_URL',
+])
+def test_shopping_privacy_scan_checks_configured_secrets(field):
+    secret = 'credential-value-not-a-standard-pattern'
+    config = SimpleNamespace(**{field: secret})
+    scan_shopping_messages([{'role': 'user', 'content': 'Áo thể thao'}], config)
+    with pytest.raises(SecurityStop, match='^prohibited_payload_content$'):
+        scan_shopping_messages([{'role': 'user', 'content': secret}], config)
 
 
 def test_case_and_history_schema_are_fail_closed(cases):

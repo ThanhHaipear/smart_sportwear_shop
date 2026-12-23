@@ -13,8 +13,7 @@ _PRIVATE_TURN = re.compile(
 
 def public_excerpt(text, limit=160):
     """Exclude transactional and contact details from the shopping projection."""
-    from app.evaluation.phase4 import SecurityStop, scan_public
-    from app.policy.llm_privacy import prepare_messages
+    from app.policy.llm_privacy import SecurityStop, prepare_messages, scan_public
 
     if not isinstance(text, str) or len(text) > 500 or _PRIVATE_TURN.search(normalize_text(text)):
         return ''
