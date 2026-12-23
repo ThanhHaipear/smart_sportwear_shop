@@ -10,6 +10,9 @@ from app.observability.graph_metrics import snapshot
 @pytest.mark.parametrize('message',['Xin chào','Phí ship bao nhiêu?','Tìm áo Nike size M','Đơn hàng ORD-12AB34CD đâu rồi?'])
 async def test_simple_graph_routes_do_not_call_llm_even_when_available(monkeypatch,null_db,message):
     monkeypatch.setattr(llm_client,'is_available',lambda:True)
+    # Empty search results would trigger the OpenAI keyword fallback; that path has its own tests.
+    from app.services import product_search_service
+    monkeypatch.setattr(product_search_service.settings,'LLM_EXTERNAL_ENABLED',False)
     complete=AsyncMock();select=AsyncMock()
     monkeypatch.setattr(llm_client,'chat_complete',complete)
     monkeypatch.setattr(llm_client,'select_tool',select)

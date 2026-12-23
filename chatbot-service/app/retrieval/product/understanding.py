@@ -3,7 +3,7 @@ import re
 import unicodedata
 from dataclasses import replace
 from app.retrieval.product.parser.query_parser import (
-    normalize_text, _without_terms, _first, COLORS, GENDERS, MAX_RE, MIN_RE, RANGE_RE, SIZE_RE,
+    normalize_text, _without_terms, _first, detect_sort, COLORS, GENDERS, MAX_RE, MIN_RE, RANGE_RE, SIZE_RE,
 )
 
 MATERIALS={'cotton':'COTTON','polyester':'POLYESTER','nylon':'NYLON','elastane':'ELASTANE','spandex':'ELASTANE'}
@@ -100,6 +100,8 @@ def enhance(parsed, overrides=None):
         family,term=_first(masked,COLORS)
         if 'tím' in color_text.casefold().split():family,term='PURPLE','tim'
         if 'đỏ' in color_text.casefold().split():family,term='RED','do'
+    _,sort_term=detect_sort(folded)
+    if sort_term:remove.append(sort_term)
     _,gender_term=_first(folded,GENDERS)
     if gender_term:remove.append(gender_term)
     if family:

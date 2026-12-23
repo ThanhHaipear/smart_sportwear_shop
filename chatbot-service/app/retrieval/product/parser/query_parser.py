@@ -29,6 +29,7 @@ class ParsedQuery:
     excluded_colors: list[str] = field(default_factory=list)
     excluded_brands: list[str] = field(default_factory=list)
     unsupported_constraints: list[str] = field(default_factory=list)
+    sort: str | None = None  # price_asc (rẻ nhất) | price_desc (đắt nhất)
 
 
 GENDERS = ((("unisex", "cho ca hai"), "UNISEX"), (("nu", "women", "womens", "female"), "WOMEN"), (("nam", "men", "mens", "male"), "MEN"))
@@ -152,6 +153,17 @@ def _without_terms(query: str, terms: list[str]) -> str:
     return " ".join("".join(" " if index in removed else char for index, char in enumerate(query)).split()) or query
 
 
+_SORT_PHRASES = (
+    ("price_asc", ("gia re nhat", "gia thap nhat", "re nhat", "thap nhat", "gia mem nhat")),
+    ("price_desc", ("gia cao nhat", "dat nhat", "cao cap nhat", "mac nhat")),
+)
+
+
+def detect_sort(match_text: str) -> tuple[str | None, str | None]:
+    """Superlative price requests ("rẻ nhất") ask for ranking, not a keyword."""
+    return _first(match_text, tuple(((tuple(phrases)), key) for key, phrases in _SORT_PHRASES))
+
+
 def _parse_query_uncached(
     query: str,
     *,
@@ -207,8 +219,9 @@ def _parse_query_uncached(
             price_min = _money(min_match.group("value"))
             consumed.append(min_match.group(0))
 
+    sort, sort_term = detect_sort(match_text)
     semantic = match_text
-    removable = consumed + [
+    removable = consumed + ([sort_term] if sort_term else []) + [
         term for term in (gender_term, surface_term, color_term, size_match.group(0) if size_match else None) if term
     ]
     if color_term:
@@ -234,6 +247,7 @@ def _parse_query_uncached(
         price_min=price_min,
         price_max=price_max,
         feature_hints=feature_hints,
+        sort=sort,
     )
     overrides = explicit_filters or {}
     field_map = {

@@ -55,6 +55,25 @@ Quy tắc bắt buộc:
 """
 
 
+_KEYWORD_FALLBACK_PROMPT = """\
+Bạn là bộ chuẩn hóa truy vấn tìm kiếm từ khóa cho cửa hàng thể thao.
+
+Catalog thực tế của cửa hàng:
+{catalog}
+
+Khách hỏi: "{query}"
+
+Tìm kiếm từ khóa với nguyên câu trên không ra sản phẩm nào.
+Hãy viết lại thành MỘT truy vấn từ khóa ngắn (tối đa 6 từ), chỉ gồm loại sản phẩm, môn thể thao, \
+thương hiệu hoặc tên mẫu có thật trong catalog.
+
+Quy tắc bắt buộc:
+- Bỏ từ đệm và từ xếp hạng như "tìm", "cho mình", "đôi", "rẻ nhất", "tốt nhất".
+- Dùng từ có trong catalog thay cho từ đồng nghĩa hoặc cách nói khác.
+- Giữ nguyên mọi màu sắc, size, giá, giới tính, thương hiệu khách đã nói; không tự thêm điều kiện mới.
+- Chỉ trả về truy vấn, không giải thích, không đặt trong dấu ngoặc kép."""
+
+
 def _load_catalog() -> str:
     """Load catalog: ưu tiên catalog_context.txt (DB-driven), fallback về catalog.md tĩnh."""
     try:
@@ -155,3 +174,30 @@ def _preserves_explicit_constraints(original: str, rewritten: str) -> bool:
         if expected is not None and getattr(after, field) != expected:
             return False
     return True
+
+
+async def rewrite_for_keyword_search(query: str) -> str:
+    """OpenAI fallback when keyword search found nothing. Returns the query unchanged on any failure."""
+    from app.services import llm_client
+
+    if not llm_client.is_available():
+        return query
+    catalog = _load_catalog()
+    if not catalog:
+        return query
+    try:
+        response = await llm_client.chat_complete(
+            [{"role": "user", "content": _KEYWORD_FALLBACK_PROMPT.format(catalog=catalog, query=query)}],
+            temperature=0, max_tokens=40, operation="rewrite",
+        )
+        rewritten = " ".join((response or "").strip().strip('"').split())
+        if not rewritten or len(rewritten) > 80 or "\n" in rewritten:
+            return query
+        if not _preserves_explicit_constraints(query, rewritten):
+            logger.warning("llm_rewriter | keyword_fallback_rejected reason=constraint_changed")
+            return query
+        logger.info(f"llm_rewriter | keyword_fallback original={query!r} rewritten={rewritten!r}")
+        return rewritten
+    except Exception as exc:
+        logger.warning(f"llm_rewriter | keyword_fallback_error={exc!r} returning_original")
+        return query
