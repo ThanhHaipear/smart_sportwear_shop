@@ -755,3 +755,125 @@ async def test_price_followup_uses_fresh_prices_for_matching_variants(http_clien
     assert 'thấp nhất' not in partial.json()['reply']
     config.assert_not_awaited()
     await save_result.drain_pending_saves()
+
+
+@pytest.mark.parametrize('stream', [False, True])
+@pytest.mark.parametrize('model_responds', [False, True])
+async def test_price_request_without_product_context_calls_openai_before_search(http_client, config, compared_shirts, stream, model_responds):
+    from app.graph.nodes import save_result
+
+    config.return_value = Completion(text=json.dumps(decision(
+        intent='PRODUCT_SEARCH', scope='new', keyword='mẫu rẻ nhất',
+    ))) if model_responds else None
+    response = await http_client.post('/chat/stream' if stream else '/chat', json={
+        'sessionId': f'synthetic-price-without-context-{stream}-{model_responds}', 'message': 'tìm mẫu rẻ nhất',
+    })
+    assert response.status_code == 200
+    result = response.json() if not stream else next(
+        event for line in response.text.splitlines() if line.startswith('data: ')
+        and (event := json.loads(line[6:])).get('done')
+    )
+    assert result['sessionState']['intent'] == 'SHOPPING_CLARIFY'
+    assert 'áo, quần hay giày' in result['reply']
+    assert 'chưa tìm được mẫu' not in result['reply']
+    compared_shirts.assert_not_awaited()
+    config.assert_awaited_once()
+    await save_result.drain_pending_saves()
+
+
+async def test_cheapest_request_uses_all_previously_presented_products(http_client, config, compared_shirts):
+    from app.graph.nodes import save_result
+    from app.memory import session_store
+
+    sid = 'synthetic-price-from-search-list'
+    await session_store.save_context('guest:' + sid, {
+        'last_intent': 'PRODUCT_SEARCH', 'product_list_presented': True,
+        'last_product_ids': ['uni', 'aero'],
+        'last_products_summary': [{'id': 'uni', 'name': 'Áo Uni Cloud'}, {'id': 'aero', 'name': 'Áo Aero Navy'}],
+    })
+    response = await http_client.post('/chat/stream', json={'sessionId': sid, 'message': 'tìm mẫu rẻ nhất'})
+    result = next(event for line in response.text.splitlines() if line.startswith('data: ')
+                  and (event := json.loads(line[6:])).get('done'))
+    assert response.status_code == 200
+    assert result['products'][0]['slug'] == 'aero'
+    assert 'giá khởi điểm thấp nhất' in result['reply']
+    compared_shirts.assert_not_awaited()
+    config.assert_not_awaited()
+    await save_result.drain_pending_saves()
+
+
+async def test_empty_single_keyword_search_attempts_openai_recovery(config, monkeypatch):
+    from app.schemas.product import AppliedFilters, ProductSearchResult
+    from app.tools import search_products_tool
+
+    search = AsyncMock(return_value=ProductSearchResult(items=[], total=0, appliedFilters=AppliedFilters()))
+    monkeypatch.setattr(search_products_tool.product_search_service, 'search', search)
+    config.return_value = Completion(text=json.dumps(decision(intent='SHOPPING_CLARIFY', scope='new')))
+
+    result = await search_products_tool.run({'query': 'Mẫu'})
+
+    config.assert_awaited_once()
+    assert json.loads(config.await_args.args[1][-1]['content'])['task'] == 'extract_search_identity_after_no_match'
+    assert 'Bạn muốn tìm loại sản phẩm nào' in result['clarification']
+    search.assert_awaited_once()
+
+
+@pytest.mark.parametrize('message', ['Tìm size M', 'Tìm dưới 500k', 'Tư vấn giúp mình với'])
+async def test_missing_product_identity_uses_openai_despite_keyword_match(config, message):
+    config.return_value = Completion(text=json.dumps(decision(intent='SHOPPING_CLARIFY', scope='new')))
+    result = await intent_router_node({'message': message, 'session_id': 'synthetic-no-identity', 'session_context': {}})
+
+    config.assert_awaited_once()
+    assert result['intent'] == 'SHOPPING_CLARIFY'
+    assert result['shopping_understanding_status'] == 'accepted'
+
+
+async def test_generic_model_keyword_cannot_trigger_an_empty_product_search(config):
+    config.return_value = Completion(text=json.dumps(decision(intent='PRODUCT_SEARCH', scope='new', keyword='Tìm')))
+    result = await intent_router_node({'message': 'Tìm size M', 'session_id': 'synthetic-generic-keyword', 'session_context': {}})
+
+    config.assert_awaited_once()
+    assert result['shopping_understanding_status'] == 'clarify'
+
+
+@pytest.mark.parametrize('stream', [False, True])
+async def test_cheapest_category_search_uses_effective_prices_and_available_variants(http_client, config, monkeypatch, stream):
+    from app.clients import catalog_api_client, search_api_client
+    from app.graph.nodes import save_result
+
+    def detail(product_id, name, variants):
+        return {'id': product_id, 'name': name, 'slug': product_id, 'status': 'ACTIVE',
+                'category': {'name': 'Giày thể thao'}, 'brand': {'name': 'Test'},
+                'variants': [{'id': f'{product_id}-{size}', 'size': size, 'price': price,
+                              'availableQuantity': stock, 'color': 'Đen', 'status': 'ACTIVE'}
+                             for size, price, stock in variants], 'images': []}
+
+    details = {
+        'a': detail('a', 'Giày A', [('42', 100000, 0), ('42', 300000, 4)]),
+        'b': detail('b', 'Giày B', [('42', 150000, 5)]),
+    }
+    listing = AsyncMock(side_effect=[
+        {'data': [{'id': 'a', 'minPrice': 100000, 'availableQuantity': 4}], 'meta': {'totalPages': 2}},
+        {'data': [{'id': 'b', 'minPrice': 150000, 'availableQuantity': 5}], 'meta': {'totalPages': 2}},
+    ])
+    monkeypatch.setattr(catalog_api_client, 'get_products_by_price', listing)
+    monkeypatch.setattr(catalog_api_client, 'get_public_detail', AsyncMock(side_effect=lambda pid: details[pid]))
+    ordinary_search = AsyncMock(side_effect=AssertionError('Price ranking must use Catalog'))
+    monkeypatch.setattr(search_api_client, 'search_products', ordinary_search)
+    monkeypatch.setattr(save_result, '_db_save', AsyncMock())
+
+    response = await http_client.post('/chat/stream' if stream else '/chat', json={
+        'sessionId': f'synthetic-ranked-shoe-{stream}', 'message': 'tìm đôi giày size 42 rẻ nhất',
+    })
+    assert response.status_code == 200
+    result = response.json() if not stream else next(
+        event for line in response.text.splitlines() if line.startswith('data: ')
+        and (event := json.loads(line[6:])).get('done')
+    )
+    assert 'Giày B' in result['reply'] and '150,000đ' in result['reply']
+    assert 'giá thấp nhất' in result['reply'] and '100,000đ' not in result['reply']
+    assert listing.await_args_list[0].args == ('giay-the-thao', 1)
+    assert listing.await_args_list[1].args == ('giay-the-thao', 2)
+    ordinary_search.assert_not_awaited()
+    config.assert_not_awaited()
+    await save_result.drain_pending_saves()

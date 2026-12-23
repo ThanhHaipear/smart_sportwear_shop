@@ -234,6 +234,10 @@ def _fallback_product_search(result: dict, parsed: dict | None = None) -> str:
     if not items:
         from app.services.product_answers import no_product_matches
         return no_product_matches(result, parsed)
+    if result.get('priceRank') == 'lowest':
+        item = items[0]
+        return (f"Mẫu còn hàng có giá thấp nhất phù hợp với yêu cầu của bạn là **{item['name']}**, "
+                f"giá từ **{item['priceMin']:,.0f}đ**. Bạn muốn mình kiểm tra size hoặc màu cụ thể không?")
     footwear = (parsed or {}).get('product_type') == 'FOOTWEAR'
     if footwear and not (parsed or {}).get('size'):
         followup = 'Bạn thường mang size bao nhiêu? Mình kiểm tra size còn hàng giúp bạn nhé.'

@@ -63,6 +63,65 @@ def _to_item(document: dict, filters: dict | None = None) -> ProductSearchItem |
     )
 
 
+async def search_lowest_price(query: str, category_slug: str, parsed_query: dict | None = None) -> ProductSearchResult:
+    """Find the cheapest matching, in-stock variant using current retail prices."""
+    from app.retrieval.product.parser.query_parser import _without_terms
+    from app.services.shopping_clarification import LOWEST_PRICE_TERMS
+
+    parsed = parse_query(query)
+    if parsed_query:
+        names = {field.name for field in fields(ParsedQuery)}
+        parsed = replace(parsed, **{key: value for key, value in parsed_query.items() if key in names})
+    # Ranking words and counting nouns convey the request, not product identity.
+    semantic = shopping_content(_without_terms(parsed.semantic_text, [
+        *LOWEST_PRICE_TERMS, 'doi', 'chiec', 'cai', 'mau', 'san pham',
+        'hien tai', 'bay gio', 'cua shop', 'trong shop', 'dang ban', 'hien co',
+    ]))
+    parsed = replace(parsed, semantic_text=semantic, keyword=normalize_text(semantic))
+    filters = AppliedFilters(keyword=query, productType=parsed.product_type,
+                             sportType=parsed.sport_type_hint, gender=parsed.gender,
+                             priceMin=parsed.price_min, priceMax=parsed.price_max)
+    if parsed.unsupported_constraints:
+        return ProductSearchResult(items=[], total=0, appliedFilters=filters,
+                                   clarification='; '.join(parsed.unsupported_constraints))
+
+    best = None
+    page = 1
+    while True:
+        listing = await catalog_api_client.get_products_by_price(category_slug, page)
+        for card in listing['data']:
+            # Catalog is ordered by the lowest effective price across active
+            # variants; this is a lower bound even when that variant is sold out.
+            lower_bound = card.get('minPrice')
+            if lower_bound is None:
+                continue
+            if best is not None and lower_bound >= best.priceMin:
+                return ProductSearchResult(items=[best], total=1, appliedFilters=filters)
+            if not card.get('availableQuantity'):
+                continue
+            detail = await catalog_api_client.get_public_detail(str(card['id']))
+            if not detail:
+                continue
+            # The public detail endpoint supplies promotion-adjusted prices and
+            # stock on each variant. Adapt its fields to the shared verifier.
+            document = {
+                **detail, 'productId': str(detail['id']),
+                'brand': (detail.get('brand') or {}).get('name'),
+                'category': (detail.get('category') or {}).get('name'),
+                'sportCodes': (detail.get('attributes') or {}).get('sportCodes') or [detail.get('sportType')],
+                'images': [{**image, 'url': image.get('imageUrl')} for image in detail.get('images', [])],
+            }
+            item = verified_item(document, parsed)
+            if item is not None and (best is None or item.priceMin < best.priceMin):
+                best = item
+                if best.priceMin <= lower_bound:
+                    return ProductSearchResult(items=[best], total=1, appliedFilters=filters)
+        if page >= listing['meta']['totalPages'] or not listing['data']:
+            break
+        page += 1
+    return ProductSearchResult(items=[best] if best else [], total=int(best is not None), appliedFilters=filters)
+
+
 async def search(query: str, limit: int = _LIMIT,
                  parsed_query: ParsedQuery | dict | None = None,
                  session_id: str | None = None) -> ProductSearchResult:

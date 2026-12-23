@@ -22,16 +22,27 @@ async def run(args: dict[str, Any]) -> dict[str, Any]:
     query = args.get("query", "")
     parsed = args.get('parsed_query')
     session_id = args.get('_session_id')
-    result = await product_search_service.search(
-        query, parsed_query=parsed, session_id=session_id
-    )
+    category = None
+    if settings.RETRIEVAL_INTELLIGENCE_ENABLED:
+        from app.services.shopping_clarification import lowest_price_category
+        category = lowest_price_category(query)
+    rank_fields = {'priceRank': 'lowest'} if category else {}
+    if category:
+        result = await product_search_service.search_lowest_price(query, category, parsed)
+    else:
+        result = await product_search_service.search(query, parsed_query=parsed, session_id=session_id)
     if result.items or result.clarification or args.get('understood') or not settings.RETRIEVAL_INTELLIGENCE_ENABLED:
-        return result.model_dump()
+        return {**result.model_dump(), **rank_fields}
 
     original = parse_query(query)
     lexical = normalize_text(search_text(original))
-    if len(lexical.split()) < 2:
-        return result.model_dump()
+    # An explicit price/size/color filter with no ambiguous identity is a
+    # valid empty result, not an instruction to reinterpret the constraints.
+    filters = {**asdict(original), **(parsed or {})}
+    if len(lexical.split()) < 2 and any(filters.get(field) is not None for field in (
+        'size', 'color_family', 'price_min', 'price_max',
+    )):
+        return {**result.model_dump(), **rank_fields}
     from app.services.shopping_understanding import understand
 
     interpreted = await understand({'message': query}, {'intent': 'PRODUCT_SEARCH', 'intent_confidence': .95}, recover_search=True)
@@ -43,5 +54,14 @@ async def run(args: dict[str, Any]) -> dict[str, Any]:
         # Reuse the caller's constraints and Catalog verification. Only the
         # verbatim identity extracted from the request is used for the retry.
         revised = {**asdict(original), **(parsed or {}), 'keyword': keyword, 'semantic_text': keyword}
-        result = await product_search_service.search(query, parsed_query=revised, session_id=session_id)
-    return result.model_dump()
+        if category:
+            result = await product_search_service.search_lowest_price(query, category, revised)
+        else:
+            result = await product_search_service.search(query, parsed_query=revised, session_id=session_id)
+    elif decision.get('intent') == 'SHOPPING_CLARIFY' and not any(filters.get(field) for field in (
+        'product_type', 'brand', 'sport_type_hint',
+    )):
+        result = result.model_copy(update={
+            'clarification': 'Bạn muốn tìm loại sản phẩm nào, chẳng hạn áo, quần hay giày? Cho mình thêm tên mẫu hoặc nhu cầu sử dụng để tìm đúng hơn nhé.',
+        })
+    return {**result.model_dump(), **rank_fields}

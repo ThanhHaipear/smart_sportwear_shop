@@ -14,6 +14,17 @@ Color=Literal['BLACK','WHITE','BLUE','GREEN','RED','PINK','YELLOW','GRAY','BROWN
 Filter=Literal['size','color_family','price_min','price_max','gender','product_type']
 Feature=Literal['breathable','wicking','long_sleeve','warmth','stretch','lightweight']
 
+_GENERIC_SEARCH_WORDS = {'tim', 'kiem', 'mau', 'san', 'pham', 'minh', 'toi', 'em',
+                         'cho', 'giup', 'gia', 're', 'nhat', 'thap', 'tot', 'nao', 'cai', 'doi', 'chiec'}
+
+
+def has_search_identity(parsed: ParsedQuery) -> bool:
+    from app.retrieval.product.understanding import shopping_content
+
+    return bool(parsed.product_type or parsed.brand or parsed.sport_type_hint or (
+        set(normalize_text(shopping_content(parsed.semantic_text or parsed.keyword)).split()) - _GENERIC_SEARCH_WORDS
+    ))
+
 
 class Changes(BaseModel):
     model_config=ConfigDict(extra='forbid',strict=True)
@@ -56,11 +67,16 @@ def interpretation_before_tools(state, rule):
     from app.memory.shopping_request import footwear_size_reply, refinement
     from app.retrieval.product.understanding import asks_for_available_stock, search_text
     from app.routing.model_router import generation_tier
+    from app.services.shopping_clarification import price_only_request
 
     intent = rule.get('intent')
     message = state['message']
     context = state.get('session_context') or {}
     text = normalize_text(message)
+    if intent in {'UNKNOWN', 'PRODUCT_SEARCH', 'RECOMMEND_PRODUCTS'} and price_only_request(message):
+        return 'resolve_price_request'
+    if intent == 'SHOPPING_CLARIFY' and not context.get('last_products_summary'):
+        return 'understand_shopping_context'
     if intent == 'PRODUCT_DETAIL':
         if context.get('last_products_summary') and explicit_releases(message)[0]:
             return 'understand_shopping_context'
@@ -98,7 +114,8 @@ def candidate(state,rule,*,recover_comparison=False,recover_search=False,early_t
     if not settings.LLM_SHOPPING_UNDERSTANDING_ENABLED or not settings.RETRIEVAL_INTELLIGENCE_ENABLED:return False
     if context.get('pending_action') or is_greeting(message):return False
     intent = rule.get('intent')
-    if intent not in {'UNKNOWN','PRODUCT_SEARCH','PRODUCT_DETAIL','RECOMMEND_PRODUCTS','PRODUCT_COMPARE'}:return False
+    if intent not in {'UNKNOWN','PRODUCT_SEARCH','PRODUCT_DETAIL','RECOMMEND_PRODUCTS','PRODUCT_COMPARE'}:
+        if intent != 'SHOPPING_CLARIFY' or not early_task:return False
     from app.memory.context_resolver import ambiguous_color_reference, asks_for_related_products, resolve_product_reference
     if intent == 'RECOMMEND_PRODUCTS' and asks_for_related_products(message):
         return False
@@ -133,15 +150,18 @@ def candidate(state,rule,*,recover_comparison=False,recover_search=False,early_t
         return not (rule.get('intent_confidence',0) >= .90 or question_subject(message))
     if parsed.unsupported_constraints:return False
     if needs_pre_retrieval_rewrite(message, parsed):return True
+    content = shopping_content(parsed.semantic_text)
+    if not has_search_identity(parsed):
+        # A keyword match alone cannot identify a search target.
+        return True
     if any((parsed.brand, parsed.sport_type_hint, parsed.size, parsed.color_family,
             parsed.price_min is not None, parsed.price_max is not None, parsed.required_features)):
         return False
     # Confident category lookups can stay local. Longer wrappers over an active
     # list may express a preference, ask about the list, or change the request.
-    content = shopping_content(parsed.semantic_text)
     if shortlist and from_list:
         return not parsed.product_type or len(content.split()) > 2
-    return not parsed.product_type and len(content.split()) > 2
+    return not parsed.product_type and bool(content.strip())
 
 
 def apply(state,decision):
@@ -226,8 +246,11 @@ def apply(state,decision):
             raise ValueError('keyword_not_in_customer_message')
         data.update(keyword=decision.keyword,semantic_text=decision.keyword)
     data.update(raw=state['message'],normalized=normalize_text(state['message']))
-    parsed=asdict(ParsedQuery(**{k:v for k,v in data.items() if k in known}))
+    parsed_query = ParsedQuery(**{k:v for k,v in data.items() if k in known})
+    parsed=asdict(parsed_query)
     intent=decision.intent
+    if intent == 'PRODUCT_SEARCH' and not has_search_identity(parsed_query):
+        raise ValueError('missing_search_identity')
     index=decision.product_index
     if intent=='PRODUCT_DETAIL' and (index is None or index>=len(summaries) or not summaries[index].get('id')):
         raise ValueError('invalid_product_reference')
@@ -252,13 +275,18 @@ async def understand(state,rule,*,recover_comparison=False,recover_search=False)
     from app.retrieval.product.facts import safe_text
     from app.services import context_dictionary
     from app.services.greetings import is_greeting,unbound_confirmation
-    from app.services.shopping_clarification import delegates_shortlist_choice
+    from app.services.shopping_clarification import delegates_shortlist_choice, lowest_price_category, price_only_request
     if rule.get('preference_withdrawn') or rule.get('category_clarification'):return rule
     ctx=state.get('session_context') or {}
+    if settings.RETRIEVAL_INTELLIGENCE_ENABLED and rule.get('intent') == 'PRODUCT_SEARCH' and lowest_price_category(state['message']):
+        return rule
     if (not (recover_comparison or recover_search) and settings.RETRIEVAL_INTELLIGENCE_ENABLED and not ctx.get('pending_action') and
         not is_greeting(state['message']) and not unbound_confirmation(state['message'],ctx) and
         rule.get('intent') in {'UNKNOWN','PRODUCT_SEARCH','PRODUCT_DETAIL','RECOMMEND_PRODUCTS','PRODUCT_COMPARE','SHOPPING_CLARIFY'}):
-        if ctx.get('product_list_presented') and delegates_shortlist_choice(state['message']):
+        if ctx.get('product_list_presented') and (
+            delegates_shortlist_choice(state['message'])
+            or (price_only_request(state['message']) and not rule.get('comparison_focus'))
+        ):
             choice = Interpretation(
                 intent='PRODUCT_SHORTLIST_PICK', confidence=.96, scope='current',
                 product_index=None, keyword=None, changes=Changes(**dict.fromkeys(Changes.model_fields)),
@@ -277,12 +305,17 @@ async def understand(state,rule,*,recover_comparison=False,recover_search=False)
                         'context_dictionary_match':entry.id}
             except (ValueError,TypeError):pass
     early_task = None if recover_search or recover_comparison else interpretation_before_tools(state, rule)
-    if not candidate(state,rule,recover_comparison=recover_comparison,recover_search=recover_search,early_task=early_task):return rule
-    can_use_rules = bool(early_task)
+    if not candidate(state,rule,recover_comparison=recover_comparison,recover_search=recover_search,early_task=early_task):
+        if early_task == 'resolve_price_request' and settings.RETRIEVAL_INTELLIGENCE_ENABLED and not ctx.get('pending_action'):
+            return {**rule, 'intent': 'SHOPPING_CLARIFY'}
+        return rule
+    can_use_rules = bool(early_task and early_task != 'resolve_price_request')
     if early_task and rule.get('intent') == 'PRODUCT_COMPARE':
         from app.services.comparison_service import references
         can_use_rules = bool(references(state['message'], ctx))
     failed={**rule,'shopping_understanding_status':'rules_fallback' if can_use_rules else 'clarify'}
+    if early_task == 'resolve_price_request':
+        failed = {**rule, 'intent': 'SHOPPING_CLARIFY'}
     if len(state['message'])>500:return failed
     ctx=state.get('session_context') or {}
     previous=(ctx.get('shopping_request') or {}).get('parsed') or {}
@@ -319,6 +352,9 @@ async def understand(state,rule,*,recover_comparison=False,recover_search=False)
         'Nếu có định danh rõ, dùng PRODUCT_SEARCH, scope=new, keyword là định danh được chép từ câu khách. '
         'Không thay bộ lọc. Nếu chỉ có các điều kiện hoặc không rõ định danh thì trả SHOPPING_CLARIFY. '
         'Với task understand_shopping_context, rule_intent chỉ là gợi ý. Đọc câu mới cùng ngữ cảnh rồi chọn ý định và thao tác giữ, đổi hoặc bỏ điều kiện. '
+        'Các từ như mẫu rẻ nhất, giá thấp nhất là tiêu chí chọn theo giá, không phải tên sản phẩm. '
+        'Với task resolve_price_request, nếu chưa có danh sách sản phẩm để chọn, trả SHOPPING_CLARIFY để xác định loại sản phẩm cần tìm. '
+        'Khi chưa có ngữ cảnh, SHOPPING_CLARIFY phải dùng scope=new, keyword=null. '
         'product_index là chỉ số trong danh sách cho PRODUCT_DETAIL. '
         'Với câu không dấu, phân biệt từ chỉ mẫu đã xem và màu sắc. Chỉ điền màu khi khách thực sự hỏi hoặc chọn màu. '
         'Nếu không thể xác định mẫu hoặc màu từ ngữ cảnh, trả SHOPPING_CLARIFY. '
@@ -352,6 +388,11 @@ async def understand(state,rule,*,recover_comparison=False,recover_search=False)
         if not result:return failed
         value=Interpretation.model_validate_json(result.text)
         if value.confidence<.8:return failed
+        if early_task == 'resolve_price_request' and not ctx.get('product_list_presented'):
+            # The search API ranks by relevance and cannot prove an absolute
+            # lowest price without a product scope. Do not search generic words.
+            return {**rule, 'intent': 'SHOPPING_CLARIFY', 'intent_confidence': value.confidence,
+                    'shopping_understanding_status': 'accepted'}
         if early_task == 'extract_search_identity_before_search' and (
             value.intent != 'PRODUCT_SEARCH' or value.scope != 'new' or not value.keyword
             or value.clear_fields or value.changes.model_dump(exclude_none=True)

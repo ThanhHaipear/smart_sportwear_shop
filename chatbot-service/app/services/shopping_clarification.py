@@ -24,6 +24,31 @@ _CATEGORY_QUESTIONS = {
     'quần': 'Bạn muốn tìm quần để tập môn nào, hay mặc hằng ngày?',
 }
 
+LOWEST_PRICE_TERMS = ('muc gia thap nhat', 'muc gia re nhat', 'muc gia tot nhat',
+                      'gia thap nhat', 'gia re nhat', 'gia tot nhat', 're nhat')
+
+
+def lowest_price_category(message: str) -> str | None:
+    """Resolve the canonical storefront category of an explicit price request."""
+    text = normalize_text(message)
+    if not any(re.search(rf'\b{term}\b', text) for term in LOWEST_PRICE_TERMS):
+        return None
+    if re.search(r'\bkhong (?:can|muon|phai|uu tien)\b', text):
+        return None
+    categories = {
+        'giay-the-thao': r'\b(?:giay|dep)\b',
+        'ao-the-thao': r'\bao\b',
+        'quan-the-thao': r'\bquan\b',
+        'dong-phuc-the-thao': r'\bdong phuc\b',
+        'phu-kien-the-thao': r'\b(?:phu kien|balo|tui|tat|vo|vot|binh nuoc|gang tay|cau long)\b',
+    }
+    # A sport such as cầu lông can qualify shoes or clothing rather than denote
+    # a separate accessory category.
+    matches = [slug for slug, pattern in categories.items() if re.search(pattern, text)]
+    if len(matches) > 1 and 'phu-kien-the-thao' in matches and re.search(r'\bcau long\b', text):
+        matches.remove('phu-kien-the-thao')
+    return matches[0] if len(matches) == 1 else None
+
 
 def broad_category_need(message: str) -> str | None:
     """Recognize a category-only request, including common repeated-key typos."""
@@ -89,6 +114,17 @@ def delegates_shortlist_choice(message: str) -> bool:
         r'(?:chon (?:giup|cho) (?:minh|toi|em) (?:mot|1) (?:mau|cai|doi|chiec)|'
         r'(?:tu )?chon dai|tu chon)'
         r'(?: (?:di|nhe|nha|a))?', text,
+    ))
+
+
+def price_only_request(message: str) -> bool:
+    """A price-ranking request that does not name a product or category."""
+    text = normalize_text(message).strip(' .!?')
+    return bool(re.fullmatch(
+        r'(?:(?:tim|chon|goi y|cho (?:minh|toi|em) xem)(?: (?:giup|cho) (?:minh|toi|em))? )?'
+        r'(?:(?:mau|cai|doi|chiec|san pham)(?: nao)? )?'
+        r'(?:re nhat|(?:gia|muc gia) (?:re|thap) nhat|gia tot nhat)'
+        r'(?: (?:nhe|nha|a|di|vay))?', text,
     ))
 
 
