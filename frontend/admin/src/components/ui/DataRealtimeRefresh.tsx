@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ADMIN_LOCAL_MUTATION_KEY } from "@/modules/api/browser-client";
 import { useOperationsPathname } from "@/components/ui/OperationsNavigation";
+import { ensureOperationsSession } from "@/modules/auth/refresh";
 
 const REFRESH_INTERVAL_MS = 30_000;
 const LOCAL_MUTATION_ECHO_WINDOW_MS = 3_000;
@@ -18,7 +19,9 @@ export function DataRealtimeRefresh() {
     const timer = window.setInterval(() => {
       const localMutationAt = Number(sessionStorage.getItem(ADMIN_LOCAL_MUTATION_KEY) ?? 0);
       if (Date.now() - localMutationAt < LOCAL_MUTATION_ECHO_WINDOW_MS) return;
-      if (document.visibilityState === "visible") router.refresh();
+      if (document.visibilityState === "visible") {
+        void ensureOperationsSession().then((session) => { if (session) router.refresh(); }).catch(() => undefined);
+      }
     }, REFRESH_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [router, pathname]);

@@ -1,4 +1,6 @@
 import { getBrowserSession } from "@/modules/auth/session";
+import { ensureOperationsSession } from "@/modules/auth/refresh";
+import { operationsRoute } from "@/modules/auth/operations";
 import { ApiEnvelope, ApiQuery, ApiRequestError, buildApiUrl, shouldUseMockApi } from "@/modules/api/common";
 
 type BrowserApiRequestInit = RequestInit & {
@@ -13,13 +15,15 @@ export async function browserApiRequest<T>(path: string, init?: BrowserApiReques
   return payload.data;
 }
 
-export async function browserApiRequestEnvelope<T>(path: string, init?: BrowserApiRequestInit): Promise<ApiEnvelope<T>> {
+export async function browserApiRequestEnvelope<T>(path: string, init?: BrowserApiRequestInit, retried = false): Promise<ApiEnvelope<T>> {
   if (shouldUseMockApi()) {
     throw new ApiRequestError(0, "NEXT_PUBLIC_API_BASE_URL is not configured", null);
   }
 
   const { query, headers, ...requestInit } = init ?? {};
-  const accessToken = getBrowserSession()?.accessToken;
+  const role = operationsRoute(window.location.pathname).role;
+  const authRequest = path === "/api/v1/auth/login" || path === "/api/v1/auth/logout" || path === "/api/v1/auth/refresh";
+  const accessToken = (authRequest ? getBrowserSession(role) : await ensureOperationsSession(role))?.accessToken;
   const isFormData = typeof FormData !== "undefined" && requestInit.body instanceof FormData;
   const requestHeaders: Record<string, string> = {
     Accept: "application/json",
@@ -60,6 +64,11 @@ export async function browserApiRequestEnvelope<T>(path: string, init?: BrowserA
   }
 
   const payload = await response.json().catch(() => null);
+
+  if (response.status === 401 && !authRequest && !retried && role && accessToken) {
+    const session = await ensureOperationsSession(role, accessToken);
+    if (session) return browserApiRequestEnvelope<T>(path, init, true);
+  }
 
   if (!response.ok) {
     throw new ApiRequestError(response.status, response.statusText, payload);

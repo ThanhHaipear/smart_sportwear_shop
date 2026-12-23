@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { loadAllPriorityCandidates, loadPriorityCandidates, loadPriorityConfiguration, savePriorityConfiguration } from "@/app/system-config/sales-priority-actions";
+import { ensureOperationsSession } from "@/modules/auth/refresh";
 import { MAX_PRIORITY_SELECTIONS, priorityChannels, type PriorityCandidate, type PriorityCandidatePage, type PriorityChannel,
   type PriorityConfiguration, type PrioritySearch, type PrioritySelection } from "@/modules/settings/sales-priorities";
 import styles from "./SalesPrioritySettings.module.css";
@@ -42,6 +43,7 @@ export function SalesPrioritySettings({ initial, initialCandidates, initialSearc
     setSearchError("");
     setSearch(query);
     try {
+      if (!await ensureOperationsSession()) throw new Error("Session expired");
       const result = await loadPriorityCandidates(query);
       if (attempt !== request.current) return;
       setResults(result.data ?? null);
@@ -86,6 +88,7 @@ export function SalesPrioritySettings({ initial, initialCandidates, initialSearc
     setError("");
     setMessage("");
     try {
+      if (!await ensureOperationsSession()) throw new Error("Session expired");
       const { keyword, from, through } = search;
       const result = await loadAllPriorityCandidates({ keyword, from, through }, selected.map((item) => item.productId));
       if (!result.data) {
@@ -120,6 +123,7 @@ export function SalesPrioritySettings({ initial, initialCandidates, initialSearc
     setError("");
     setMessage("");
     try {
+      if (!await ensureOperationsSession()) throw new Error("Session expired");
       const result = save && configuration
         ? await savePriorityConfiguration(configuration.revision, selected.map(({ productId, channels }) => ({ productId, channels })))
         : await loadPriorityConfiguration();

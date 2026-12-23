@@ -6,6 +6,7 @@ import { EyeSlash } from "@phosphor-icons/react/EyeSlash";
 import { useRef, useState } from "react";
 import { adminLogin } from "@/modules/auth/api";
 import { persistAuthSession } from "@/modules/auth/session";
+import { withSessionLock } from "@/modules/auth/refresh";
 import { ApiRequestError } from "@/modules/api/common";
 
 import { operationsHome, operationsHref, operationsRole, operationsRoleLabels, type OperationsRole } from "@/modules/auth/operations";
@@ -44,7 +45,7 @@ export function AdminLoginForm({ activeRoles }: { activeRoles: OperationsRole[] 
         return;
       }
 
-      persistAuthSession(data.tokens, role);
+      await withSessionLock(role, async () => persistAuthSession(data.tokens, role));
       window.location.assign(operationsHref(role, operationsHome(role)));
     } catch (err: unknown) {
       if (err instanceof ApiRequestError && err.status === 401) {

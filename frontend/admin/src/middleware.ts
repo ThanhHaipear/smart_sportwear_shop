@@ -12,14 +12,22 @@ export function middleware(request: NextRequest) {
   headers.delete(OPERATIONS_ROLE_HEADER);
 
   if (role) {
-    const token = request.cookies.get(operationsSessionCookies(role).access)?.value;
-    if (pathname !== "/login" && operationsSessionRole(token) === role) {
+    const names = operationsSessionCookies(role);
+    const token = request.cookies.get(names.access)?.value;
+    if (pathname !== "/login" && operationsSessionRole(token, 5_000) === role) {
       if (canOpenOperationsPage(role, pathname)) {
         headers.set(OPERATIONS_ROLE_HEADER, role);
         destination.pathname = pathname;
         return NextResponse.rewrite(destination, { request: { headers } });
       }
       destination.pathname = operationsHref(role, operationsHome(role));
+    } else if (pathname !== "/login" && request.cookies.get(names.refresh)?.value && canOpenOperationsPage(role, pathname)) {
+      // Rotation is coordinated in the browser, including across tabs. An expired
+      // server-rendered navigation can resume the original URL after renewal.
+      destination.pathname = "/login";
+      destination.search = "";
+      destination.searchParams.set("resume", request.nextUrl.pathname + request.nextUrl.search);
+      return NextResponse.redirect(destination, 303);
     } else {
       destination.pathname = "/login";
     }
@@ -27,9 +35,10 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(destination);
   }
 
-  const activeRoles = operationsRoles.filter((candidate) =>
-    operationsSessionRole(request.cookies.get(operationsSessionCookies(candidate).access)?.value) === candidate
-  );
+  const activeRoles = operationsRoles.filter((candidate) => {
+    const names = operationsSessionCookies(candidate);
+    return operationsSessionRole(request.cookies.get(names.access)?.value) === candidate || Boolean(request.cookies.get(names.refresh)?.value);
+  });
   const legacyAccess = request.cookies.get(LEGACY_ACCESS_COOKIE)?.value;
   const legacyRole = operationsSessionRole(legacyAccess);
   const migrateLegacy = legacyRole && legacyAccess && !activeRoles.includes(legacyRole);

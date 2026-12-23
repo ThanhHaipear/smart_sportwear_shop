@@ -11,7 +11,8 @@ export async function getOperationsSession() {
 
 export async function getActiveOperationsRoles() {
   const cookieStore = await cookies();
-  return operationsRoles.filter((role) =>
-    operationsSessionRole(cookieStore.get(operationsSessionCookies(role).access)?.value) === role
-  );
+  return operationsRoles.filter((role) => {
+    const names = operationsSessionCookies(role);
+    return operationsSessionRole(cookieStore.get(names.access)?.value) === role || Boolean(cookieStore.get(names.refresh)?.value);
+  });
 }

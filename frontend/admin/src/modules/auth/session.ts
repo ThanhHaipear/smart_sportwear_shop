@@ -41,12 +41,12 @@ export function clearAuthSession(role: OperationsRole): void {
   setCookie(names.refresh, "", 0);
 }
 
-export function getBrowserSession(): AuthTokens | null {
+export function getBrowserSession(role?: OperationsRole | null): AuthTokens | null {
   if (typeof window === "undefined") return null;
-  const { role } = operationsRoute(window.location.pathname);
+  role ??= operationsRoute(window.location.pathname).role;
   if (!role) return null;
   const names = operationsSessionCookies(role);
-  const accessToken = readCookie(names.access);
-  if (!accessToken || operationsSessionRole(accessToken) !== role) return null;
-  return { accessToken, refreshToken: readCookie(names.refresh) ?? "" };
+  const accessToken = readCookie(names.access) ?? "";
+  const refreshToken = readCookie(names.refresh) ?? "";
+  return accessToken || refreshToken ? { accessToken, refreshToken } : null;
 }

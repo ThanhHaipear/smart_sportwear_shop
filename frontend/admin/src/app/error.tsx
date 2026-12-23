@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { clearAuthSession } from "@/modules/auth/session";
+import { ensureOperationsSession } from "@/modules/auth/refresh";
+import { getBrowserSession } from "@/modules/auth/session";
 import { operationsRoute } from "@/modules/auth/operations";
 
 export default function GlobalError({
@@ -22,10 +23,18 @@ export default function GlobalError({
     normalizedMessage.includes("econnrefused") ||
     normalizedMessage.includes("network");
 
-  function handleRecovery() {
+  async function handleRecovery() {
     if (isAuthError) {
       const { role } = operationsRoute(window.location.pathname);
-      if (role) clearAuthSession(role);
+      try {
+        if (role && await ensureOperationsSession(role, getBrowserSession(role)?.accessToken)) {
+          window.location.reload();
+          return;
+        }
+      } catch {
+        reset();
+        return;
+      }
       window.location.replace("/login");
       return;
     }
@@ -51,7 +60,7 @@ export default function GlobalError({
       </h2>
       <p style={{ color: "var(--text-muted)", margin: 0, maxWidth: 420 }}>
         {isAuthError
-          ? "Vui lòng đăng nhập lại để tiếp tục sử dụng trang quản trị."
+          ? "Thử khôi phục phiên để tiếp tục sử dụng trang quản trị."
           : isNetworkError
             ? "Vui lòng kiểm tra kết nối mạng và thử tải lại trang. Nếu vẫn gặp lỗi, hãy liên hệ quản trị viên."
             : error.message ?? "Đã xảy ra lỗi không mong muốn."}
@@ -62,7 +71,7 @@ export default function GlobalError({
         onClick={handleRecovery}
         style={{ marginTop: 8 }}
       >
-        {isAuthError ? "Đăng nhập lại" : "Thử lại"}
+        {isAuthError ? "Khôi phục phiên" : "Thử lại"}
       </button>
     </div>
   );

@@ -30,14 +30,14 @@ export function operationsRole(value: unknown): OperationsRole | null {
   return null;
 }
 
-export function operationsSessionRole(token: string | undefined): OperationsRole | null {
+export function operationsSessionRole(token: string | undefined, minimumValidityMs = 0): OperationsRole | null {
   if (!token) return null;
   try {
     const [header, body, signature] = token.split(".");
     if (!header || !body || !signature) return null;
     const base64 = body.replace(/-/g, "+").replace(/_/g, "/");
     const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
-    return payload.type === "access" && typeof payload.exp === "number" && payload.exp * 1000 > Date.now()
+    return payload.type === "access" && typeof payload.exp === "number" && payload.exp * 1000 > Date.now() + minimumValidityMs
       ? operationsRole(payload.role)
       : null;
   } catch {

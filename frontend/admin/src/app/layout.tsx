@@ -6,6 +6,7 @@ import { AdminShell } from "@/components/ui/AdminShell";
 import { NavigationProgress } from "@/components/ui/NavigationProgress";
 import { InventoryRealtimeRefresh } from "@/components/ui/InventoryRealtimeRefresh";
 import { DataRealtimeRefresh } from "@/components/ui/DataRealtimeRefresh";
+import { OperationsSessionRefresh } from "@/components/auth/OperationsSessionRefresh";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -30,6 +31,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <OperationsNavigation role={role}>
           <NavigationProgress />
+          {role && <OperationsSessionRefresh role={role} />}
           {role && <InventoryRealtimeRefresh />}
           {role && <DataRealtimeRefresh />}
           <AdminShell role={role}>{children}</AdminShell>

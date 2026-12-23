@@ -25,6 +25,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { adminLogout, getAdminProfile, type AdminUser } from "@/modules/auth/api";
 import { clearAuthSession, getBrowserSession } from "@/modules/auth/session";
+import { ensureOperationsSession, withSessionLock } from "@/modules/auth/refresh";
 
 import { canOpenOperationsPage, operationsRoleLabels, type OperationsRole } from "@/modules/auth/operations";
 
@@ -184,10 +185,13 @@ export function AdminTopbar({ onOpenSidebar, onToggleSidebar, sidebarOpen, sideb
 
   async function handleLogout() {
     if (!role) return;
-    const session = getBrowserSession();
-    const logout = session?.refreshToken ? adminLogout(session.refreshToken).catch(() => undefined) : undefined;
-    clearAuthSession(role);
-    await logout;
+    await ensureOperationsSession(role).catch(() => null);
+    await withSessionLock(role, async () => {
+      const session = getBrowserSession(role);
+      const logout = session?.refreshToken ? adminLogout(session.refreshToken).catch(() => undefined) : undefined;
+      clearAuthSession(role);
+      await logout;
+    });
     window.location.replace("/login");
   }
 
