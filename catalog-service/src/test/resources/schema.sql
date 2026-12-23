@@ -1,4 +1,5 @@
 drop all objects;
+create table inventory_transactions(id uuid primary key,variant_id uuid,order_ref uuid,transaction_type varchar(40),quantity integer,idempotency_key varchar(200) unique,before_stock_quantity integer,after_stock_quantity integer,before_reserved_quantity integer,after_reserved_quantity integer,actor_ref uuid,reason varchar(1000),created_at timestamp default current_timestamp);
 create table categories(id uuid primary key,name varchar(150),slug varchar(180));
 create table brands(id uuid primary key,name varchar(150),slug varchar(180));
 create table products(id uuid primary key,category_id uuid,brand_id uuid,name varchar(255),slug varchar(300),status varchar(20),description varchar(1000),attributes varchar(4000) default '{}',version bigint);

@@ -43,8 +43,11 @@ function normalizeOverviewReport(value: unknown): OverviewReportResponse {
 
 export async function getOverviewReport(): Promise<OverviewReportResponse | null> {
   try {
-    const report = await apiRequest<unknown>(adminEndpoints.overview, { next: { revalidate: 30 } });
-    return normalizeOverviewReport(report);
+    const [report, inventory] = await Promise.all([
+      apiRequest<unknown>(adminEndpoints.overview, { next: { revalidate: 30 } }),
+      apiRequest<{ lowStockCount: number }>(adminEndpoints.inventoryReport, { next: { revalidate: 30 } })
+    ]);
+    return { ...normalizeOverviewReport(report), lowStockCount: finiteNumber(inventory.lowStockCount) };
   } catch {
     return null;
   }
@@ -104,7 +107,7 @@ export async function getDashboardData() {
           sku: item.sku,
           product: item.productName,
           stock: finiteNumber(item.availableQuantity),
-          forecast: finiteNumber(item.stockQuantity) + finiteNumber(item.reservedQuantity),
+          forecast: finiteNumber(item.stockQuantity),
           status: finiteNumber(item.availableQuantity) <= Math.max(1, Math.floor(finiteNumber(inventoryReport?.lowStockThreshold) / 2)) ? "critical" : "low"
         }))
     };
@@ -121,11 +124,11 @@ export async function listStockAlerts() {
         sku: item.sku,
         product: item.productName,
         stock: item.availableQuantity,
-        forecast: item.stockQuantity + item.reservedQuantity,
+        forecast: item.stockQuantity,
         status: item.availableQuantity <= Math.max(1, Math.floor(inventoryReport.lowStockThreshold / 2)) ? "critical" : "low"
       }));
     } catch {
-      return stockAlerts;
+      return [];
     }
   }
 

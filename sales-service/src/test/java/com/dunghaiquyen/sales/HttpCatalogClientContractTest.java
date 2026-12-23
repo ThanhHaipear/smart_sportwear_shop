@@ -17,6 +17,20 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class HttpCatalogClientContractTest {
+    @Test void restorationIncludesOrderItemsForLegacyOrders() {
+        var builder=RestClient.builder();
+        var server=MockRestServiceServer.bindTo(builder).build();
+        var properties=new SalesProperties("sales-token","http://catalog","catalog-token",false,1000,
+                new SalesProperties.VietQr("123",900),new SalesProperties.SePay(false,"secret",300));
+        var client=new HttpCatalogClient(builder,properties);
+        UUID order=UUID.randomUUID(),variant=UUID.randomUUID();
+        server.expect(requestTo("http://catalog/internal/v1/inventory/orders/"+order+"/restore"))
+                .andExpect(header("X-Internal-Service-Token","catalog-token"))
+                .andExpect(content().json("{\"items\":[{\"variantId\":\""+variant+"\",\"quantity\":2}]}"))
+                .andRespond(withSuccess());
+        client.restoreCancelledOrder(order,List.of(new OrderLineRequest(variant,2)));
+        server.verify();
+    }
     @Test
     void reservationUsesCatalogV1FieldNames() {
         RestClient.Builder builder = RestClient.builder();

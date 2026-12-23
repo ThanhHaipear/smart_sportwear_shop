@@ -13,10 +13,10 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class CheckoutApplicationService {
-    private final CartApplicationService carts; private final CatalogClient catalog;
-    public CheckoutApplicationService(CartApplicationService carts,CatalogClient catalog){this.carts=carts;this.catalog=catalog;}
+    private final CartApplicationService carts; private final CatalogClient catalog; private final CheckoutPricing pricing;
+    public CheckoutApplicationService(CartApplicationService carts,CatalogClient catalog,CheckoutPricing pricing){this.carts=carts;this.catalog=catalog;this.pricing=pricing;}
     public List<OrderLineRequest> lines(UUID user,List<UUID> cartItemIds,UUID buyNowVariantId,Integer buyNowQuantity){
-        if(buyNowVariantId!=null)return List.of(new OrderLineRequest(buyNowVariantId,buyNowQuantity==null?1:buyNowQuantity));
+        if(buyNowVariantId!=null){if(buyNowQuantity!=null&&buyNowQuantity<=0)throw new IllegalArgumentException("Quantity must be positive");return List.of(new OrderLineRequest(buyNowVariantId,buyNowQuantity==null?1:buyNowQuantity));}
         return carts.orderLines(user,cartItemIds);
     }
     public Map<String,Object> preview(UUID user,List<UUID> cartItemIds,UUID buyNowVariantId,Integer buyNowQuantity){
@@ -30,7 +30,7 @@ public class CheckoutApplicationService {
             item.put("errorMessage",itemValid?null:"Sản phẩm không còn đủ tồn kho");items.add(item);
         }
         Map<String,Object> response=new LinkedHashMap<>();response.put("items",items);response.put("subtotal",subtotal);
-        response.put("discountAmount",BigDecimal.ZERO);response.put("shippingFee",BigDecimal.ZERO);response.put("totalAmount",subtotal);
+        response.put("discountAmount",BigDecimal.ZERO);response.put("shippingFee",pricing.shippingFee());response.put("totalAmount",subtotal.add(pricing.shippingFee()));
         response.put("canCheckout",valid&&!items.isEmpty());return response;
     }
 }

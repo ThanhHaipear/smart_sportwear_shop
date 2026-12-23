@@ -89,9 +89,12 @@ export function HeaderActionsLive() {
     const unsubscribe = onSessionChange(() => {
       void refresh();
     });
+    const cartChanged = () => { void refresh(); };
+    window.addEventListener("cart:changed", cartChanged);
     return () => {
       window.clearTimeout(initialRefresh);
       unsubscribe();
+      window.removeEventListener("cart:changed", cartChanged);
     };
   }, [refresh]);
 

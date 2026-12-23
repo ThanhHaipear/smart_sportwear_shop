@@ -30,6 +30,14 @@ public class HttpCatalogClient implements CatalogClient {
     }
     @Override public void confirm(UUID id) { client.post().uri("/internal/v1/inventory/reservations/{id}/confirm",id).retrieve().toBodilessEntity(); }
     @Override public void release(UUID id) { client.delete().uri("/internal/v1/inventory/reservations/{id}",id).retrieve().toBodilessEntity(); }
+    @Override public void restoreCancelledOrder(UUID orderId,List<OrderLineRequest> items) {
+        client.post().uri("/internal/v1/inventory/orders/{id}/restore",orderId).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("items",items)).retrieve().toBodilessEntity();
+    }
+    @Override public void restockReturn(UUID item,UUID order,UUID returned,UUID variant,int quantity){
+        client.post().uri("/internal/v1/inventory/returns/{id}/restock",item).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("orderId",order,"returnId",returned,"variantId",variant,"quantity",quantity)).retrieve().toBodilessEntity();
+    }
     @SuppressWarnings("unchecked") private Map<String,Object> data(Map<String,Object> r){Object d=r==null?null:r.get("data");return d instanceof Map? (Map<String,Object>)d:r;}
     private String str(Map<String,Object> m,String k){return Objects.toString(m.get(k),"");}
     private UUID uuid(Map<String,Object> m,String k){return UUID.fromString(str(m,k));}

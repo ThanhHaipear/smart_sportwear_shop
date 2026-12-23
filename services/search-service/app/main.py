@@ -21,6 +21,8 @@ async def lifespan(_: FastAPI):
             await prepare()
     yield
     await close_provider_clients()
+    from app.persistence.pool import close_pools
+    await close_pools()
 
 
 def create_app() -> FastAPI:
@@ -37,7 +39,14 @@ def create_app() -> FastAPI:
     async def correlation(request: Request, call_next):
         correlation_id = request.headers.get("X-Correlation-ID") or str(uuid.uuid4())
         started = time.perf_counter()
-        response = await call_next(request)
+        from app.services.retrieval_metrics import timings
+        timing_values={}
+        timing_token=timings.set(timing_values)
+        try:
+            response = await call_next(request)
+        finally:
+            timings.reset(timing_token)
+        response.headers["Server-Timing"]=", ".join(f"{name};dur={value:.3f}" for name,value in timing_values.items())
         response.headers["X-Correlation-ID"] = correlation_id
         logging.getLogger("search.access").info(
             "request method=%s path=%s status=%s correlationId=%s durationMs=%s",

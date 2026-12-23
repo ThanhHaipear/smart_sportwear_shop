@@ -14,7 +14,12 @@ public final class SalesModels {
     public enum MatchStatus { MATCHED, UNMATCHED, AMOUNT_MISMATCH, LATE_PAYMENT, MANUAL_REVIEW, IGNORED_OUTGOING }
     public record CreateOrderRequest(@NotNull UUID userId, @NotEmpty List<@Valid OrderLineRequest> items,
                                      @NotNull PaymentMethod paymentMethod, @NotNull Map<String,Object> address,
-                                     @PositiveOrZero BigDecimal shippingFee, String note) {}
+                                     @PositiveOrZero BigDecimal shippingFee, String note, CheckoutContext checkout) {
+        public CreateOrderRequest(UUID userId,List<OrderLineRequest> items,PaymentMethod paymentMethod,Map<String,Object> address,BigDecimal shippingFee,String note) {
+            this(userId,items,paymentMethod,address,shippingFee,note,null);
+        }
+    }
+    public record CheckoutContext(UUID requestId,String fingerprint,boolean consumeCart) {}
     public record OrderLineRequest(@NotNull UUID variantId, @Positive int quantity) {}
     public record VariantSnapshot(UUID variantId, UUID productId, String sku, String productName, String size,
                                   String color, BigDecimal price, boolean active, int availableQuantity) {}
@@ -26,7 +31,7 @@ public final class SalesModels {
     public record OrderAggregate(UUID id, String orderCode, UUID userId, UUID reservationId,
                                  PaymentMethod paymentMethod, BigDecimal subtotal, BigDecimal shippingFee,
                                  BigDecimal total, List<OrderLine> items, UUID paymentId, String transactionRef,
-                                 Instant paymentExpiresAt, Map<String,Object> address, String note) {}
+                                 Instant paymentExpiresAt, Map<String,Object> address, String note,CheckoutContext checkout) {}
     public record OrderResponse(UUID id, String orderCode, String orderStatus, String paymentStatus,
                                 PaymentMethod paymentMethod, BigDecimal total, String transactionRef,
                                 Instant paymentExpiresAt) {}

@@ -217,6 +217,8 @@ function Get-LocalPython {
     if ($PreferredPath -and (Test-Path -LiteralPath $PreferredPath -PathType Leaf)) {
         return (Resolve-Path -LiteralPath $PreferredPath).Path
     }
+    $sharedPython = Join-Path $script:ProjectRoot ".tools\python-runtime\Scripts\python.exe"
+    if (Test-Path -LiteralPath $sharedPython -PathType Leaf) { return $sharedPython }
     $python = Get-Command python -ErrorAction Stop
     return $python.Source
 }

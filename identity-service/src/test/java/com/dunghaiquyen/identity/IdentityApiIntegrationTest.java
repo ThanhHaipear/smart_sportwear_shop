@@ -20,6 +20,10 @@ import com.dunghaiquyen.identity.domain.IdentityModels.Role;
 @AutoConfigureMockMvc
 class IdentityApiIntegrationTest {
     @Autowired MockMvc mvc; @Autowired ObjectMapper json; @Autowired JdbcTemplate jdbc; @Autowired JwtService jwt;
+    @Test void disabledEmailDoesNotPretendResetWasDelivered() throws Exception {
+        mvc.perform(post("/api/v1/auth/forgot-password").contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"unconfigured@example.com\"}"))
+                .andExpect(status().isServiceUnavailable());
+    }
 
     @Test void registerLoginRefreshRotationAndReuseDetection() throws Exception {
         String register=mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""

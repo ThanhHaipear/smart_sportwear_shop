@@ -18,7 +18,7 @@ const orderStatuses = [
   "CANCELLED"
 ] as const;
 
-const editableOrderStatuses = ["PENDING_CONFIRMATION", "CONFIRMED", "PACKING", "SHIPPING", "DELIVERED"] as const;
+const nextOrderStatus: Record<string, string> = { PENDING_CONFIRMATION: "CONFIRMED", CONFIRMED: "PACKING", PACKING: "SHIPPING", SHIPPING: "DELIVERED" };
 
 const orderStatusLabels: Record<string, string> = {
   PENDING_CONFIRMATION: "Chờ xác nhận",
@@ -86,7 +86,7 @@ const OrderRow = memo(function OrderRow({
         <div className="order-actions">
           {!isTerminal ? <div className="order-action-fields">
             <select className="select" aria-label="Trạng thái đơn hàng" value={statusDraft} onChange={(event) => onStatusChange(event.target.value)}>
-              {Array.from(new Set([order.orderStatus, ...editableOrderStatuses])).map((status) => (
+              {Array.from(new Set([order.orderStatus, ...(nextOrderStatus[order.orderStatus] && (order.paymentMethod !== "VIETQR" || order.paymentStatus === "PAID") ? [nextOrderStatus[order.orderStatus]] : [])])).map((status) => (
                 <option value={status} key={status}>{orderStatusLabels[status] ?? status}</option>
               ))}
             </select>

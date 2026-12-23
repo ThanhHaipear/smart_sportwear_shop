@@ -52,8 +52,10 @@ ROUTES = (
     Route(frozenset({"PATCH"}), re.compile(r"^/api/v1/admin/users/[0-9a-fA-F-]+/(role|status)$"), "identity_upstream"),
     Route(frozenset({"GET"}), re.compile(r"^/api/v1/admin/users(?:/[0-9a-fA-F-]+)?$"), "identity_upstream"),
     Route(frozenset({"GET", "POST", "PATCH", "DELETE"}), re.compile(r"^/api/v1/admin/(categories|brands|products|variants|inventory|reviews)(?:/.*)?$"), "catalog_upstream"),
+    Route(frozenset({"GET"}), re.compile(r"^/api/v1/admin/reports/inventory$"), "catalog_upstream"),
     Route(frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"}), re.compile(r"^/api/v1/admin/(orders|returns|refunds|reports|notifications|notification-templates|settings|audit-logs)(?:/.*)?$"), "sales_upstream"),
     Route(frozenset({"GET", "POST"}), re.compile(r"^/api/v1/returns(?:/.*)?$"), "sales_upstream"),
+    Route(frozenset({"PUT"}), re.compile(r"^/api/v1/refunds/[0-9a-fA-F-]+/destination$"), "sales_upstream"),
     Route(frozenset({"POST"}), re.compile(r"^/api/v1/orders$"), "sales_upstream"),
     Route(frozenset({"GET", "POST", "PUT"}), re.compile(r"^/api/v1/orders(?:/.*)?$"), "sales_upstream"),
     Route(frozenset({"GET", "POST"}), re.compile(r"^/api/v1/payments(?:/.*)?$"), "sales_upstream"),
@@ -74,7 +76,7 @@ ROUTES = (
     Route(frozenset({"POST"}), re.compile(r"^/api/v1/products/search-by-image$"), "catalog_upstream"),
 )
 
-PROTECTED_PATHS = re.compile(r"^/api/v1/(orders|payments|notifications|checkout|wishlist|me)(?:/|$)")
+PROTECTED_PATHS = re.compile(r"^/api/v1/(orders|payments|refunds|returns|notifications|checkout|wishlist|me)(?:/|$)")
 ADMIN_PATHS = re.compile(r"^/api/v1/admin(?:/|$)")
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9._:-]{1,100}$")
@@ -242,7 +244,11 @@ def create_app(settings: Settings | None = None, transport: httpx.AsyncBaseTrans
         elif (PROTECTED_PATHS.match(request.url.path) or ADMIN_PATHS.match(request.url.path)) and _request_claims(request, config) is None:
             status_code = 401
             response = JSONResponse({"status": 401, "message": "Authentication required", "correlationId": correlation_id}, status_code=401)
-        elif ADMIN_PATHS.match(request.url.path) and _request_claims(request, config).get("role") != "ADMIN":
+        elif ADMIN_PATHS.match(request.url.path) and not (
+            _request_claims(request, config).get("role") == "ADMIN"
+            or (_request_claims(request, config).get("role") == "WAREHOUSE_STAFF"
+                and (request.url.path in {"/api/v1/admin/inventory", "/api/v1/admin/reports/inventory"} or request.url.path.startswith("/api/v1/admin/inventory/")))
+        ):
             status_code = 403
             response = JSONResponse({"status": 403, "message": "Admin role required", "correlationId": correlation_id}, status_code=403)
         elif not limiter.allow(peer, time.monotonic()):

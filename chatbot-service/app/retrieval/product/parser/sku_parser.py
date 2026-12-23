@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from app.services.order_codes import ORDER_CODE_RE
 
 _EXPLICIT_SKU_RE = re.compile(
     r"\b(?:sku|mã\s+sku|mã\s+sản\s+phẩm|mã\s+hàng)\s*[:#-]?\s*"
@@ -11,7 +12,7 @@ _STANDALONE_SKU_RE = re.compile(
     r"\b(?=[A-Z0-9-]{4,}\b)(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*\d)"
     r"[A-Z0-9]+(?:-[A-Z0-9]+)+\b"
 )
-_ORDER_CODE_RE = re.compile(r"^DH-?\d+$", re.IGNORECASE)
+_ORDER_CODE_RE = ORDER_CODE_RE
 
 
 def extract_sku(message: str) -> str | None:

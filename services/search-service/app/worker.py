@@ -14,6 +14,8 @@ async def main() -> None:
         await asyncio.Future()
     finally:
         await consumer.close()
+        from app.persistence.pool import close_pools
+        await close_pools()
 
 
 if __name__ == "__main__":

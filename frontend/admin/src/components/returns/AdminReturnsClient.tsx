@@ -4,7 +4,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { ApiRequestError } from "@/modules/api/common";
 import {
   createRefund, fetchAdminReturnDetail, fetchRefundsForReturn, listAdminReturnsPage,
-  updateRefundStatus, updateReturnStatus
+  confirmManualRefund, updateRefundStatus, updateReturnStatus
 } from "@/modules/returns/browser-api";
 import type { PageMeta, RefundResponse, ReturnItemResolutionDraft, ReturnResponse } from "@/modules/returns/types";
 
@@ -18,7 +18,7 @@ const nextRefundStatuses: Record<string, readonly string[]> = {
   COMPLETED: [], FAILED: ["PROCESSING", "COMPLETED", "CANCELLED"], CANCELLED: []
 };
 const conditionStatuses = ["UNOPENED", "LIKE_NEW", "USED", "DAMAGED"] as const;
-const resolutions = ["REFUND", "EXCHANGE", "STORE_CREDIT", "REJECT"] as const;
+const resolutions = ["REFUND", "REJECT"] as const;
 
 function extractError(error: unknown, fallback: string) {
   if (error instanceof ApiRequestError) {
@@ -32,7 +32,7 @@ function initialResolutionDrafts(items: ReturnResponse[]) {
   return Object.fromEntries(items.flatMap((item) => item.items.map((line) => [line.id, {
     conditionStatus: (line.conditionStatus ?? "LIKE_NEW") as ReturnItemResolutionDraft["conditionStatus"],
     resolution: (line.resolution ?? "REFUND") as ReturnItemResolutionDraft["resolution"],
-    refundAmount: line.refundAmount?.toString() ?? ""
+    refundAmount: (line.refundAmount ?? line.maxRefundAmount)?.toString() ?? ""
   }]))) as Record<string, ReturnItemResolutionDraft>;
 }
 
@@ -45,6 +45,7 @@ export function AdminReturnsClient({ initialReturns, initialMeta, initialRefunds
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>(Object.fromEntries(initialReturns.map((item) => [item.id, item.status])));
   const [refundStatusDrafts, setRefundStatusDrafts] = useState<Record<string, string>>(Object.fromEntries(Object.values(initialRefundsByReturn).flat().map((item) => [item.id, item.status])));
   const [resolutionDrafts, setResolutionDrafts] = useState(initialResolutionDrafts(initialReturns));
+  const [references, setReferences] = useState<Record<string, string>>({});
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
@@ -124,7 +125,9 @@ export function AdminReturnsClient({ initialReturns, initialMeta, initialRefunds
     if (target === refund.status) { setMessage("Hãy chọn trạng thái hoàn tiền tiếp theo trước khi lưu."); return; }
     try {
       setSaving(`refund:${refund.id}`); setMessage(null);
-      const updated = await updateRefundStatus(refund.id, { status: target });
+      const updated = target === "COMPLETED"
+        ? await confirmManualRefund(refund.id, references[refund.id] ?? "")
+        : await updateRefundStatus(refund.id, { status: target });
       setRefundsByReturn((current) => ({ ...current, [returnId]: (current[returnId] ?? []).map((entry) => entry.id === updated.id ? updated : entry) }));
       setRefundStatusDrafts((current) => ({ ...current, [updated.id]: updated.status }));
       if (updated.status === "COMPLETED") replaceReturn(await fetchAdminReturnDetail(returnId));
@@ -146,7 +149,7 @@ export function AdminReturnsClient({ initialReturns, initialMeta, initialRefunds
       {filteredItems.map((item) => {
         const target = statusDrafts[item.id] ?? item.status;
         const refunds = refundsByReturn[item.id] ?? [];
-        const canCreateRefund = item.status === "RECEIVED" && !refunds.some((refund) => ["PENDING", "PROCESSING", "COMPLETED"].includes(refund.status));
+        const canCreateRefund = item.status === "RECEIVED" && !refunds.some((refund) => ["PENDING", "PROCESSING", "FAILED", "COMPLETED"].includes(refund.status));
         return <article className="admin-subcard" key={item.id}>
           <div className="admin-return-head"><div><strong>{item.returnCode}</strong><div className="table-subtle">Đơn {item.orderCode} · {item.reason} · {new Date(item.createdAt).toLocaleString("vi-VN")}</div>{item.description ? <div className="table-subtle">{item.description}</div> : null}</div>
             <div className="admin-inline-form wrap">
@@ -161,10 +164,10 @@ export function AdminReturnsClient({ initialReturns, initialMeta, initialRefunds
           {target === "RECEIVED" && item.status === "APPROVED" ? <p className="table-subtle">Kiểm định đầy đủ từng mặt hàng trước khi xác nhận đã nhận hàng.</p> : null}
           <div className="table-scroll"><table className="data-table"><thead><tr><th>Sản phẩm</th><th>SKU / SL</th><th>Tình trạng</th><th>Hướng xử lý</th><th>Số tiền hoàn</th></tr></thead><tbody>
             {item.items.map((line) => { const draft = resolutionDrafts[line.id]; const editing = target === "RECEIVED" && item.status === "APPROVED"; return <tr key={line.id}>
-              <td>{line.productName}</td><td>{line.sku} · x{line.quantity}</td>
+              <td>{line.productName}</td><td>{line.sku} · x{line.quantity}{line.restocked ? " · Đã nhập lại kho" : ""}</td>
               <td>{editing ? <select className="select" value={draft?.conditionStatus ?? "LIKE_NEW"} onChange={(event) => setResolutionDrafts((current) => ({ ...current, [line.id]: { ...(current[line.id] ?? { resolution: "REFUND", refundAmount: "" }), conditionStatus: event.target.value as ReturnItemResolutionDraft["conditionStatus"] } }))}>{conditionStatuses.map((value) => <option key={value}>{value}</option>)}</select> : line.conditionStatus ?? "-"}</td>
               <td>{editing ? <select className="select" value={draft?.resolution ?? "REFUND"} onChange={(event) => setResolutionDrafts((current) => ({ ...current, [line.id]: { ...(current[line.id] ?? { conditionStatus: "LIKE_NEW", refundAmount: "" }), resolution: event.target.value as ReturnItemResolutionDraft["resolution"] } }))}>{resolutions.map((value) => <option key={value}>{value}</option>)}</select> : line.resolution ?? "-"}</td>
-              <td>{editing && draft?.resolution === "REFUND" ? <input className="admin-input" type="number" min="1" step="1000" placeholder="Số tiền" value={draft.refundAmount} onChange={(event) => setResolutionDrafts((current) => ({ ...current, [line.id]: { ...current[line.id], refundAmount: event.target.value } }))} /> : line.refundAmount != null ? `${Math.round(line.refundAmount).toLocaleString("vi-VN")}₫` : "-"}</td>
+              <td>{editing && draft?.resolution === "REFUND" ? <input className="admin-input" type="number" min="0.01" step="0.01" max={line.maxRefundAmount} placeholder="Số tiền" value={draft.refundAmount} onChange={(event) => setResolutionDrafts((current) => ({ ...current, [line.id]: { ...current[line.id], refundAmount: event.target.value } }))} /> : line.refundAmount != null ? `${Math.round(line.refundAmount).toLocaleString("vi-VN")}₫` : "-"}</td>
             </tr>; })}
           </tbody></table></div>
           <div className="admin-stack">{refunds.length ? refunds.map((refund) => (
@@ -177,6 +180,8 @@ export function AdminReturnsClient({ initialReturns, initialMeta, initialRefunds
               <select className="select" value={refundStatusDrafts[refund.id] ?? refund.status} disabled={(nextRefundStatuses[refund.status] ?? []).length === 0} onChange={(event) => setRefundStatusDrafts((current) => ({ ...current, [refund.id]: event.target.value }))}>
                 {[refund.status, ...(nextRefundStatuses[refund.status] ?? [])].map((status) => <option key={status}>{status}</option>)}
               </select>
+              {(refundStatusDrafts[refund.id] ?? refund.status) === "COMPLETED" && refund.status !== "COMPLETED" ? <input className="admin-input" aria-label="Mã giao dịch hoàn tiền" placeholder="Mã giao dịch chuyển khoản thực tế" value={references[refund.id] ?? ""} onChange={(event) => setReferences((current) => ({ ...current, [refund.id]: event.target.value }))} /> : null}
+              <span className="table-subtle">{refund.refundBankName} · {refund.refundAccountNumber} · {refund.refundAccountName}</span>
               <button className="admin-btn secondary" type="button" disabled={saving === `refund:${refund.id}` || (refundStatusDrafts[refund.id] ?? refund.status) === refund.status} onClick={() => void saveRefund(item.id, refund)}>Lưu hoàn tiền</button>
             </div>
           )) : <div className="empty-state">Nhấn “Tải chi tiết” để kiểm tra lịch sử hoàn tiền.</div>}</div>

@@ -58,7 +58,9 @@ public class IdentityRepository {
     public void revokeAll(UUID userId,String reason) { jdbc.update("update refresh_tokens set revoked_at=coalesce(revoked_at,now()),revocation_reason=coalesce(revocation_reason,?) where user_id=? and revoked_at is null",reason,userId); }
     public void logout(String raw,UUID userId) { jdbc.update("update refresh_tokens set revoked_at=now(),revocation_reason='LOGOUT' where token_hash=? and user_id=? and revoked_at is null",hash(raw),userId); }
 
-    public void createReset(UUID userId,String raw,Instant expires) { jdbc.update("update password_reset_tokens set used_at=coalesce(used_at,now()) where user_id=? and used_at is null",userId); jdbc.update("insert into password_reset_tokens(user_id,token_hash,expires_at) values(?,?,?)",userId,hash(raw),Timestamp.from(expires)); }
+    public void lockUser(UUID id){jdbc.query("select id from users where id=? for update",(rs,n)->rs.getObject(1,UUID.class),id);}
+    public void invalidateResets(UUID id){jdbc.update("update password_reset_tokens set used_at=coalesce(used_at,now()) where user_id=? and used_at is null",id);}
+    public void createReset(UUID userId,String raw,Instant expires) { lockUser(userId); jdbc.update("update password_reset_tokens set used_at=coalesce(used_at,now()) where user_id=? and used_at is null",userId); jdbc.update("insert into password_reset_tokens(user_id,token_hash,expires_at) values(?,?,?)",userId,hash(raw),Timestamp.from(expires)); }
     public Optional<ResetRow> reset(String raw) { return first(jdbc.query("select id,user_id,expires_at,used_at from password_reset_tokens where token_hash=?",(r,n)->new ResetRow(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getTimestamp(3).toInstant(),r.getTimestamp(4)==null?null:r.getTimestamp(4).toInstant()),hash(raw))); }
     public int claimReset(UUID id) { return jdbc.update("update password_reset_tokens set used_at=now() where id=? and used_at is null and expires_at>now()",id); }
 

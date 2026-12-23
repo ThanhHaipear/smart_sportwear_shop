@@ -7,6 +7,8 @@ export type ReturnItemResponse = {
   reason: string | null;
   conditionStatus: string | null;
   resolution: string | null;
+  restocked?: boolean;
+  maxRefundAmount?: number;
   refundAmount: number | null;
 };
 

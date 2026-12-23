@@ -142,10 +142,11 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
         accountNumber,
         accountName: refundForm.accountName.trim(),
       };
-      if (order.orderStatus !== "CANCELLED") {
+      if (!activeRefund && order.orderStatus !== "CANCELLED") {
         await cancelOrder(order.id, { reason: refundForm.reason.trim(), ...destination });
       } else {
-        await updateRefundDestination(order.id, destination);
+        if (!activeRefund) throw new Error("Không tìm thấy yêu cầu hoàn tiền");
+        await updateRefundDestination(activeRefund.id, destination);
       }
       setShowRefundForm(false);
       await load(false);
@@ -174,7 +175,7 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
   const canPay = order?.orderStatus === "PENDING_CONFIRMATION"
     && order.paymentMethod === "VIETQR" && order.paymentStatus !== "PAID";
   const canPrintInvoice = order != null && isInvoiceEligible(order);
-  const activeRefund = refunds.find((refund) => ["PENDING", "PROCESSING"].includes(refund.status))
+  const activeRefund = refunds.find((refund) => ["PENDING", "PROCESSING", "FAILED"].includes(refund.status))
     ?? refunds[0];
 
   const editRefundDestination = () => {
@@ -282,7 +283,7 @@ export function OrderDetailPageClient({ orderId }: { orderId: string }) {
                     <p className="mt-1 text-[14px] text-ivy-text">Mã giao dịch hoàn: {activeRefund.manualReference}</p>
                   ) : null}
                 </div>
-                {activeRefund.status === "PENDING" && order.paymentMethod === "VIETQR" ? (
+                {["PENDING", "FAILED"].includes(activeRefund.status) ? (
                   <button
                     type="button"
                     onClick={editRefundDestination}

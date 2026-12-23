@@ -15,6 +15,7 @@ import {
 import { createOrder, createVietQrPayment, previewCheckout } from "@/modules/checkout/api";
 import { clearCheckoutSelection, loadBuyNowSelection, loadCheckoutSelection } from "@/modules/checkout/selection";
 import type { CheckoutPreviewResponse } from "@/modules/checkout/types";
+import { notifyCartChanged } from "@/modules/cart/api";
 
 type PaymentMethod = "COD" | "VIETQR";
 
@@ -43,6 +44,7 @@ export function CheckoutPageClient() {
   // React state disables the button on the next render. The ref also blocks
   // rapid clicks that arrive before that render has happened.
   const submitLockRef = useRef(false);
+  const checkoutRequestRef = useRef<{ signature: string; requestId: string } | null>(null);
   const [addresses, setAddresses] = useState<AddressResponse[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [addressForm, setAddressForm] = useState(EMPTY_ADDRESS_FORM);
@@ -155,7 +157,7 @@ export function CheckoutPageClient() {
     setSuccess(null);
 
     try {
-      const order = await createOrder({
+      const payload = {
         addressId: selectedAddressId,
         paymentMethod,
         note: note || undefined,
@@ -166,8 +168,15 @@ export function CheckoutPageClient() {
         invoiceCompanyName: invoiceForm.requested ? invoiceForm.companyName.trim() : undefined,
         invoiceTaxCode: invoiceForm.requested ? invoiceForm.taxCode.trim() : undefined,
         invoiceCompanyAddress: invoiceForm.requested ? invoiceForm.companyAddress.trim() : undefined,
-      });
+      };
+      const signature = JSON.stringify(payload);
+      if (checkoutRequestRef.current?.signature !== signature) {
+        checkoutRequestRef.current = { signature, requestId: crypto.randomUUID() };
+      }
+      const order = await createOrder({ ...payload, requestId: checkoutRequestRef.current.requestId });
+      checkoutRequestRef.current = null;
       clearCheckoutSelection();
+      notifyCartChanged();
       if (paymentMethod === "VIETQR") {
         try {
           const payment = await createVietQrPayment(order.id);

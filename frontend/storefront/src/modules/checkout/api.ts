@@ -21,6 +21,7 @@ export async function previewCheckout(
 }
 
 export async function createOrder(payload: {
+  requestId?: string;
   addressId: string;
   paymentMethod: "COD" | "VIETQR";
   note?: string;

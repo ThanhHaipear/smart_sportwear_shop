@@ -1,0 +1,15 @@
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8085
+SERVER_API_BASE_URL=http://localhost:8085
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_CHATBOT_API_BASE_URL=http://localhost:8085
+
+
+# Core ecommerce backend
+#NEXT_PUBLIC_API_BASE_URL=http://localhost:8085
+#SERVER_API_BASE_URL=http://localhost:8085
+
+# Storefront URL (start-storefront.ps1 / Next.js use port 3000)
+##NEXT_PUBLIC_APP_URL=http://localhost:3000
+
+# Google Identity Services OAuth client
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=820366648774-dq8hfbasf9olrqtlltgjt6tmk0ii45nv.apps.googleusercontent.com

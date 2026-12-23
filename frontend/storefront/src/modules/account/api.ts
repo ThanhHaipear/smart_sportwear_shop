@@ -134,7 +134,7 @@ export async function getOrderRefunds(id: string) {
 }
 
 export async function updateRefundDestination(id: string, input: RefundDestinationInput) {
-  const result = await apiFetch<RefundResponse>(endpoints.orders.refundDestination(id), {
+  const result = await apiFetch<RefundResponse>(`/api/v1/refunds/${id}/destination`, {
     method: "PUT",
     body: JSON.stringify(input),
   });

@@ -110,7 +110,7 @@ async def test_size_advisor_rule_based(http_client):
 
 async def test_order_status_no_auth(http_client):
     resp = await http_client.post("/chat", json=_req(
-        "đơn hàng SP001 của tôi đâu rồi", user_id="u1", access_token=None
+        "đơn hàng ORD-12AB34CD của tôi đâu rồi", user_id="u1", access_token=None
     ))
     assert resp.status_code == 200
     body = resp.json()
@@ -123,7 +123,7 @@ async def test_order_status_no_auth(http_client):
 
 async def test_cancel_order_creates_pending(http_client):
     resp = await http_client.post("/chat", json=_req(
-        "hủy đơn SP001", user_id="u1", access_token="tok1", session_id="sess_cancel"
+        "hủy đơn ORD-12AB34CD", user_id="u1", access_token="tok1", session_id="sess_cancel"
     ))
     assert resp.status_code == 200
     body = resp.json()
@@ -138,7 +138,7 @@ async def test_cancel_order_creates_pending(http_client):
 async def test_confirm_cancel_order(http_client):
     cancel_result = CancelOrderResult(
         success=True,
-        orderCode="SP001",
+        orderCode="ORD-12AB34CD",
         orderStatus="CANCELLED",
         orderStatusLabel="Đã hủy",
     )
@@ -148,7 +148,7 @@ async def test_confirm_cancel_order(http_client):
     ):
         # Step 1: create pending
         await http_client.post("/chat", json=_req(
-            "hủy đơn SP001", user_id="u1", access_token="tok1", session_id="sess_confirm"
+            "hủy đơn ORD-12AB34CD", user_id="u1", access_token="tok1", session_id="sess_confirm"
         ))
         # Step 2: confirm
         resp = await http_client.post("/chat", json=_req(
@@ -167,7 +167,7 @@ async def test_confirm_cancel_order(http_client):
 async def test_reject_cancel_order(http_client):
     # Step 1: create pending
     await http_client.post("/chat", json=_req(
-        "hủy đơn SP002", user_id="u1", access_token="tok1", session_id="sess_reject"
+        "hủy đơn ORD-22AB34CD", user_id="u1", access_token="tok1", session_id="sess_reject"
     ))
     # Step 2: reject
     resp = await http_client.post("/chat", json=_req(

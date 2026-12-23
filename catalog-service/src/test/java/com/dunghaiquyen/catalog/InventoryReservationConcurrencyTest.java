@@ -27,6 +27,7 @@ class InventoryReservationConcurrencyTest {
     @Autowired JdbcClient jdbc;
 
     @BeforeEach void seed() {
+        jdbc.sql("delete from inventory_transactions").update();
         jdbc.sql("delete from inventory_reservation_items").update();
         jdbc.sql("delete from inventory_reservations").update();
         jdbc.sql("delete from product_variants").update();
@@ -67,5 +68,52 @@ class InventoryReservationConcurrencyTest {
         var replay=service.reserve(request);
         assertThat(replay.reservationId()).isEqualTo(first.reservationId());
         assertThat(jdbc.sql("select reserved_quantity from product_variants where id=:id").param("id",VARIANT).query(Integer.class).single()).isEqualTo(2);
+    }
+
+    @Test void confirmedOrderRestoresOnlyOnceAndRecordsEveryMovement() {
+        UUID order=UUID.randomUUID();
+        var reservation=service.reserve(new ReservationRequest(order,"restore-test",List.of(new ReservationLine(VARIANT,2))));
+        service.confirm(reservation.reservationId());
+        service.confirm(reservation.reservationId());
+        assertThat(stock()).isEqualTo(3);
+        service.restoreCancelledOrder(order);
+        service.restoreCancelledOrder(order);
+        assertThat(stock()).isEqualTo(5);
+        assertThat(jdbc.sql("select count(*) from inventory_transactions").query(Long.class).single()).isEqualTo(3);
+        assertThat(jdbc.sql("select reserved_quantity from product_variants where id=:id").param("id",VARIANT).query(Integer.class).single()).isZero();
+    }
+
+    @Test void cancellingActiveReservationReleasesWithoutAddingStock() {
+        UUID order=UUID.randomUUID();
+        service.reserve(new ReservationRequest(order,"active-cancel",List.of(new ReservationLine(VARIANT,2))));
+        service.restoreCancelledOrder(order);
+        service.restoreCancelledOrder(order);
+        assertThat(stock()).isEqualTo(5);
+        assertThat(jdbc.sql("select reserved_quantity from product_variants where id=:id").param("id",VARIANT).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from inventory_transactions").query(Long.class).single()).isEqualTo(2);
+    }
+
+    @Test void concurrentRestorationNeverAddsStockTwice() throws Exception {
+        UUID order=UUID.randomUUID();
+        var reservation=service.reserve(new ReservationRequest(order,"parallel-restore",List.of(new ReservationLine(VARIANT,2))));
+        service.confirm(reservation.reservationId());
+        try(var pool=Executors.newFixedThreadPool(6)) {
+            var tasks=new ArrayList<Future<?>>();
+            for(int n=0;n<6;n++) tasks.add(pool.submit(()->service.restoreCancelledOrder(order)));
+            for(var task:tasks) task.get();
+        }
+        assertThat(stock()).isEqualTo(5);
+        assertThat(jdbc.sql("select count(*) from inventory_transactions where transaction_type='RETURN'").query(Long.class).single()).isEqualTo(1);
+    }
+
+    private int stock() { return jdbc.sql("select stock_quantity from product_variants where id=:id").param("id",VARIANT).query(Integer.class).single(); }
+
+    @Test void legacyOrderUsesSalesItemSnapshotAndStillRestoresOnlyOnce() {
+        UUID order=UUID.randomUUID();
+        var items=List.of(new ReservationLine(VARIANT,2));
+        service.restoreCancelledOrder(order,items);
+        service.restoreCancelledOrder(order,items);
+        assertThat(stock()).isEqualTo(7);
+        assertThat(jdbc.sql("select count(*) from inventory_transactions where transaction_type='RETURN'").query(Long.class).single()).isEqualTo(1);
     }
 }

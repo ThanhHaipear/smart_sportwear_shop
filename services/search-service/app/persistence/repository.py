@@ -4,8 +4,10 @@ from contextlib import asynccontextmanager
 import logging
 from uuid import UUID
 
-from psycopg import AsyncConnection
+from app.persistence.pool import get_pool
+from app.services.retrieval_metrics import measure
 from psycopg.rows import dict_row
+from psycopg import AsyncConnection
 
 from app.catalog.client import CatalogIndexDocument
 from app.config import Settings
@@ -26,11 +28,25 @@ class SearchRepository:
 
     @asynccontextmanager
     async def connection(self):
-        connection = await AsyncConnection.connect(self.settings.database_url, row_factory=dict_row)
+        if not self.settings.database_pool_enabled:
+            connection=await AsyncConnection.connect(self.settings.database_url,row_factory=dict_row)
+            try:
+                yield connection
+            finally:
+                await connection.close()
+            return
+        pool=await get_pool(self.settings)
+        with measure('db_pool_wait'):
+            connection=await pool.getconn(timeout=self.settings.database_pool_timeout_seconds)
         try:
             yield connection
         finally:
-            await connection.close()
+            # No transaction or lock may leak into the next request.
+            try:
+                if not connection.closed:
+                    await connection.rollback()
+            finally:
+                await pool.putconn(connection)
 
     async def ping(self) -> bool:
         try:
@@ -249,16 +265,18 @@ class SearchRepository:
         filters: dict[str, object] | None = None,
     ) -> list[dict]:
         async with self.connection() as connection, connection.cursor() as cursor:
-            await cursor.execute(
-                """select * from ai_search.search_text(
-                       %s::text,%s::extensions.vector,%s::integer,%s::jsonb,
-                       %s::real,%s::integer,%s::real,%s::real
-                   )""",
-                (query, vector_literal(vector) if vector else None, limit,
-                 stable_json(filters or {}), self.settings.text_min_similarity, self.settings.rrf_k,
-                 self.settings.keyword_weight, self.settings.semantic_weight),
-            )
-            return list(await cursor.fetchall())
+            with measure('db_search_function'):
+                await cursor.execute(
+                    """select * from ai_search.search_text(
+                           %s::text,%s::extensions.vector,%s::integer,%s::jsonb,
+                           %s::real,%s::integer,%s::real,%s::real
+                       )""",
+                    (query, vector_literal(vector) if vector else None, limit,
+                     stable_json(filters or {}), self.settings.text_min_similarity, self.settings.rrf_k,
+                     self.settings.keyword_weight, self.settings.semantic_weight),
+                )
+            with measure('db_fetch'):
+                return list(await cursor.fetchall())
 
     async def image_search(
         self, vector: list[float], limit: int,

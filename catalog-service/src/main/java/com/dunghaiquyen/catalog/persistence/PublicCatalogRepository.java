@@ -262,14 +262,14 @@ public class PublicCatalogRepository {
 
     public long inventoryCount(String keyword){String q=clean(keyword);return jdbc.sql("""
             select count(*) from product_variants v join products p on p.id=v.product_id
-             where (:q='' or lower(v.sku) like lower(:like) or lower(p.name) like lower(:like))
+             where (:q='' or lower(v.sku) like lower(:like) or lower(p.name) like lower(:like) or lower(v.size_label) like lower(:like) or lower(v.color_label) like lower(:like))
             """).param("q",q).param("like","%"+q+"%").query(Long.class).single();}
     public List<Map<String,Object>> inventory(String keyword,int limit,int offset){String q=clean(keyword);return jdbc.sql("""
             select v.id variant_id,p.id product_id,p.name product_name,v.sku,v.size_label,v.color_label,
                    v.stock_quantity,v.reserved_quantity,v.stock_quantity-v.reserved_quantity available_quantity,
                    (select i.secure_url from product_images i where i.product_id=p.id order by i.is_primary desc,i.sort_order,i.id limit 1) thumbnail
               from product_variants v join products p on p.id=v.product_id
-             where (:q='' or lower(v.sku) like lower(:like) or lower(p.name) like lower(:like))
+             where (:q='' or lower(v.sku) like lower(:like) or lower(p.name) like lower(:like) or lower(v.size_label) like lower(:like) or lower(v.color_label) like lower(:like))
              order by p.name,v.sku limit :limit offset :offset
             """).param("q",q).param("like","%"+q+"%").param("limit",limit).param("offset",offset).query((rs,row)->map(
             "variantId",uuid(rs,"variant_id"),"productId",uuid(rs,"product_id"),"productName",rs.getString("product_name"),
@@ -277,6 +277,25 @@ public class PublicCatalogRepository {
             "color",rs.getString("color_label"),"stockQuantity",rs.getInt("stock_quantity"),
             "reservedQuantity",rs.getInt("reserved_quantity"),"availableQuantity",rs.getInt("available_quantity"))).list();}
 
+    @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public Map<String,Object> inventoryReport(int threshold){
+        var result=jdbc.sql("""
+                select count(*) variant_count,coalesce(sum(stock_quantity),0) stock,
+                       coalesce(sum(reserved_quantity),0) reserved,coalesce(sum(stock_quantity-reserved_quantity),0) available,
+                       count(*) filter(where stock_quantity-reserved_quantity<=:threshold) low_count
+                  from product_variants
+                """).param("threshold",threshold).query().singleRow();
+        var low=jdbc.sql("""
+                select v.id variant_id,v.sku,p.name product_name,v.stock_quantity,v.reserved_quantity,
+                       v.stock_quantity-v.reserved_quantity available_quantity
+                  from product_variants v join products p on p.id=v.product_id
+                 where v.stock_quantity-v.reserved_quantity<=:threshold
+                 order by v.stock_quantity-v.reserved_quantity,v.sku limit 1000
+                """).param("threshold",threshold).query((rs,n)->map("variantId",uuid(rs,"variant_id"),"sku",rs.getString("sku"),"productName",rs.getString("product_name"),
+                    "stockQuantity",rs.getInt("stock_quantity"),"reservedQuantity",rs.getInt("reserved_quantity"),"availableQuantity",rs.getInt("available_quantity"))).list();
+        return map("totalVariants",result.get("variant_count"),"totalStockQuantity",result.get("stock"),"totalReservedQuantity",result.get("reserved"),
+                "totalAvailableQuantity",result.get("available"),"lowStockThreshold",threshold,"lowStockCount",result.get("low_count"),"lowStockItems",low);
+    }
     public long inventoryTransactionCount(){return jdbc.sql("select count(*) from inventory_transactions").query(Long.class).single();}
     public List<Map<String,Object>> inventoryTransactions(int limit,int offset){return jdbc.sql("""
             select t.*,v.sku from inventory_transactions t join product_variants v on v.id=t.variant_id
@@ -290,13 +309,21 @@ public class PublicCatalogRepository {
             "createdAt",rs.getTimestamp("created_at").toInstant())).list();}
 
     @Transactional public Map<String,Object> changeStock(UUID requestId,UUID variantId,int quantity,String type,String note,UUID actor){
+        if(requestId==null || variantId==null || actor==null || quantity<=0 || type==null) throw new IllegalArgumentException("Request ID, variant, actor and a positive quantity are required");
         Map<String,Object> current=jdbc.sql("select stock_quantity,reserved_quantity from product_variants where id=:id for update")
                 .param("id",variantId).query().singleRow();int before=((Number)current.get("stock_quantity")).intValue();
+        String key="admin-stock:"+requestId;
+        var replay=jdbc.sql("select variant_id,transaction_type,quantity from inventory_transactions where idempotency_key=:key").param("key",key).query().listOfRows().stream().findFirst();
+        if(replay.isPresent()) {
+            var row=replay.get();
+            if(!variantId.equals(row.get("variant_id")) || !type.equals(row.get("transaction_type")) || quantity!=((Number)row.get("quantity")).intValue()) throw new IllegalStateException("Request ID was already used for another stock operation");
+            return inventoryItem(variantId);
+        }
         int reserved=((Number)current.get("reserved_quantity")).intValue();int delta=switch(type){case "IMPORT","ADJUSTMENT_UP"->quantity;case "EXPORT","ADJUSTMENT_DOWN"->-quantity;default->throw new IllegalArgumentException("Unsupported inventory type");};
-        int after=before+delta;if(after<reserved)throw new IllegalStateException("Stock cannot be lower than reserved quantity");
-        String key="admin-stock:"+(requestId==null?UUID.randomUUID():requestId);int inserted=jdbc.sql("""
+        long next=(long)before+delta;if(next>Integer.MAX_VALUE)throw new IllegalArgumentException("Stock quantity is too large");int after=(int)next;if(after<reserved)throw new IllegalStateException("Stock cannot be lower than reserved quantity");
+        int inserted=jdbc.sql("""
                 insert into inventory_transactions(id,variant_id,transaction_type,quantity,idempotency_key,before_stock_quantity,after_stock_quantity,before_reserved_quantity,after_reserved_quantity,actor_ref,reason)
-                values(:id,:variant,:type,:quantity,:key,:before,:after,:reserved,:reserved,:actor,:reason) on conflict(idempotency_key) do nothing
+                values(:id,:variant,:type,:quantity,:key,:before,:after,:reserved,:reserved,:actor,:reason)
                 """).param("id",UUID.randomUUID()).param("variant",variantId).param("type",type).param("quantity",Math.abs(quantity))
                 .param("key",key).param("before",before).param("after",after).param("reserved",reserved).param("actor",actor).param("reason",note).update();
         if(inserted>0)jdbc.sql("update product_variants set stock_quantity=:stock,version=version+1,updated_at=current_timestamp where id=:id").param("stock",after).param("id",variantId).update();

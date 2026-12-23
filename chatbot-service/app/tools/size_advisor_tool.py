@@ -17,5 +17,6 @@ DEFINITION = ToolDefinition(
 
 
 async def run(args: dict) -> dict:
-    result = await advise(args.get("message") or "", args.get("product_id") or None)
+    options={'body':args['body']} if args.get('body') else {}
+    result = await advise(args.get("message") or "", args.get("product_id") or None,**options)
     return result.model_dump()

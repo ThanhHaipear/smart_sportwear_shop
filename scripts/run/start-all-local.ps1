@@ -1,6 +1,7 @@
 param(
     [switch]$NoFrontends,
     [switch]$NoAi,
+    [switch]$ExternalInfrastructure,
     [switch]$VisibleTerminals,
     [switch]$FollowLogs
 )
@@ -36,7 +37,14 @@ function Wait-LocalPort {
     throw "$Name did not open port $Port within $TimeoutSeconds seconds. Check logs/local/$Name.log."
 }
 
-& (Join-Path $PSScriptRoot "start-infrastructure.ps1")
+Initialize-LocalServiceEnvironment
+if ($ExternalInfrastructure) {
+    foreach ($port in @(6379,5672)) {
+        if (-not (Test-LocalTcpPort -Port $port)) { throw "External infrastructure is not listening on port $port." }
+    }
+} else {
+    & (Join-Path $PSScriptRoot "start-infrastructure.ps1")
+}
 
 if (-not (Test-LocalTcpPort -Port 8092)) { Start-LocalService -Name "catalog-service" -ScriptName "start-catalog-service.ps1" }
 if (-not (Test-LocalTcpPort -Port 8093)) { Start-LocalService -Name "identity-service" -ScriptName "start-identity-service.ps1" }

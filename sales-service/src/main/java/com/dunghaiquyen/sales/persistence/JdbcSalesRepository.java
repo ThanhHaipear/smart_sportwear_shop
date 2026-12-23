@@ -2,6 +2,8 @@ package com.dunghaiquyen.sales.persistence;
 
 import static com.dunghaiquyen.sales.domain.SalesModels.*;
 import com.dunghaiquyen.sales.domain.SalesRepository;
+import com.dunghaiquyen.sales.domain.RefundSettlement;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
@@ -18,6 +20,21 @@ public class JdbcSalesRepository implements SalesRepository {
     private final JdbcTemplate jdbc; private final ObjectMapper json;
     public JdbcSalesRepository(JdbcTemplate jdbc,ObjectMapper json){this.jdbc=jdbc;this.json=json;}
 
+    @Override public Optional<OrderResponse> findCheckout(CheckoutContext checkout,UUID userId){
+        if(checkout==null)return Optional.empty();
+        return jdbc.query("""
+                select o.*,p.transaction_ref,p.expires_at,e.payload->>'fingerprint' request_fingerprint
+                  from orders o left join payments p on p.order_id=o.id
+                  left join integration_outbox e on e.id=o.id and e.event_type='sales.checkout.request.v1'
+                 where o.id=?
+                """,(rs,n)->{
+            if(!userId.equals(rs.getObject("user_ref",UUID.class)) || !checkout.fingerprint().equals(rs.getString("request_fingerprint")))
+                throw new IllegalStateException("Checkout request ID was already used with different input");
+            return new OrderResponse(rs.getObject("id",UUID.class),rs.getString("order_code"),rs.getString("order_status"),rs.getString("payment_status"),
+                    PaymentMethod.valueOf(rs.getString("payment_method")),rs.getBigDecimal("total_amount"),rs.getString("transaction_ref"),instant(rs.getTimestamp("expires_at")));
+        },checkout.requestId()).stream().findFirst();
+    }
+
     @Override @Transactional public OrderResponse createOrder(OrderAggregate o){
         jdbc.update("insert into orders(id,order_code,user_ref,reservation_ref,address_snapshot_json,subtotal_amount,shipping_fee,discount_amount,total_amount,payment_method,order_status,payment_status,note) values(?,?,?,?,?::jsonb,?,?,0,?,?,?,?,?)",
                 o.id(),o.orderCode(),o.userId(),o.reservationId(),toJson(o.address()),o.subtotal(),o.shippingFee(),o.total(),o.paymentMethod().name(),"PENDING_CONFIRMATION",o.paymentMethod()==PaymentMethod.VIETQR?"PENDING":"UNPAID",o.note());
@@ -29,13 +46,35 @@ public class JdbcSalesRepository implements SalesRepository {
         outbox("sales.order.created.v1","Order",o.id(),Map.of("eventId",UUID.randomUUID(),"eventType","ORDER_CREATED","eventVersion",1,
                 "occurredAt",Instant.now().toString(),"traceId","sales-"+o.id(),"orderId",o.id(),"userRef",o.userId().toString(),
                 "items",o.items().stream().map(OrderLine::variantId).toList()));
+        if(o.checkout()!=null){
+            jdbc.update("insert into integration_outbox(id,event_type,aggregate_type,aggregate_id,payload,status,published_at) values(?,'sales.checkout.request.v1','Order',?,?::jsonb,'PUBLISHED',now())",
+                    o.checkout().requestId(),o.id(),toJson(Map.of("fingerprint",o.checkout().fingerprint(),"consumeCart",o.checkout().consumeCart())));
+            if(o.checkout().consumeCart()) for(var item:o.items()){
+                // Row locks serialize quantity changes; keep items added concurrently beyond the purchased quantity.
+                jdbc.query("select ci.id from cart_items ci join carts c on c.id=ci.cart_id where c.user_ref=? and ci.variant_ref=? for update of ci",
+                        (rs,n)->rs.getObject(1,UUID.class),o.userId(),item.variantId());
+                jdbc.update("delete from cart_items where cart_id in (select id from carts where user_ref=?) and variant_ref=? and quantity<=?",o.userId(),item.variantId(),item.quantity());
+                jdbc.update("update cart_items set quantity=quantity-?,updated_at=now() where cart_id in (select id from carts where user_ref=?) and variant_ref=?",item.quantity(),o.userId(),item.variantId());
+            }
+        }
         return new OrderResponse(o.id(),o.orderCode(),"PENDING_CONFIRMATION",status,o.paymentMethod(),o.total(),o.transactionRef(),o.paymentExpiresAt());
     }
     @Override @Transactional public void cancelOrderAfterReservationFailure(UUID orderId,UUID paymentId,String reason){
-        jdbc.update("update orders set order_status='CANCELLED',payment_status='CANCELLED',cancellation_requested_by='SYSTEM',cancellation_reason=?,cancellation_requested_at=now(),updated_at=now() where id=? and order_status='PENDING_CONFIRMATION'",reason,orderId);
+        int changed=jdbc.update("update orders set order_status='CANCELLED',payment_status='CANCELLED',cancellation_requested_by='SYSTEM',cancellation_reason=?,cancellation_requested_at=now(),updated_at=now() where id=? and order_status='PENDING_CONFIRMATION'",reason,orderId);
+        if(changed==0)return;
+        Boolean consumed=jdbc.query("select coalesce((payload->>'consumeCart')::boolean,false) from integration_outbox where id=? and event_type='sales.checkout.request.v1'",(rs,n)->rs.getBoolean(1),orderId).stream().findFirst().orElse(false);
+        if(consumed){
+            jdbc.update("""
+                    insert into cart_items(id,cart_id,variant_ref,quantity)
+                    select gen_random_uuid(),c.id,oi.variant_ref,sum(oi.quantity)::integer from order_items oi join orders o on o.id=oi.order_id
+                    join carts c on c.user_ref=o.user_ref where o.id=? group by c.id,oi.variant_ref
+                    on conflict(cart_id,variant_ref) do update set quantity=cart_items.quantity+excluded.quantity,updated_at=now()
+                    """,orderId);
+        }
         jdbc.update("update payments set status='CANCELLED',updated_at=now() where id=? and status in ('UNPAID','PENDING')",paymentId);
         jdbc.update("insert into order_status_history(order_id,from_status,to_status,reason) values(?,'PENDING_CONFIRMATION','CANCELLED',?)",orderId,reason);
         outbox("sales.order.cancelled.v1","Order",orderId,Map.of("eventId",UUID.randomUUID(),"orderId",orderId,"reason",reason,"occurredAt",Instant.now().toString()));
+        outbox("sales.inventory.restore-requested.v1","Order",orderId,Map.of("orderId",orderId));
     }
     @Override public Optional<IngestionResult> findIngestion(String externalId){
         jdbc.execute((ConnectionCallback<Void>) connection->{try(PreparedStatement statement=connection.prepareStatement("select pg_advisory_xact_lock(hashtextextended(?,0))")){statement.setString(1,"SEPAY:WEBHOOK:"+externalId);statement.execute();}return null;});
@@ -48,10 +87,12 @@ public class JdbcSalesRepository implements SalesRepository {
         return id;
     }
     @Override public Optional<PaymentMatch> lockPayment(String ref){
+        jdbc.query("select o.id from orders o where exists(select 1 from payments p where p.order_id=o.id and p.transaction_ref=?) for update",(rs,n)->rs.getObject(1,UUID.class),ref);
         List<PaymentMatch> rows=jdbc.query("select p.id,p.order_id,p.amount,p.status,o.order_status,o.payment_status,p.expires_at from payments p join orders o on o.id=p.order_id where p.provider='BANK_TRANSFER' and p.transaction_ref=? for update of p,o",
                 (rs,n)->new PaymentMatch(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getBigDecimal(3),rs.getString(4),rs.getString(5),rs.getString(6),instant(rs.getTimestamp(7))),ref); return rows.stream().findFirst();
     }
     @Override public Optional<RefundMatch> lockRefund(String code){
+        jdbc.query("select o.id from orders o where exists(select 1 from refunds r where r.order_id=o.id and r.refund_code=?) for update",(rs,n)->rs.getObject(1,UUID.class),code);
         List<RefundMatch> rows=jdbc.query("select r.id,r.payment_id,r.order_id,r.amount,r.status,(r.refund_bank_code is not null and r.refund_bank_name is not null and r.refund_account_number is not null and r.refund_account_name is not null) from refunds r where r.refund_code=? for update",
                 (rs,n)->new RefundMatch(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getObject(3,UUID.class),rs.getBigDecimal(4),rs.getString(5),rs.getBoolean(6)),code); return rows.stream().findFirst();
     }
@@ -63,21 +104,19 @@ public class JdbcSalesRepository implements SalesRepository {
         outbox("sales.payment.completed.v1","Payment",p.paymentId(),Map.of("eventId",UUID.randomUUID(),"paymentId",p.paymentId(),"orderId",p.orderId(),"amount",p.amount(),"provider","SEPAY","paidAt",at.toString()));
     }
     @Override public void completeRefund(UUID tx,RefundMatch r,SePayRequest request,Instant at){
-        jdbc.update("update refunds set status='COMPLETED',refunded_at=?,manual_reference=?,updated_at=? where id=?",ts(at),request.referenceCode(),ts(at),r.refundId());
-        BigDecimal completed=jdbc.queryForObject("select coalesce(sum(amount),0) from refunds where order_id=? and status='COMPLETED'",BigDecimal.class,r.orderId());
-        BigDecimal paid=jdbc.queryForObject("select amount from payments where id=?",BigDecimal.class,r.paymentId());
-        String status=completed.compareTo(paid)>=0?"REFUNDED":"PARTIALLY_REFUNDED";
-        jdbc.update("update payments set status=?,updated_at=? where id=?",status,ts(at),r.paymentId()); jdbc.update("update orders set payment_status=?,updated_at=? where id=?",status,ts(at),r.orderId());
+        new RefundSettlement(JdbcClient.create(jdbc)).complete(r.refundId(),request.referenceCode(),null,null,true,at);
         jdbc.update("update bank_transactions set payment_id=?,refund_id=?,match_status='MATCHED',match_reason='EXACT_REFUND_REFERENCE_ACCOUNT_AMOUNT_MATCH',reconciled_at=? where id=?",r.paymentId(),r.refundId(),ts(at),tx);
         paymentEvent(r.paymentId(),request,"BANK_DEBIT_REFUND_MATCHED");
-        outbox("sales.refund.completed.v1","Refund",r.refundId(),Map.of("eventId",UUID.randomUUID(),"refundId",r.refundId(),"orderId",r.orderId(),"amount",r.amount(),"completedAt",at.toString()));
     }
     @Override public void rejectTransaction(UUID tx,MatchStatus status,String reason,UUID paymentId,UUID refundId){jdbc.update("update bank_transactions set payment_id=?,refund_id=?,match_status=?,match_reason=? where id=?",paymentId,refundId,status.name(),reason,tx);}
     @Override @Transactional public RefundResponse createRefund(CreateRefundRequest r,UUID actor){
+        var settlement=new RefundSettlement(JdbcClient.create(jdbc));
+        settlement.lockOrder(r.orderId());settlement.lockPayments(r.orderId());
+        settlement.requireBudget(r.paymentId(),r.amount(),null);
         PaymentMatch payment=jdbc.queryForObject("select p.id,p.order_id,p.amount,p.status,o.order_status,o.payment_status,p.expires_at from payments p join orders o on o.id=p.order_id where p.id=? and p.order_id=? for update of p,o",
                 (rs,n)->new PaymentMatch(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getBigDecimal(3),rs.getString(4),rs.getString(5),rs.getString(6),instant(rs.getTimestamp(7))),r.paymentId(),r.orderId());
         if(payment==null||!("PAID".equals(payment.status())||"PARTIALLY_REFUNDED".equals(payment.status())))throw new IllegalArgumentException("Only a paid payment can be refunded");
-        BigDecimal prior=jdbc.queryForObject("select coalesce(sum(amount),0) from refunds where payment_id=? and status in ('PENDING','PROCESSING','COMPLETED')",BigDecimal.class,r.paymentId());
+        BigDecimal prior=jdbc.queryForObject("select coalesce(sum(amount),0) from refunds where payment_id=? and status in ('PENDING','PROCESSING','FAILED','COMPLETED')",BigDecimal.class,r.paymentId());
         if(prior.add(r.amount()).compareTo(payment.amount())>0)throw new IllegalArgumentException("Refund exceeds captured amount");
         UUID id=UUID.randomUUID();String code="RFD"+String.format("%013d",Math.floorMod(id.getMostSignificantBits(),10_000_000_000_000L));
         jdbc.update("insert into refunds(id,order_id,payment_id,refund_code,amount,provider,status,reason,refund_bank_code,refund_bank_name,refund_account_number,refund_account_name,created_by_ref) values(?,?,?,?,?,'MANUAL','PENDING',?,?,?,?,?,?)",

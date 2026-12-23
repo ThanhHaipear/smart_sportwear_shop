@@ -29,6 +29,8 @@ Từ thư mục gốc repository:
 .\scripts\run\start-all-local.cmd
 ```
 
+Nếu máy đã có Redis/RabbitMQ chạy đúng cổng và credential trong `.env.phase10.local`, dùng `start-all-local.cmd -ExternalInfrastructure` để không tạo container trùng cổng. Launcher ưu tiên Python virtualenv của service, sau đó `.tools/python-runtime`, rồi mới tới Python hệ thống.
+
 Launcher tổng sẽ:
 
 1. dừng các application container còn sót từ lần chạy Compose đầy đủ;

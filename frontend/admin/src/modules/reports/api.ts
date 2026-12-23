@@ -1,5 +1,6 @@
 import { apiRequest } from "@/modules/api/client";
 import { adminEndpoints } from "@/modules/api/endpoints";
+import { getOverviewReport as getCombinedOverview } from "@/modules/analytics/api";
 
 export type OverviewReportResponse = {
   grossRevenue: number;
@@ -59,9 +60,9 @@ export type ReportFilters = { dateFrom?: string; dateTo?: string };
 export type PageMeta = { page: number; limit: number; total: number; totalPages: number };
 
 export async function getOverviewReport() {
-  return apiRequest<OverviewReportResponse>(adminEndpoints.overview, {
-    next: { revalidate: 30 }
-  });
+  const report = await getCombinedOverview();
+  if (!report) throw new Error("Không tải được báo cáo tổng quan và tồn kho");
+  return report;
 }
 
 export async function getOrderReport() {

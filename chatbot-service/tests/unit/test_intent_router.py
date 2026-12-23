@@ -40,6 +40,10 @@ def test_detect_product_search():
     assert detect_intent("tôi muốn mua giày chạy bộ")[0] == "PRODUCT_SEARCH"
 
 
+def test_bare_team_name_is_a_product_query():
+    assert detect_intent("Argentina")[0] == "PRODUCT_SEARCH"
+
+
 def test_detect_knowledge_qa():
     assert detect_intent("chính sách đổi trả như thế nào?")[0] == "KNOWLEDGE_QA"
 

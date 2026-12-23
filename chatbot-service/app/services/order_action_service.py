@@ -46,6 +46,8 @@ async def get_order_status(order_code: str, access_token: str | None) -> OrderSt
         )
 
     logger.info(f"order_action_service | get_status code={order_code}")
+    if not order_code.strip():
+        return OrderStatusResult(success=False,error="Vui lòng cung cấp một mã đơn hàng, ví dụ ORD-12AB34CD.",errorCode="order_code_required")
     try:
         order = await order_api_client.find_by_code(access_token, order_code)
     except BackendError as e:
@@ -93,6 +95,8 @@ async def cancel_order(
         )
 
     logger.info(f"order_action_service | cancel code={order_code}")
+    if not order_code.strip():
+        return CancelOrderResult(success=False,error="Vui lòng cung cấp một mã đơn hàng cần hủy.",errorCode="order_code_required")
     try:
         # Step 1: resolve code → UUID
         order = await order_api_client.find_by_code(access_token, order_code)

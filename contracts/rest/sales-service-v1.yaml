@@ -6,7 +6,7 @@ paths:
       summary: Create a COD or VietQR order using Catalog snapshots and reservation
       operationId: createOrder
       parameters:
-        - {in: header, name: Authorization, required: true, schema: {type: string}, description: Identity access JWT; enforced by the routed gateway/core until Phase 9 cut-over}
+        - {in: header, name: Authorization, required: true, schema: {type: string}, description: Identity access JWT verified by Gateway and Sales; caller identity headers are ignored}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateOrder'}}}}
       responses: {'201': {description: Order, content: {application/json: {schema: {$ref: '#/components/schemas/Order'}}}}}
   /api/v1/webhooks/sepay:
@@ -31,13 +31,18 @@ components:
   schemas:
     CreateOrder:
       type: object
-      required: [userId, items, paymentMethod, address]
+      required: [paymentMethod]
       properties:
+        requestId: {type: string, format: uuid, description: Reuse the same ID and request body on retry; conflicting input returns 409}
         userId: {type: string, format: uuid}
         items: {type: array, minItems: 1, items: {type: object, required: [variantId, quantity], properties: {variantId: {type: string, format: uuid}, quantity: {type: integer, minimum: 1}}}}
         paymentMethod: {type: string, enum: [COD, VIETQR]}
         address: {type: object}
-        shippingFee: {type: number, minimum: 0}
+        shippingFee: {type: number, minimum: 0, deprecated: true, description: Compatibility input only; order shipping fee is computed by the server}
+        addressId: {type: string, format: uuid, description: Address owned by the authenticated customer}
+        cartItemIds: {type: array, items: {type: string, format: uuid}, description: Only the purchased selection is consumed; omitted means all cart items}
+        buyNowVariantId: {type: string, format: uuid, description: Buy-now orders do not consume the cart}
+        buyNowQuantity: {type: integer, minimum: 1}
         note: {type: string}
     Order:
       type: object

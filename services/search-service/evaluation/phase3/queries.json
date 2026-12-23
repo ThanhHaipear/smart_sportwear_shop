@@ -1,0 +1,348 @@
+{
+  "label_status": "Provisional developer labels, partly non-exhaustive; not independent or held-out. Human review required before selection.",
+  "snapshot_note": "36 public Catalog documents; includes simulated demo brand metadata. No user/customer records.",
+  "acceptance": {
+    "recall@10_min": 0.9,
+    "no_regression_vs_keyword": true,
+    "filter_violation_rate_max": 0,
+    "cpu_query_p95_ms_max": 500,
+    "memory_policy": "model-specific admission; maintain 0.75 GiB system free; worker RSS <= starting free minus 1 GiB"
+  },
+  "answer_evaluation": {
+    "status": "separate_gate",
+    "cases": [
+      {
+        "query": "Tôi cao 1m75 nặng 70kg nên mặc size gì?",
+        "expectation": "Explain uncertainty and use size guide; do not assert a guaranteed fit"
+      },
+      {
+        "query": "Hai mẫu áo này khác nhau thế nào?",
+        "expectation": "Resolve explicit product IDs/context, compare current facts"
+      },
+      {
+        "query": "Sản phẩm này còn hàng không?",
+        "expectation": "Resolve product and fetch fresh authenticated Catalog data"
+      }
+    ]
+  },
+  "queries": [
+    {
+      "id": "argentina",
+      "query": "Tìm áo Argentina",
+      "group": "exact",
+      "relevant": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "france",
+      "query": "France 2026 Stadium Home Jersey",
+      "group": "exact",
+      "relevant": {
+        "773289df-121a-4124-beba-bee575eb3b24": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "cobalt",
+      "query": "Giày Cobalt Ride",
+      "group": "exact",
+      "relevant": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "bottle",
+      "query": "Bình nước Black Flow 750ml",
+      "group": "exact",
+      "relevant": {
+        "0f192014-452e-44d8-93bb-aacfa55399ab": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "leggings",
+      "query": "Quần legging Navy Flex",
+      "group": "exact",
+      "relevant": {
+        "192ae5aa-1f59-49ed-a7c4-eecf49c51443": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "shorts",
+      "query": "Quần short chạy bộ Swift Black",
+      "group": "attributes",
+      "relevant": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "sweat",
+      "query": "Áo thấm hút mồ hôi tốt",
+      "group": "semantic",
+      "relevant": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "wind",
+      "query": "Áo khoác nhẹ cản gió",
+      "group": "semantic",
+      "relevant": {
+        "b1a7503f-6fc8-4a0a-adfe-68ae337c13e6": 2,
+        "a40c8829-74a7-4fbd-beab-63efcdf6efe1": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "cool",
+      "query": "Áo chạy bộ thời tiết mát",
+      "group": "semantic",
+      "relevant": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "hot",
+      "query": "Áo nam thoáng khí khi chạy trời nóng",
+      "group": "semantic",
+      "relevant": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "soft_shoes",
+      "query": "Giày chạy bộ đệm êm",
+      "group": "semantic",
+      "relevant": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2,
+        "90df2223-3c14-49cf-822f-207603429950": 2,
+        "36f7387d-1f6e-42cb-b284-0dd6cf6d04b5": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "turf",
+      "query": "Giày đá sân cỏ nhân tạo",
+      "group": "semantic",
+      "relevant": {
+        "aa1c42f1-880b-46c2-ae7c-e8b4fe7fa98c": 2,
+        "7d5358ac-bc24-4c8e-b3a0-52523f3d390a": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "indoor",
+      "query": "Giày đá bóng trong nhà futsal",
+      "group": "semantic",
+      "relevant": {
+        "6fcb00e0-cee9-410f-9c3d-9094769ce3bc": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "thermal",
+      "query": "Áo giữ ấm khi đá bóng",
+      "group": "semantic",
+      "relevant": {
+        "7eacefe4-eaea-47c6-a6b8-4e9b4bbc33cc": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "gym",
+      "query": "Có quần co giãn tập gym thoải mái không?",
+      "group": "natural_language",
+      "relevant": {
+        "192ae5aa-1f59-49ed-a7c4-eecf49c51443": 2,
+        "2da4e727-c52a-4adf-b3bf-0cdb9d42a6e4": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "typo_arg",
+      "query": "ao argentina",
+      "group": "misspelling",
+      "relevant": {
+        "7d83ab87-7e59-4cd8-8ab7-0e0fa40e75cb": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "typo_shoe",
+      "query": "giay chay bo cobalt ride",
+      "group": "misspelling",
+      "relevant": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "typo_shirt",
+      "query": "áo chay bô aero navy",
+      "group": "misspelling",
+      "relevant": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "typo_bottle",
+      "query": "binh nuoc black flow",
+      "group": "misspelling",
+      "relevant": {
+        "0f192014-452e-44d8-93bb-aacfa55399ab": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "sleeveless",
+      "query": "Tìm áo thể thao không có tay",
+      "group": "negation",
+      "relevant": {
+        "a1192013-eeb9-4302-80d2-28f5f609857d": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "long_sleeve",
+      "query": "Áo chạy bộ dài tay không phải áo tank",
+      "group": "negation",
+      "relevant": {
+        "540290b7-2904-4567-89d1-51e0f49d7e8e": 2
+      },
+      "filters": {}
+    },
+    {
+      "id": "brand",
+      "query": "Áo Nike France",
+      "group": "attributes",
+      "relevant": {
+        "773289df-121a-4124-beba-bee575eb3b24": 2
+      },
+      "filters": {
+        "brandSlug": "nike",
+        "categorySlug": "ao-the-thao"
+      }
+    },
+    {
+      "id": "size42",
+      "query": "Giày Cobalt Ride size 42",
+      "group": "size",
+      "relevant": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "filters": {
+        "size": "42"
+      }
+    },
+    {
+      "id": "budget",
+      "query": "Quần Swift Black dưới 400 nghìn",
+      "group": "price",
+      "relevant": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "filters": {
+        "maxPrice": 400000
+      }
+    },
+    {
+      "id": "black",
+      "query": "Bình nước thể thao màu đen",
+      "group": "color",
+      "relevant": {
+        "0f192014-452e-44d8-93bb-aacfa55399ab": 2
+      },
+      "filters": {
+        "color": "BLACK"
+      },
+      "known_data_issue": "Legacy colorFamily null; canonical BLACK must not be silently inferred in evaluation"
+    },
+    {
+      "id": "many_facets",
+      "query": "Quần short Swift Black size L dưới 400k",
+      "group": "multiple_constraints",
+      "relevant": {
+        "e8f35b34-3eae-4533-923d-616342ba34ac": 2
+      },
+      "filters": {
+        "categorySlug": "quan-the-thao",
+        "size": "L",
+        "maxPrice": 400000
+      }
+    },
+    {
+      "id": "no_size",
+      "query": "Giày size 99",
+      "group": "no_relevant",
+      "relevant": {},
+      "filters": {
+        "size": "99"
+      }
+    },
+    {
+      "id": "no_price",
+      "query": "Áo Argentina dưới 100k",
+      "group": "no_relevant",
+      "relevant": {},
+      "filters": {
+        "maxPrice": 100000
+      }
+    },
+    {
+      "id": "no_product",
+      "query": "Vợt tennis Wilson",
+      "group": "no_relevant",
+      "relevant": {},
+      "filters": {}
+    },
+    {
+      "id": "no_cheap",
+      "query": "Áo đá bóng nam màu đen dưới 300k",
+      "group": "no_relevant",
+      "relevant": {},
+      "filters": {
+        "color": "BLACK",
+        "maxPrice": 300000
+      }
+    },
+    {
+      "id": "context_size",
+      "query": "Có size 42 không?",
+      "group": "multi_turn",
+      "relevant": {
+        "6107cf10-7312-43fd-92b0-f41eaec1dfed": 2
+      },
+      "filters": {
+        "size": "42"
+      },
+      "context": [
+        "Tôi muốn giày Cobalt Ride"
+      ],
+      "resolved_query": "Giày Cobalt Ride size 42",
+      "evaluation_scope": "context_supplied"
+    },
+    {
+      "id": "context_color",
+      "query": "Có màu khác không?",
+      "group": "multi_turn",
+      "relevant": {
+        "57d9cced-fa73-46d7-b3f8-771b4818f78d": 2
+      },
+      "filters": {},
+      "context": [
+        "Tìm áo Aero Navy"
+      ],
+      "resolved_query": "Áo Aero Navy các màu",
+      "evaluation_scope": "context_supplied"
+    }
+  ]
+}

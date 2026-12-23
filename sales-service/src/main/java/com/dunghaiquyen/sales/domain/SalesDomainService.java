@@ -16,12 +16,26 @@ public class SalesDomainService {
     private static final Pattern PAYMENT_REF=Pattern.compile("(?<![A-Z0-9])DH[A-Z0-9]{10}(?![A-Z0-9])");
     private static final Pattern REFUND_REF=Pattern.compile("(?<![A-Z0-9])RFD[0-9]{13}(?![A-Z0-9])");
     private final SalesRepository repository; private final CatalogClient catalog; private final SalesProperties properties; private final Clock clock;
-    @Autowired public SalesDomainService(SalesRepository repository,CatalogClient catalog,SalesProperties properties){this(repository,catalog,properties,Clock.systemUTC());}
-    SalesDomainService(SalesRepository repository,CatalogClient catalog,SalesProperties properties,Clock clock){this.repository=repository;this.catalog=catalog;this.properties=properties;this.clock=clock;}
+    private final CheckoutPricing pricing;
+    @Autowired public SalesDomainService(SalesRepository repository,CatalogClient catalog,SalesProperties properties,CheckoutPricing pricing){this(repository,catalog,properties,Clock.systemUTC(),pricing);}
+    public SalesDomainService(SalesRepository repository,CatalogClient catalog,SalesProperties properties){this(repository,catalog,properties,Clock.systemUTC(),new CheckoutPricing(BigDecimal.ZERO));}
+    SalesDomainService(SalesRepository repository,CatalogClient catalog,SalesProperties properties,Clock clock){this(repository,catalog,properties,clock,new CheckoutPricing(BigDecimal.ZERO));}
+    SalesDomainService(SalesRepository repository,CatalogClient catalog,SalesProperties properties,Clock clock,CheckoutPricing pricing){this.repository=repository;this.catalog=catalog;this.properties=properties;this.clock=clock;this.pricing=pricing;}
+
+    public java.util.Optional<OrderResponse> replay(CheckoutContext checkout,UUID userId) {
+        if(checkout==null) return java.util.Optional.empty();
+        var existing=repository.findCheckout(checkout,userId);
+        if(existing.isPresent() && "CANCELLED".equals(existing.get().orderStatus())) throw new IllegalStateException("This checkout was cancelled; start a new checkout");
+        return existing;
+    }
 
     public OrderResponse createOrder(CreateOrderRequest request){
-        UUID orderId=UUID.randomUUID(); List<OrderLine> lines=new ArrayList<>();
+        if(request.userId()==null || request.paymentMethod()==null || request.items()==null || request.items().isEmpty()) throw new IllegalArgumentException("A customer, payment method and order items are required");
+        if(request.shippingFee()!=null && request.shippingFee().signum()<0) throw new IllegalArgumentException("Shipping fee cannot be negative");
+        var replay=replay(request.checkout(),request.userId()); if(replay.isPresent()) return replay.get();
+        UUID orderId=request.checkout()==null?UUID.randomUUID():request.checkout().requestId(); List<OrderLine> lines=new ArrayList<>();
         for(OrderLineRequest item:request.items()){
+            if(item==null || item.variantId()==null || item.quantity()<=0) throw new IllegalArgumentException("Order quantity must be a positive integer");
             VariantSnapshot s=catalog.snapshot(item.variantId());
             if(!s.active()||s.availableQuantity()<item.quantity()) throw new IllegalArgumentException("Variant is not saleable or has insufficient inventory: "+item.variantId());
             lines.add(new OrderLine(UUID.randomUUID(),s.productId(),s.variantId(),s.sku(),s.productName(),s.size(),s.color(),s.price(),item.quantity()));
@@ -29,11 +43,11 @@ public class SalesDomainService {
         Reservation reservation=catalog.reserve(orderId,request.items());
         try{
             BigDecimal subtotal=lines.stream().map(OrderLine::total).reduce(BigDecimal.ZERO,BigDecimal::add);
-            BigDecimal shipping=request.shippingFee()==null?BigDecimal.ZERO:request.shippingFee();
+            BigDecimal shipping=pricing.shippingFee();
             UUID paymentId=UUID.randomUUID(); String ref=request.paymentMethod()==PaymentMethod.VIETQR?paymentReference(orderId):"COD-"+orderId;
             Instant expires=request.paymentMethod()==PaymentMethod.VIETQR?clock.instant().plusSeconds(properties.vietqr().paymentTtlSeconds()):null;
             OrderAggregate aggregate=new OrderAggregate(orderId,"ORD-"+orderId.toString().substring(0,8).toUpperCase(),request.userId(),reservation.id(),
-                    request.paymentMethod(),subtotal,shipping,subtotal.add(shipping),lines,paymentId,ref,expires,request.address(),request.note());
+                    request.paymentMethod(),subtotal,shipping,subtotal.add(shipping),lines,paymentId,ref,expires,request.address(),request.note(),request.checkout());
             OrderResponse response=repository.createOrder(aggregate);
             try { catalog.confirm(reservation.id()); }
             catch (RuntimeException confirmationFailure) {
@@ -41,6 +55,8 @@ public class SalesDomainService {
                 throw confirmationFailure;
             }
             return response;
+        }catch(org.springframework.dao.DuplicateKeyException duplicate){
+            return replay(request.checkout(),request.userId()).orElseThrow(()->new IllegalStateException("Checkout request ID is already in use"));
         }catch(RuntimeException e){try{catalog.release(reservation.id());}catch(RuntimeException ignored){} throw e;}
     }
 

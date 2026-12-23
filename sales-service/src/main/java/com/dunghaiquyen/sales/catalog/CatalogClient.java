@@ -9,4 +9,6 @@ public interface CatalogClient {
     Reservation reserve(UUID orderId, List<OrderLineRequest> items);
     void confirm(UUID reservationId);
     void release(UUID reservationId);
+    void restoreCancelledOrder(UUID orderId, List<OrderLineRequest> items);
+    void restockReturn(UUID returnItemId, UUID orderId, UUID returnId, UUID variantId, int quantity);
 }

@@ -61,6 +61,8 @@ async def close_clients() -> None:
 
 
 def _is_available() -> bool:
+    from app.routing.spending import required
+    if required(settings):return False
     key = settings.OPENAI_API_KEY
     # Reject empty and the placeholder value shipped in .env.example
     return bool(key) and not key.startswith("sk-...")

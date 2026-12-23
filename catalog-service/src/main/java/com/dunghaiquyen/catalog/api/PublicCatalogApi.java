@@ -90,7 +90,7 @@ public class PublicCatalogApi {
     }
 
     @GetMapping("/visual-search/status")
-    public ApiResponse<Map<String,Object>> visualStatus(){return ApiResponse.ok(Map.of("enabled",false,"status","DISABLED"));}
+    public ApiResponse<Map<String,Object>> visualStatus(){return ApiResponse.ok(Map.of("enabled",false,"available",false,"status","DISABLED"));}
     @PostMapping("/products/search-by-image")
     public void visualSearch(){throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Visual search is disabled");}
 

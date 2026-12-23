@@ -39,6 +39,9 @@ sales:
   identity-token: ${SALES_INTERNAL_TOKEN:change-me}
   events-enabled: ${SALES_EVENTS_ENABLED:false}
   outbox-delay-ms: ${SALES_OUTBOX_DELAY_MS:1000}
+  order-expiry:
+    enabled: ${SALES_ORDER_EXPIRY_ENABLED:false}
+    delay-ms: ${SALES_ORDER_EXPIRY_DELAY_MS:5000}
   vietqr:
     account-number: ${VIETQR_ACCOUNT_NUMBER:}
     bank-bin: ${VIETQR_BANK_BIN:}

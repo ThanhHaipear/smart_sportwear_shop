@@ -6,24 +6,24 @@ function toPage<T>(data: T[], meta: Record<string, unknown> | undefined): Invent
   return { items: data, meta: { page: 1, limit: 0, total: 0, totalPages: 0, ...(meta as Partial<PageMeta> | undefined) } };
 }
 
-export async function importStock(input: { variantId: string; quantity: number; note?: string }) {
+export async function importStock(input: { requestId: string; variantId: string; quantity: number; note?: string }) {
   return browserApiRequest<InventoryItemResponse>(adminEndpoints.inventoryImport, {
     method: "POST",
-    body: JSON.stringify({ ...input, requestId: crypto.randomUUID() })
+    body: JSON.stringify(input)
   });
 }
 
-export async function exportStock(input: { variantId: string; quantity: number; note?: string }) {
+export async function exportStock(input: { requestId: string; variantId: string; quantity: number; note?: string }) {
   return browserApiRequest<InventoryItemResponse>(adminEndpoints.inventoryExport, {
     method: "POST",
-    body: JSON.stringify({ ...input, requestId: crypto.randomUUID() })
+    body: JSON.stringify(input)
   });
 }
 
-export async function adjustStock(input: { variantId: string; type: string; quantity: number; note?: string }) {
+export async function adjustStock(input: { requestId: string; variantId: string; type: string; quantity: number; note?: string }) {
   return browserApiRequest<InventoryItemResponse>(adminEndpoints.inventoryAdjust, {
     method: "POST",
-    body: JSON.stringify({ ...input, requestId: crypto.randomUUID() })
+    body: JSON.stringify(input)
   });
 }
 

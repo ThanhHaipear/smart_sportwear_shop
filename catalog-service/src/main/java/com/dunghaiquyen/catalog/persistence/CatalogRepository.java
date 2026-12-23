@@ -38,15 +38,22 @@ public class CatalogRepository {
     }
 
     public Optional<Map<String, Object>> findIndexDocument(UUID id) {
-        Optional<Map<String, Object>> result = jdbc.sql("""
+        return findIndexDocuments(List.of(id)).stream().findFirst();
+    }
+
+    /** Three queries per batch, including current variant price and available stock. */
+    public List<Map<String,Object>> findIndexDocuments(List<UUID> requested) {
+        List<UUID> ids=requested.stream().distinct().toList();
+        if(ids.isEmpty())return List.of();
+        List<Map<String,Object>> documents=jdbc.sql("""
                 select p.id,p.name,p.status,p.description,p.version,p.attributes,
                        c.id category_id,c.name category_name,c.slug category_slug,
                        b.id brand_id,b.name brand_name,b.slug brand_slug
                   from products p
                   left join categories c on c.id=p.category_id
                   left join brands b on b.id=p.brand_id
-                 where p.id=:id
-                """).param("id", id).query((rs, row) -> {
+                 where p.id in (:ids)
+                """).param("ids", ids).query((rs, row) -> {
                     Map<String, Object> attributes = attributes(rs.getObject("attributes"));
                     return map(
                             "productId", rs.getObject("id", UUID.class),
@@ -64,12 +71,38 @@ public class CatalogRepository {
                             "gender", attributes.get("gender"),
                             "sportCodes", sportCodes(attributes),
                             "attributes", attributes);
-                }).optional();
-        result.ifPresent(document -> {
-            document.put("variants", indexVariants(id));
-            document.put("images", indexImages(id));
-        });
-        return result;
+                }).list();
+
+        Map<UUID,Map<String,Object>> byId=new LinkedHashMap<>();
+        for(var document:documents){
+            document.put("variants",new java.util.ArrayList<Map<String,Object>>());
+            document.put("images",new java.util.ArrayList<Map<String,Object>>());
+            byId.put((UUID)document.get("productId"),document);
+        }
+        var variants=jdbc.sql("""
+                select product_id,id,sku,size_label,color_label,price,
+                       stock_quantity-reserved_quantity available_quantity,status
+                  from product_variants where product_id in (:ids) order by product_id,id
+                """).param("ids",ids).query((rs,n)->map("productId",rs.getObject("product_id",UUID.class),
+                    "id",rs.getObject("id",UUID.class),"sku",rs.getString("sku"),"size",rs.getString("size_label"),
+                    "color",rs.getString("color_label"),"colorFamily",null,"price",rs.getBigDecimal("price"),
+                    "availableQuantity",rs.getInt("available_quantity"),"status",rs.getString("status"))).list();
+        var images=jdbc.sql("""
+                select product_id,id,secure_url,sort_order from product_images
+                 where product_id in (:ids) order by product_id,sort_order,id
+                """).param("ids",ids).query((rs,n)->map("productId",rs.getObject("product_id",UUID.class),
+                    "id",rs.getObject("id",UUID.class),"url",rs.getString("secure_url"),"publicId",null,
+                    "sortOrder",rs.getInt("sort_order"))).list();
+        attachIndexRows(byId,variants,"variants");attachIndexRows(byId,images,"images");
+        return ids.stream().filter(byId::containsKey).map(byId::get).toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void attachIndexRows(Map<UUID,Map<String,Object>> documents,List<Map<String,Object>> rows,String field){
+        for(var row:rows){
+            UUID product=(UUID)row.remove("productId");
+            if(documents.containsKey(product))((List<Map<String,Object>>)documents.get(product).get(field)).add(row);
+        }
     }
 
     private List<Map<String, Object>> indexVariants(UUID productId) {

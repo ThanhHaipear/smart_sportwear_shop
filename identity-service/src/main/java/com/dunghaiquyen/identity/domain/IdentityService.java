@@ -59,12 +59,13 @@ public class IdentityService {
 
     @Transactional
     public AuthResult google(String credential) {
+        if(google.clientId()==null||google.clientId().isBlank())throw new ApiFailure(HttpStatus.SERVICE_UNAVAILABLE,"Google sign-in is not configured");
         Map<?,?> claims;
         try { claims=rest.get().uri(google.tokenInfoUrl()+"?id_token={token}",credential).retrieve().body(Map.class); }
         catch(Exception ex){throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY,"Invalid or expired Google credential");}
         if(claims==null||!"true".equals(String.valueOf(claims.get("email_verified")))) throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY,"Google email is not verified");
         if(google.clientId()!=null&&!google.clientId().isBlank()&&!google.clientId().equals(String.valueOf(claims.get("aud")))) throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY,"Google credential has an invalid audience");
-        String email=String.valueOf(claims.get("email")).trim().toLowerCase(), subject=String.valueOf(claims.get("sub"));
+        String email=java.util.Objects.toString(claims.get("email"),"").trim().toLowerCase(), subject=java.util.Objects.toString(claims.get("sub"),"");
         if(email.isBlank()||subject.isBlank()) throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY,"Invalid Google credential");
         User user=repository.userByGoogleSubject(subject).orElseGet(()->{
             if(repository.userByEmail(email).isPresent()) throw new ApiFailure(HttpStatus.CONFLICT,"Email already uses another sign-in method");
@@ -77,7 +78,7 @@ public class IdentityService {
 
     @Transactional
     public String requestPasswordReset(String email) {
-        return repository.userByEmail(email.trim().toLowerCase()).filter(u->"LOCAL".equals(u.loginProvider())).map(u->{
+        return repository.userByEmail(email.trim().toLowerCase()).filter(u->"LOCAL".equals(u.loginProvider())&&u.status()==Status.ACTIVE).map(u->{
             String raw=UUID.randomUUID()+""+UUID.randomUUID(); repository.createReset(u.id(),raw,Instant.now().plus(30,ChronoUnit.MINUTES)); return raw;
         }).orElse(null);
     }
@@ -85,8 +86,11 @@ public class IdentityService {
     @Transactional
     public void resetPassword(String raw,String password) {
         var row=repository.reset(raw).orElseThrow(()->new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY,"Invalid or expired reset token"));
+        repository.lockUser(row.userId());
+        row=repository.reset(raw).orElseThrow(()->new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY,"Invalid or expired reset token"));
+        if(repository.userById(row.userId()).orElseThrow().status()!=Status.ACTIVE)throw new ApiFailure(HttpStatus.FORBIDDEN,"Account is not active");
         if(row.usedAt()!=null||row.expiresAt().isBefore(Instant.now())||repository.claimReset(row.id())==0) throw new ApiFailure(HttpStatus.UNPROCESSABLE_ENTITY,"Invalid or expired reset token");
-        repository.updatePassword(row.userId(),passwords.encode(password)); repository.revokeAll(row.userId(),"PASSWORD_RESET");
+        repository.updatePassword(row.userId(),passwords.encode(password)); repository.revokeAll(row.userId(),"PASSWORD_RESET");repository.invalidateResets(row.userId());
     }
 
     private AuthResult authenticated(User user){return new AuthResult(new PublicUser(user.id(),user.fullName(),user.email(),user.phone(),user.role(),user.status(),user.loginProvider()),tokens(user));}

@@ -29,10 +29,12 @@ function variantLabel(item: InventoryItemResponse) {
 function VariantCombobox({
   options,
   value,
-  onChange
+  onChange,
+  disabled = false
 }: {
   options: InventoryItemResponse[];
   value: string;
+  disabled?: boolean;
   onChange: (item: InventoryItemResponse) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -89,6 +91,7 @@ function VariantCombobox({
     <div className="combobox" ref={containerRef}>
       <input
         className="admin-input combobox-input"
+        disabled={disabled}
         placeholder="Tìm SKU, sản phẩm, size, màu..."
         value={open ? query : (selected ? variantLabel(selected) : "")}
         onFocus={() => {
@@ -171,11 +174,40 @@ export function AdminInventoryClient({
   const [itemsLoading, setItemsLoading] = useState(false);
   const [transactionsLoading, setTransactionsLoading] = useState(false);
   const initialSearchRender = useRef(true);
+  const itemsRequest = useRef(0);
+  const mutation = useRef<{ signature: string; requestId: string } | null>(null);
+  const submitting = useRef(false);
+  const selectedSku = selectedInventoryItem?.sku;
+
+  useEffect(() => {
+    let cancelled = false;
+    async function refresh() {
+      if (saving) return;
+      const request = ++itemsRequest.current;
+      const [stock, history, selected] = await Promise.allSettled([
+        listInventoryPage(itemsMeta.page, 25, deferredSearch.trim() || undefined),
+        listInventoryTransactionPage(transactionsMeta.page, 20),
+        selectedSku ? listInventoryPage(1, 100, selectedSku) : Promise.resolve(null)
+      ]);
+      if (cancelled || request !== itemsRequest.current) return;
+      if (stock.status === "fulfilled") { setItems(stock.value.items); setItemsMeta(stock.value.meta); }
+      if (history.status === "fulfilled") { setTransactions(history.value.items); setTransactionsMeta(history.value.meta); }
+      if (selected.status === "fulfilled" && selected.value) {
+        const current = selected.value.items.find((item) => item.variantId === variantId);
+        if (current) setSelectedInventoryItem(current);
+      }
+    }
+    const refreshListener = () => { void refresh(); };
+    window.addEventListener("inventory:refresh", refreshListener);
+    return () => { cancelled = true; window.removeEventListener("inventory:refresh", refreshListener); };
+  }, [itemsMeta.page, transactionsMeta.page, deferredSearch, variantId, selectedSku, saving]);
 
   async function loadItems(page: number, keyword = deferredSearch.trim()) {
+    const request = ++itemsRequest.current;
     setItemsLoading(true);
     try {
       const result = await listInventoryPage(page, 25, keyword || undefined);
+      if (request !== itemsRequest.current) return;
       setItems(result.items);
       setItemsMeta(result.meta);
     } catch (error) {
@@ -225,37 +257,51 @@ export function AdminInventoryClient({
   }, []);
 
   async function handleSubmit() {
+    if (submitting.current) return;
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 2147483647) {
+      setMessage("Số lượng phải là số nguyên dương và không vượt quá 2.147.483.647.");
+      return;
+    }
+    const signature = JSON.stringify({ variantId, quantity, actionType, note: note.trim() });
+    if (mutation.current?.signature !== signature) mutation.current = { signature, requestId: crypto.randomUUID() };
+    const requestId = mutation.current.requestId;
     const decreasesStock = actionType === "EXPORT" || actionType === "ADJUSTMENT_DOWN";
     if (decreasesStock && selectedInventoryItem && quantity > selectedInventoryItem.availableQuantity) {
       setMessage(`Số lượng tối đa có thể xuất/giảm là ${selectedInventoryItem.availableQuantity}.`);
       return;
     }
     try {
+      submitting.current = true;
+      ++itemsRequest.current;
       setSaving(true);
       setMessage(null);
       let updated: InventoryItemResponse;
 
       if (actionType === "IMPORT") {
-        updated = await importStock({ variantId, quantity, note: note.trim() || undefined });
+        updated = await importStock({ requestId, variantId, quantity, note: note.trim() || undefined });
       } else if (actionType === "EXPORT") {
-        updated = await exportStock({ variantId, quantity, note: note.trim() || undefined });
+        updated = await exportStock({ requestId, variantId, quantity, note: note.trim() || undefined });
       } else {
-        updated = await adjustStock({ variantId, quantity, type: actionType, note: note.trim() || undefined });
+        updated = await adjustStock({ requestId, variantId, quantity, type: actionType, note: note.trim() || undefined });
       }
 
       setItems((current) => current.map((item) => (item.variantId === updated.variantId ? updated : item)));
       setSelectedInventoryItem(updated);
+      mutation.current = null;
       try {
-        await loadTransactions(1);
+        const history = await listInventoryTransactionPage(1, 20);
+        setTransactions(history.items);
+        setTransactionsMeta(history.meta);
       } catch {
-        // The stock mutation already succeeded. Keep the existing history instead
-        // of fabricating an audit row with incorrect before/after quantities.
+        setMessage("Đã cập nhật tồn kho, nhưng chưa tải được nhật ký. Hãy tải lại trang để kiểm tra.");
+        return;
       }
       setMessage("Đã cập nhật tồn kho thành công.");
       setNote("");
     } catch (error) {
       setMessage(extractError(error, "Không cập nhật được tồn kho"));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }
@@ -270,6 +316,7 @@ export function AdminInventoryClient({
         <div className="admin-inline-form wrap">
           <div style={{ width: 460, maxWidth: "100%" }}>
             <VariantCombobox
+              disabled={saving}
               options={items}
               value={variantId}
               onChange={(item) => {
@@ -278,7 +325,7 @@ export function AdminInventoryClient({
               }}
             />
           </div>
-          <select className="select" value={actionType} onChange={(event) => setActionType(event.target.value as ActionType)}>
+          <select disabled={saving} className="select" value={actionType} onChange={(event) => setActionType(event.target.value as ActionType)}>
             <option value="IMPORT">Nhập kho</option>
             <option value="EXPORT">Xuất kho</option>
             <option value="ADJUSTMENT_UP">Điều chỉnh tăng</option>
@@ -287,12 +334,14 @@ export function AdminInventoryClient({
           <input
             className="admin-input"
             type="number"
+            disabled={saving}
+            step={1}
             min={1}
             max={actionType === "EXPORT" || actionType === "ADJUSTMENT_DOWN" ? selectedInventoryItem?.availableQuantity : undefined}
             value={quantity}
-            onChange={(event) => setQuantity(Number(event.target.value) || 1)}
+            onChange={(event) => setQuantity(Number(event.target.value))}
           />
-          <input className="admin-input" placeholder="Ghi chú" value={note} onChange={(event) => setNote(event.target.value)} />
+          <input disabled={saving} className="admin-input" placeholder="Ghi chú" value={note} onChange={(event) => setNote(event.target.value)} />
           <button
             className="admin-btn"
             type="button"

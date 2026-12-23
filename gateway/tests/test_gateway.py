@@ -16,6 +16,26 @@ TRACE = "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01"
 JWT_SECRET = "test-access-secret-that-is-at-least-32-bytes-long"
 
 
+def test_warehouse_role_is_limited_to_inventory_routes():
+    observed = []
+    client = gateway(lambda request: observed.append(request.url.path) or httpx.Response(200), gateway_rate_limit_per_minute=20)
+    headers = {"Authorization": "Bearer " + access_token(role="WAREHOUSE_STAFF")}
+    for path in ("/api/v1/admin/inventory", "/api/v1/admin/inventory/transactions"):
+        assert client.get(path, headers=headers).status_code == 200
+    assert client.post("/api/v1/admin/inventory/import", headers=headers, json={}).status_code == 200
+    for path in ("/api/v1/admin/products", "/api/v1/admin/users", "/api/v1/admin/inventory-other"):
+        assert client.get(path, headers=headers).status_code in (403, 404)
+    assert observed == ["/api/v1/admin/inventory", "/api/v1/admin/inventory/transactions", "/api/v1/admin/inventory/import"]
+
+
+def test_inventory_report_routes_to_catalog_and_allows_warehouse():
+    observed = []
+    client = gateway(lambda request: observed.append(request.url.host) or httpx.Response(200))
+    headers = {"Authorization": "Bearer " + access_token(role="WAREHOUSE_STAFF")}
+    assert client.get("/api/v1/admin/reports/inventory", headers=headers).status_code == 200
+    assert observed == ["catalog-service"]
+
+
 def access_token(user_id="00000000-0000-0000-0000-000000000123", role="CUSTOMER", algorithm="HS512"):
     encode = lambda value: base64.urlsafe_b64encode(json.dumps(value, separators=(",", ":")).encode()).rstrip(b"=").decode()
     digests = {"HS256": hashlib.sha256, "HS384": hashlib.sha384, "HS512": hashlib.sha512}

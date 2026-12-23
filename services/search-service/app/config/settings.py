@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     service_name: str = "search-service"
     search_enabled: bool = False
     database_url: str = ""
+    database_pool_enabled: bool = True
+    database_pool_min: int = Field(default=1, ge=0, le=10)
+    database_pool_max: int = Field(default=6, ge=1, le=20)
+    database_pool_timeout_seconds: float = Field(default=3, gt=0, le=30)
     catalog_api_url: str = "http://127.0.0.1:8080"
     internal_service_token: str = ""
     catalog_service_token: str = ""
@@ -18,9 +22,9 @@ class Settings(BaseSettings):
     redis_url: str = ""
 
     rabbitmq_url: str = "amqp://visual_search:change-me@localhost:5672/"
-    rabbitmq_consumer_queue: str = "search.indexing"
-    rabbitmq_retry_queues: str = "search.indexing.retry.30s,search.indexing.retry.5m,search.indexing.retry.1h"
-    rabbitmq_dlq: str = "search.indexing.dlq"
+    rabbitmq_consumer_queue: str = "product-search.indexing"
+    rabbitmq_retry_queues: str = "product-search.indexing.retry.30s,product-search.indexing.retry.5m,product-search.indexing.retry.1h"
+    rabbitmq_dlq: str = "product-search.indexing.dlq"
     rabbitmq_prefetch_count: int = Field(default=5, ge=1, le=100)
 
     text_embedding_provider: Literal["disabled", "openai"] = "disabled"
@@ -63,6 +67,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_enabled(self) -> "Settings":
+        if self.database_pool_min>self.database_pool_max:
+            raise ValueError('DATABASE_POOL_MIN must not exceed DATABASE_POOL_MAX')
         if not self.search_enabled:
             return self
         missing = [name for name, value in (

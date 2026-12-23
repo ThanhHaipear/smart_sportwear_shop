@@ -4,7 +4,7 @@ import asyncio
 import json
 import time
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Header
 from fastapi.responses import StreamingResponse
 
 from app.api.chat import apply_turn_session_updates
@@ -78,7 +78,7 @@ def _extract_products(state: dict) -> list[dict]:
 
 
 @router.post("/chat/stream")
-async def chat_stream(request: ChatRequest) -> StreamingResponse:
+async def chat_stream(request: ChatRequest, idempotency_key: str | None = Header(default=None,alias='Idempotency-Key',min_length=16,max_length=128,pattern=r'^[A-Za-z0-9_-]+$')) -> StreamingResponse:
     """Server-Sent Events variant of /chat.
 
     Runs the same graph but streams the final answer token-by-token, so the
@@ -103,11 +103,14 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
         session_context = default_context()
 
     async def event_gen():
-        t0 = time.monotonic()
+        t0 = time.perf_counter()
+        first_token_at = None
+        graph_task = None
         queue: asyncio.Queue = asyncio.Queue()
         token = stream_sink.set(queue)
         try:
             graph_task = asyncio.create_task(run_chat_graph(
+                request_id=idempotency_key if isinstance(idempotency_key,str) else None,
                 session_id=storage_session_id,
                 user_id=user_id,
                 channel=request.channel,
@@ -123,6 +126,7 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
                 try:
                     delta = await asyncio.wait_for(queue.get(), timeout=0.1)
                     streamed_any = True
+                    if first_token_at is None: first_token_at=time.perf_counter()
                     yield _sse({"delta": delta})
                 except asyncio.TimeoutError:
                     continue
@@ -132,11 +136,14 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
 
             # Deterministic replies (auth/confirm/etc.) never stream — emit once.
             if not streamed_any and reply:
+                first_token_at=time.perf_counter()
                 yield _sse({"delta": reply})
 
             intent = state.get("intent") or "UNKNOWN"
             await apply_turn_session_updates(storage_session_id, intent, state, session_context)
 
+            from app.observability.llm_metrics import record_chat
+            record_chat(time.perf_counter()-t0,first_token_at-t0 if first_token_at is not None else None)
             awaiting = state.get("execution_blocked", False) and state.get("requires_confirmation", False)
             yield _sse({
                 "done": True,
@@ -147,12 +154,16 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
                     "intent": intent,
                     "awaitingConfirmation": awaiting,
                 },
-                "latencyMs": int((time.monotonic() - t0) * 1000),
+                "ttftMs": int((first_token_at-t0)*1000) if first_token_at is not None else None,
+                "latencyMs": int((time.perf_counter() - t0) * 1000),
             })
         except Exception as exc:
             logger.warning(f"[{storage_session_id}] chat_stream failed — {exc!r}")
             yield _sse({"error": "Xin lỗi, hiện mình chưa trả lời được. Bạn thử lại nhé."})
         finally:
+            if graph_task is not None and not graph_task.done():
+                graph_task.cancel()
+                await asyncio.gather(graph_task,return_exceptions=True)
             stream_sink.reset(token)
 
     return StreamingResponse(

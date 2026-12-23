@@ -34,7 +34,17 @@ public class SalesAdminRepository {
         return result;
     }
     @Transactional public Map<String,Object> status(UUID id,String status,String reason,UUID actor){
+        if("CANCELLED".equals(status)) return workflows.cancelOrderByStaff(id,actor,new SalesWorkflowRepository.CancelRequest(reason,null,null,null,null));
         String before=jdbc.sql("select order_status from orders where id=:id for update").param("id",id).query(String.class).single();
+        if(before.equals(status))return order(id);
+        var transitions=Map.of("PENDING_CONFIRMATION","CONFIRMED","CONFIRMED","PACKING","PACKING","SHIPPING","SHIPPING","DELIVERED");
+        if(!status.equals(transitions.get(before)))throw new IllegalStateException("Invalid order transition "+before+" -> "+status);
+        var row=jdbc.sql("select payment_method,payment_status from orders where id=:id").param("id",id).query().singleRow();
+        if("VIETQR".equals(row.get("payment_method"))&&!"PAID".equals(row.get("payment_status")))throw new IllegalStateException("Bank transfer orders must be paid before fulfillment");
+        if("DELIVERED".equals(status)){
+            jdbc.sql("update orders set delivered_at=current_timestamp,return_eligible_until=current_timestamp+interval '7 days',payment_status=case when payment_method='COD' then 'PAID' else payment_status end where id=:id").param("id",id).update();
+            jdbc.sql("update payments set status='PAID',paid_at=current_timestamp,updated_at=current_timestamp where order_id=:id and provider='COD' and status='UNPAID'").param("id",id).update();
+        }
         jdbc.sql("update orders set order_status=:status,updated_at=current_timestamp where id=:id").param("status",status).param("id",id).update();
         jdbc.sql("insert into order_status_history(order_id,from_status,to_status,reason,actor_ref) values(:id,:before,:after,:reason,:actor)")
                 .param("id",id).param("before",before).param("after",status).param("reason",reason).param("actor",actor).update();return order(id);}
@@ -108,12 +118,11 @@ public class SalesAdminRepository {
         }).list();
         return map("dateFrom",dateFrom==null?null:dateFrom.toString(),"dateTo",dateTo==null?null:dateTo.toString(),"customers",customers,"meta",meta(page,limit,total));
     }
-    public Map<String,Object> inventoryReport(){return map("message","Inventory report is owned by catalog-service","items",List.of());}
     public long returnCount(String status){JdbcClient.StatementSpec statement=jdbc.sql("select count(*) from returns where (:all=true or status=:status)").param("all",status==null).param("status",status==null?"":status);return statement.query(Long.class).single();}
     public List<Map<String,Object>> returns(int limit,int offset,String status){return jdbc.sql("select id from returns where (:all=true or status=:status) order by requested_at desc,id limit :limit offset :offset")
             .param("all",status==null).param("status",status==null?"":status).param("limit",limit).param("offset",offset).query(UUID.class).list().stream().map(id->workflows.returnDetail(id,null,true)).toList();}
     public Map<String,Object> returnDetail(UUID id){return workflows.returnDetail(id,null,true);}
-    @Transactional public Map<String,Object> returnStatus(UUID id,String status,UUID actor){jdbc.sql("update returns set status=:status,handled_by_ref=:actor,updated_at=current_timestamp where id=:id").param("status",status).param("actor",actor).param("id",id).update();return returnDetail(id);}
+    @Transactional public Map<String,Object> returnStatus(UUID id,String status,UUID actor){return workflows.updateReturnStatus(id,status,null,actor);}
     public List<Map<String,Object>> refunds(UUID orderId){return jdbc.sql("select * from refunds where order_id=:id order by created_at desc").param("id",orderId).query().listOfRows();}
     public List<Map<String,Object>> settings(){return jdbc.sql("select setting_key key,setting_value value,value_type type,description,is_public from site_settings order by setting_key").query().listOfRows();}
     @Transactional public Map<String,Object> setting(String key,Object value,String type,String description,boolean isPublic,UUID actor){

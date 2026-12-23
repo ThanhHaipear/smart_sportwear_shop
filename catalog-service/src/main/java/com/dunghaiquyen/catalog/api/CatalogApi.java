@@ -3,6 +3,7 @@ package com.dunghaiquyen.catalog.api;
 import com.dunghaiquyen.catalog.domain.InventoryReservationService;
 import com.dunghaiquyen.catalog.domain.InventoryReservationService.ReservationRequest;
 import com.dunghaiquyen.catalog.domain.InventoryReservationService.ReservationResponse;
+import com.dunghaiquyen.catalog.domain.InventoryReservationService.ReservationLine;
 import com.dunghaiquyen.catalog.persistence.CatalogRepository;
 import jakarta.validation.Valid;
 import java.util.Map;
@@ -38,6 +39,15 @@ public class CatalogApi {
         return repository.findIndexDocument(id).orElseThrow(() -> new NotFoundException("Product not found"));
     }
 
+    public record BatchIndexRequest(@jakarta.validation.constraints.NotEmpty
+            @jakarta.validation.constraints.Size(max=20)
+            java.util.List<@jakarta.validation.constraints.NotNull UUID> productIds) {}
+
+    @PostMapping("/products/index-documents")
+    public java.util.List<Map<String,Object>> indexDocuments(@Valid @RequestBody BatchIndexRequest request){
+        return repository.findIndexDocuments(request.productIds());
+    }
+
     @PostMapping("/inventory/reservations")
     @ResponseStatus(HttpStatus.CREATED)
     public ReservationResponse reserve(@Valid @RequestBody ReservationRequest request) {
@@ -46,6 +56,23 @@ public class CatalogApi {
 
     @PostMapping("/inventory/reservations/{id}/confirm")
     public ReservationResponse confirm(@PathVariable UUID id) { return reservations.confirm(id); }
+
+    @PostMapping("/inventory/orders/{id}/restore")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void restoreCancelledOrder(@PathVariable UUID id,@Valid @RequestBody(required=false) RestoreOrderRequest body) {
+        reservations.restoreCancelledOrder(id,body==null?java.util.List.of():body.items());
+    }
+
+    public record RestoreOrderRequest(@jakarta.validation.constraints.NotEmpty java.util.List<@Valid ReservationLine> items) {}
+
+    public record RestockReturnRequest(@jakarta.validation.constraints.NotNull UUID orderId,
+            @jakarta.validation.constraints.NotNull UUID returnId,@jakarta.validation.constraints.NotNull UUID variantId,
+            @jakarta.validation.constraints.Positive int quantity) {}
+    @PostMapping("/inventory/returns/{id}/restock")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void restockReturn(@PathVariable UUID id,@Valid @RequestBody RestockReturnRequest body){
+        reservations.restockReturn(id,body.orderId(),body.returnId(),body.variantId(),body.quantity());
+    }
 
     @DeleteMapping("/inventory/reservations/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
